@@ -1,16 +1,18 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Http.Parser is
 
-   function Lower (Symbol : Character) return Character is
-     (if Symbol in 'A' .. 'Z' then Character'Val (Character'Pos (Symbol) + 32) else Symbol);
+   function Lower (Symbol : Char) return Char is
+     (if Symbol in 'A' .. 'Z' then Char'Val (Char'Pos (Symbol) + 32) else Symbol);
 
    --  Case-insensitive comparison with a lower-case Name.
-   function Same_Name (Text : String; Name : String) return Boolean is
+   function Same_Name (Text : Str; Name : Str) return Boolean is
      (Text'Length = Name'Length
       and then (for all Offset in 0 .. Text'Length - 1 =>
                   Lower (Text (Text'First + Offset)) = Name (Name'First + Offset)));
 
    --  Whether Token is one of the comma-separated elements of Text, compared without case.
-   function Contains_Token (Text : String; Token : String) return Boolean
+   function Contains_Token (Text : Str; Token : Str) return Boolean
    is
       First : Integer := Text'First;
       Last  : Natural;
@@ -25,10 +27,10 @@ package body Sparrow.Http.Parser is
             Element_First : Positive := First;
             Element_Last  : Natural := Last - 1;
          begin
-            while Element_First <= Element_Last and then Text (Element_First) in ' ' | ASCII.HT loop
+            while Element_First <= Element_Last and then Text (Element_First) in ' ' | HT loop
                Element_First := Element_First + 1;
             end loop;
-            while Element_Last >= Element_First and then Text (Element_Last) in ' ' | ASCII.HT loop
+            while Element_Last >= Element_First and then Text (Element_Last) in ' ' | HT loop
                Element_Last := Element_Last - 1;
             end loop;
             if Same_Name (Text (Element_First .. Element_Last), Token) then
@@ -42,7 +44,7 @@ package body Sparrow.Http.Parser is
    end Contains_Token;
 
    --  The position of the first Symbol in Text (From .. Before - 1), or Before.
-   function Find (Text : String; Symbol : Character; From, Before : Positive) return Positive
+   function Find (Text : Str; Symbol : Char; From, Before : Positive) return Positive
    is
       Position : Positive := From;
    begin
@@ -53,20 +55,20 @@ package body Sparrow.Http.Parser is
    end Find;
 
    --  RFC 9110 tchar: what a method or a header name is made of.
-   function Is_Token_Character (Symbol : Character) return Boolean is
+   function Is_Token_Character (Symbol : Char) return Boolean is
      (Symbol in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9'
               | '!' | '#' | '$' | '%' | '&' | ''' | '*' | '+' | '-' | '.' | '^' | '_' | '`' | '|' | '~');
 
-   function Is_Token (Text : String) return Boolean is
+   function Is_Token (Text : Str) return Boolean is
      (Text'Length > 0 and then (for all Symbol of Text => Is_Token_Character (Symbol)));
 
    --  What a request target may hold: visible ASCII (RFC 9112 3.2), so no blanks, controls or bytes >= 128.
-   function Is_Target (Text : String) return Boolean is
+   function Is_Target (Text : Str) return Boolean is
      (Text'Length > 0 and then (for all Symbol of Text => Symbol in '!' .. '~'));
 
    --  A header value: visible characters, blanks and bytes >= 128 (obs-text); never a control character.
-   function Is_Field_Value (Text : String) return Boolean is
-     (for all Symbol of Text => Symbol = ASCII.HT or else (Symbol >= ' ' and then Symbol /= ASCII.DEL));
+   function Is_Field_Value (Text : Str) return Boolean is
+     (for all Symbol of Text => Symbol = HT or else (Symbol >= ' ' and then Symbol /= DEL));
 
    --  Content-Length: digits only (else 400), at most Limit (else 413).
    type Length_Field (Valid : Boolean := False) is record
@@ -76,7 +78,7 @@ package body Sparrow.Http.Parser is
       end case;
    end record;
 
-   function Body_Length_Of (Text : String; Limit : Body_Size) return Length_Field is
+   function Body_Length_Of (Text : Str; Limit : Body_Size) return Length_Field is
       Value : Body_Size := 0;
    begin
       if Text'Length = 0 or else (for some Symbol of Text => Symbol not in '0' .. '9') then
@@ -87,7 +89,7 @@ package body Sparrow.Http.Parser is
          if Value > (Body_Size'Last - 9) / 10 then
             return (Valid => False, Status => Payload_Too_Large);
          end if;
-         Value := Value * 10 + (Character'Pos (Symbol) - Character'Pos ('0'));
+         Value := Value * 10 + (Char'Pos (Symbol) - Char'Pos ('0'));
          if Value > Limit then
             return (Valid => False, Status => Payload_Too_Large);
          end if;
@@ -95,7 +97,7 @@ package body Sparrow.Http.Parser is
       return (Valid => True, Value => Value);
    end Body_Length_Of;
 
-   function Verb_Of (Text : String) return Method is
+   function Verb_Of (Text : Str) return Method is
      (if Text = "GET" then Get elsif Text = "HEAD" then Head elsif Text = "POST" then Post
       elsif Text = "PUT" then Put elsif Text = "PATCH" then Patch elsif Text = "DELETE" then Delete
       elsif Text = "OPTIONS" then Options else Other);
@@ -106,7 +108,7 @@ package body Sparrow.Http.Parser is
    -- Parse_Head --
    ----------------
 
-   function Parse_Head (Request : String; Within_Limits : Limits := Default_Limits) return Request_Head is
+   function Parse_Head (Request : Str; Within_Limits : Limits := Default_Limits) return Request_Head is
       Head_End     : Natural := 0;   --  the last byte of the blank line
       Line_End     : Positive;
       First_Space  : Positive;
@@ -139,15 +141,15 @@ package body Sparrow.Http.Parser is
 
       --  A bare LF anywhere in the head: a line break some other parser on the path may read differently.
       for Position in Request'First .. Head_End loop
-         if Request (Position) = ASCII.LF
-           and then (Position = Request'First or else Request (Position - 1) /= ASCII.CR)
+         if Request (Position) = LF
+           and then (Position = Request'First or else Request (Position - 1) /= CR)
          then
             return Invalid (Bad_Request);
          end if;
       end loop;
 
       --  request line: METHOD SP target SP version
-      Line_End    := Find (Request, ASCII.CR, Request'First, Head_End);
+      Line_End    := Find (Request, CR, Request'First, Head_End);
       First_Space := Find (Request, ' ', Request'First, Line_End);
       if First_Space >= Line_End or else First_Space = Request'First then
          return Invalid (Bad_Request);
@@ -198,7 +200,7 @@ package body Sparrow.Http.Parser is
       while Line_First < Head_End - 1 loop
 
          declare
-            Next_Line_End : constant Positive := Find (Request, ASCII.CR, Line_First, Head_End);
+            Next_Line_End : constant Positive := Find (Request, CR, Line_First, Head_End);
             Colon         : constant Positive := Find (Request, ':', Line_First, Next_Line_End);
             Value_First   : Positive;
             Value_Last    : Natural;
@@ -213,10 +215,10 @@ package body Sparrow.Http.Parser is
 
             Value_First := Colon + 1;
             Value_Last  := Next_Line_End - 1;
-            while Value_First <= Value_Last and then Request (Value_First) in ' ' | ASCII.HT loop
+            while Value_First <= Value_Last and then Request (Value_First) in ' ' | HT loop
                Value_First := Value_First + 1;
             end loop;
-            while Value_Last >= Value_First and then Request (Value_Last) in ' ' | ASCII.HT loop
+            while Value_Last >= Value_First and then Request (Value_Last) in ' ' | HT loop
                Value_Last := Value_Last - 1;
             end loop;
 
@@ -285,7 +287,7 @@ package body Sparrow.Http.Parser is
    -- Header_Value --
    ------------------
 
-   function Header_Value (Request : String; Head : Request_Head; Name : String) return Span is begin
+   function Header_Value (Request : Str; Head : Request_Head; Name : Str) return Span is begin
       for Index in 1 .. Head.Header_Total loop
          declare
             Item : constant Header := Head.Headers (Index);

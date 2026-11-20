@@ -1,4 +1,3 @@
-with Ada.Strings.Fixed;
 with Sparrow.Base64;
 with Sparrow.Crypto.Hashes;
 with Sparrow.Encoding;
@@ -6,21 +5,22 @@ with Sparrow.Http.Delivery;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Websockets is
 
-   Handshake_Guid : constant String := "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+   Handshake_Guid : constant Str := "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-   function Accept_Key (Key : String) return String is
+   function Accept_Key (Key : Str) return Str is
      (Base64.Encode (Crypto.Hashes.Hash (Crypto.Sha1, Key & Handshake_Guid)));
 
    --  Whether the comma-separated list Value holds Token, ignoring case and spaces.
-   function Has_Token (Value, Token : String) return Boolean is
+   function Has_Token (Value, Token : Str) return Boolean is
       Start : Positive := Value'First;
    begin
       for Index in Value'First .. Value'Last + 1 loop
          if Index > Value'Last or else Value (Index) = ',' then
             if Encoding.Equal_Ignoring_Case
-                 (Ada.Strings.Fixed.Trim (Value (Start .. Index - 1), Ada.Strings.Both), Token)
+                 (Trim (Value (Start .. Index - 1), Both), Token)
             then
                return True;
             end if;
@@ -30,8 +30,8 @@ package body Sparrow.Http.Websockets is
       return False;
    end Has_Token;
 
-   function Origin_Allowed (Origin, Host, Allowed : String) return Boolean is
-      Marker : constant Natural := Ada.Strings.Fixed.Index (Origin, "://");
+   function Origin_Allowed (Origin, Host, Allowed : Str) return Boolean is
+      Marker : constant Natural := Index (Origin, "://");
    begin
       if Origin'Length = 0 or else Allowed = "*" then
          return True;
@@ -59,11 +59,11 @@ package body Sparrow.Http.Websockets is
       Target : Endpoint_Access;
    end record;
    overriding procedure On_Message
-     (This : Forwarder; Socket : Connection_Id; Message : String; Binary : Boolean; Context : Handler_Context);
+     (This : Forwarder; Socket : Connection_Id; Message : Str; Binary : Boolean; Context : Handler_Context);
    overriding procedure On_Close (This : Forwarder; Socket : Connection_Id);
 
    overriding procedure On_Message
-     (This : Forwarder; Socket : Connection_Id; Message : String; Binary : Boolean; Context : Handler_Context)
+     (This : Forwarder; Socket : Connection_Id; Message : Str; Binary : Boolean; Context : Handler_Context)
    is begin
       This.Target.On_Message (Socket, Message, Binary, Context);
    end On_Message;
@@ -76,16 +76,16 @@ package body Sparrow.Http.Websockets is
      (Handlers        : not null Endpoint_Access;
       Run             : Placement := On_Worker;
       Max_Message     : Positive := 1_048_576;
-      Allowed_Origins : String := "") return Upgrade
+      Allowed_Origins : Str := "") return Upgrade
    is
       Number : constant Positive :=
         Delivery.Register ((Handlers => new Forwarder'(Target => Handlers), Run => Run, Max_Message => Max_Message));
    begin
-      return (Handlers => Handlers, Number => Number, Allowed_Origins => new String'(Allowed_Origins));
+      return (Handlers => Handlers, Number => Number, Allowed_Origins => new Str'(Allowed_Origins));
    end Serve;
 
    overriding procedure Handle (This : Upgrade; Request : Http_Request; Response : in out Http_Response) is
-      Key : constant String := Requests.Header (Request, "Sec-WebSocket-Key");
+      Key : constant Str := Requests.Header (Request, "Sec-WebSocket-Key");
    begin
       if not Has_Token (Requests.Header (Request, "Upgrade"), "websocket")
         or else not Has_Token (Requests.Header (Request, "Connection"), "upgrade")

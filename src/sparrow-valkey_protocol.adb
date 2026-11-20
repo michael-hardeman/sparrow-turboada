@@ -1,15 +1,17 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Valkey_Protocol is
 
-   CRLF : constant String := (ASCII.CR, ASCII.LF);
+   CRLF : constant Str := (CR, LF);
 
    --  The CR of the first CRLF at or after From; 0 when there is none.
-   function Line_End (Data : String; From : Positive) return Natural
+   function Line_End (Data : Str; From : Positive) return Natural
    is begin
       if From > Data'Last then
          return 0;
       end if;
       for Index in From .. Data'Last - 1 loop
-         if Data (Index) = ASCII.CR and then Data (Index + 1) = ASCII.LF then
+         if Data (Index) = CR and then Data (Index + 1) = LF then
             return Index;
          end if;
       end loop;
@@ -18,31 +20,31 @@ package body Sparrow.Valkey_Protocol is
 
    type Parsed_Number (Valid : Boolean := False) is record
       case Valid is
-         when True  => Value : Long_Long_Integer;
+         when True  => Value : Long;
          when False => null;
       end case;
    end record;
 
    --  An optional '-' then 1 to 18 digits.
-   function Number_Of (Text : String) return Parsed_Number
+   function Number_Of (Text : Str) return Parsed_Number
    is
       Negative : constant Boolean := Text'Length > 0 and then Text (Text'First) = '-';
       First    : constant Natural := (if Negative then Text'First + 1 else Text'First);
-      Value    : Long_Long_Integer := 0;
+      Value    : Long := 0;
    begin
       if Text'Length = 0 or else First > Text'Last or else Text'Last - First + 1 > 18 then
          return (Valid => False);
       end if;
       for Index in First .. Text'Last loop
-         if Text (Index) not in '0' .. '9' or else Value > (Long_Long_Integer'Last - 9) / 10 then
+         if Text (Index) not in '0' .. '9' or else Value > (Long'Last - 9) / 10 then
             return (Valid => False);
          end if;
-         Value := Value * 10 + Long_Long_Integer (Character'Pos (Text (Index)) - Character'Pos ('0'));
+         Value := Value * 10 + Long (Char'Pos (Text (Index)) - Char'Pos ('0'));
       end loop;
       return (Valid => True, Value => (if Negative then -Value else Value));
    end Number_Of;
 
-   function Element_At (Data : String; Position : Positive) return Element is
+   function Element_At (Data : Str; Position : Positive) return Element is
       Malformed_Element  : constant Element := (Kind => Malformed, others => <>);
       Incomplete_Element : constant Element := (Kind => Incomplete, others => <>);
       Last_Line          : constant Natural := (if Position < Data'Last then Line_End (Data, Position + 1) else 0);
@@ -86,7 +88,7 @@ package body Sparrow.Valkey_Protocol is
                      return (Kind => List, Text => Empty, Number => Count.Value, Next => Next);
                   elsif Count.Value > Max_Bulk_Length then
                      return Malformed_Element;
-                  elsif Next > Data'Last or else Long_Long_Integer (Data'Last - Next) < Count.Value + 1 then
+                  elsif Next > Data'Last or else Long (Data'Last - Next) < Count.Value + 1 then
                      return Incomplete_Element;   --  the text and its CRLF are not all here
                   end if;
                   declare
@@ -105,10 +107,10 @@ package body Sparrow.Valkey_Protocol is
       end;
    end Element_At;
 
-   function Scan (Data : String) return Scan_Result is
+   function Scan (Data : Str) return Scan_Result is
       Position : Positive := Data'First;
-      Pending  : Long_Long_Integer := 1;   --  elements still to read
-      Total    : Long_Long_Integer := 0;   --  elements the lists have announced
+      Pending  : Long := 1;   --  elements still to read
+      Total    : Long := 0;   --  elements the lists have announced
    begin
       if Data'Length = 0 then
          return (Outcome => Waiting);
@@ -143,11 +145,11 @@ package body Sparrow.Valkey_Protocol is
       end loop;
    end Scan;
 
-   function Header (Count : Positive) return String is
-     ("*" & Decimal_Image (Long_Long_Integer (Count)) & CRLF);
+   function Header (Count : Positive) return Str is
+     ("*" & Decimal_Image (Long (Count)) & CRLF);
 
-   procedure Append_Argument (To : in out Buffer; Argument : String) is begin
-      Append (To, "$" & Decimal_Image (Long_Long_Integer (Argument'Length)) & CRLF);
+   procedure Append_Argument (To : in out Buffer; Argument : Str) is begin
+      Append (To, "$" & Decimal_Image (Long (Argument'Length)) & CRLF);
       Append (To, Argument);
       Append (To, CRLF);
    end Append_Argument;

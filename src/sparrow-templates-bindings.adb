@@ -1,15 +1,16 @@
 with Ada.Unchecked_Deallocation;
 with Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Templates.Bindings is
 
    procedure Free is new Ada.Unchecked_Deallocation (Binding_List, Binding_List_Access);
 
-   function Named (Item : Binding; Within : Scope; Name : UTF8_String) return Boolean is
-     (Item.Owner = Within and then Item.Name /= null and then Item.Name.all = String (Name));
+   function Named (Item : Binding; Within : Scope; Name : Str_UTF8) return Boolean is
+     (Item.Owner = Within and then Item.Name /= null and then Item.Name.all = Str (Name));
 
    --  The binding of Name in Within that is not a list item; 0 when there is none.
-   function Find (This : Binding_Set; Within : Scope; Name : UTF8_String) return Natural is begin
+   function Find (This : Binding_Set; Within : Scope; Name : Str_UTF8) return Natural is begin
       for Index in 1 .. This.Total loop
          if Named (This.Items (Index), Within, Name) and then This.Items (Index).Kind /= Item_Binding then
             return Index;
@@ -36,7 +37,7 @@ package body Sparrow.Templates.Bindings is
    end Append;
 
    --  Drop every binding of Name in Within: the one replacing them follows.
-   procedure Forget (This : in out Binding_Set; Within : Scope; Name : UTF8_String) is
+   procedure Forget (This : in out Binding_Set; Within : Scope; Name : Str_UTF8) is
       Kept : Natural := 0;
    begin
       for Index in 1 .. This.Total loop
@@ -51,49 +52,49 @@ package body Sparrow.Templates.Bindings is
       This.Total := Kept;
    end Forget;
 
-   procedure Set (This : in out Binding_Set; Name : UTF8_String; Value : UTF8_String; Within : Scope := Top_Scope)
+   procedure Set (This : in out Binding_Set; Name : Str_UTF8; Value : Str_UTF8; Within : Scope := Top_Scope)
    is begin
       Forget (This, Within, Name);
-      Append (This, (Owner => Within, Name => new String'(String (Name)), Kind => Text_Binding,
-                     Text => new String'(String (Value)), others => <>));
+      Append (This, (Owner => Within, Name => new Str'(Str (Name)), Kind => Text_Binding,
+                     Text => new Str'(Str (Value)), others => <>));
    end Set;
 
    procedure Set
-     (This : in out Binding_Set; Name : UTF8_String; Value : Long_Long_Integer; Within : Scope := Top_Scope)
+     (This : in out Binding_Set; Name : Str_UTF8; Value : Long; Within : Scope := Top_Scope)
    is begin
       Set (This, Name, Encoding.To_UTF8 (Encoding.Decimal_Image (Value)), Within);
    end Set;
 
-   procedure Set (This : in out Binding_Set; Name : UTF8_String; Value : Boolean; Within : Scope := Top_Scope) is
+   procedure Set (This : in out Binding_Set; Name : Str_UTF8; Value : Boolean; Within : Scope := Top_Scope) is
    begin
       Forget (This, Within, Name);
-      Append (This, (Owner => Within, Name => new String'(String (Name)), Kind => Flag_Binding, Flag => Value,
+      Append (This, (Owner => Within, Name => new Str'(Str (Name)), Kind => Flag_Binding, Flag => Value,
                      others => <>));
    end Set;
 
-   function Add_Item (This : in out Binding_Set; Name : UTF8_String; Within : Scope := Top_Scope) return Scope is
+   function Add_Item (This : in out Binding_Set; Name : Str_UTF8; Within : Scope := Top_Scope) return Scope is
       Existing : constant Natural := Find (This, Within, Name);
    begin
       if Existing /= 0 then   --  something else of that name (an empty list among them) gives way to the list
          Forget (This, Within, Name);
       end if;
       This.Scope_Total := This.Scope_Total + 1;
-      Append (This, (Owner => Within, Name => new String'(String (Name)), Kind => Item_Binding,
+      Append (This, (Owner => Within, Name => new Str'(Str (Name)), Kind => Item_Binding,
                      Child => This.Scope_Total, others => <>));
       return This.Scope_Total;
    end Add_Item;
 
-   procedure Set_Empty_List (This : in out Binding_Set; Name : UTF8_String; Within : Scope := Top_Scope) is begin
+   procedure Set_Empty_List (This : in out Binding_Set; Name : Str_UTF8; Within : Scope := Top_Scope) is begin
       Forget (This, Within, Name);
-      Append (This, (Owner => Within, Name => new String'(String (Name)), Kind => Empty_List_Binding,
+      Append (This, (Owner => Within, Name => new Str'(Str (Name)), Kind => Empty_List_Binding,
                      others => <>));
    end Set_Empty_List;
 
-   function Add_Object (This : in out Binding_Set; Name : UTF8_String; Within : Scope := Top_Scope) return Scope is
+   function Add_Object (This : in out Binding_Set; Name : Str_UTF8; Within : Scope := Top_Scope) return Scope is
    begin
       Forget (This, Within, Name);
       This.Scope_Total := This.Scope_Total + 1;
-      Append (This, (Owner => Within, Name => new String'(String (Name)), Kind => Object_Binding,
+      Append (This, (Owner => Within, Name => new Str'(Str (Name)), Kind => Object_Binding,
                      Child => This.Scope_Total, others => <>));
       return This.Scope_Total;
    end Add_Object;
@@ -112,7 +113,7 @@ package body Sparrow.Templates.Bindings is
       Free (This.Items);
    end Free;
 
-   overriding function Kind_Of (This : Binding_Set; Within : Scope; Name : UTF8_String) return Value_Kind is
+   overriding function Kind_Of (This : Binding_Set; Within : Scope; Name : Str_UTF8) return Value_Kind is
    begin
       if Name = "." then
          return Object;
@@ -133,7 +134,7 @@ package body Sparrow.Templates.Bindings is
       return Absent;
    end Kind_Of;
 
-   overriding procedure Append_Value (This : Binding_Set; Within : Scope; Name : UTF8_String; To : in out Buffer) is
+   overriding procedure Append_Value (This : Binding_Set; Within : Scope; Name : Str_UTF8; To : in out Buffer) is
       Index : constant Natural := Find (This, Within, Name);
    begin
       if Index /= 0 and then This.Items (Index).Kind = Text_Binding then
@@ -141,7 +142,7 @@ package body Sparrow.Templates.Bindings is
       end if;
    end Append_Value;
 
-   overriding function Item_Count (This : Binding_Set; Within : Scope; Name : UTF8_String) return Natural is
+   overriding function Item_Count (This : Binding_Set; Within : Scope; Name : Str_UTF8) return Natural is
       Count : Natural := 0;
    begin
       for Index in 1 .. This.Total loop
@@ -156,7 +157,7 @@ package body Sparrow.Templates.Bindings is
       return Count;
    end Item_Count;
 
-   overriding function Item (This : Binding_Set; Within : Scope; Name : UTF8_String; Index : Positive) return Scope is
+   overriding function Item (This : Binding_Set; Within : Scope; Name : Str_UTF8; Index : Positive) return Scope is
       Seen : Natural := 0;
    begin
       for Position in 1 .. This.Total loop

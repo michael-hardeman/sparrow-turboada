@@ -1,6 +1,7 @@
 with Interfaces; use Interfaces;
 with Sparrow.Http.Hpack_Tables; use Sparrow.Http.Hpack_Tables;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Hpack is
 
    Largest_Integer : constant := 2 ** 28;   --  far beyond any length or index a valid block holds
@@ -33,7 +34,7 @@ package body Sparrow.Http.Hpack is
    end Make_Room;
 
    --  RFC 7541 4.4: add Name and Value as the newest entry; an entry larger than the table empties it.
-   procedure Insert (This : in out Decoder; Name, Value : String) is
+   procedure Insert (This : in out Decoder; Name, Value : Str) is
    begin
       if Name'Length > Table_Capacity or else Value'Length > Table_Capacity - Name'Length
         or else Name'Length + Value'Length + 32 > This.Max_Size
@@ -73,25 +74,25 @@ package body Sparrow.Http.Hpack is
       Rest  : Natural;
    begin
       if Value < Limit then
-         Append (Into, Character'Val ((Flags + Value) mod 256));
+         Append (Into, Char'Val ((Flags + Value) mod 256));
          return;
       end if;
-      Append (Into, Character'Val ((Flags + Limit) mod 256));
+      Append (Into, Char'Val ((Flags + Limit) mod 256));
       Rest := Value - Limit;
       while Rest >= 128 loop
-         Append (Into, Character'Val (Rest mod 128 + 128));
+         Append (Into, Char'Val (Rest mod 128 + 128));
          Rest := Rest / 128;
       end loop;
-      Append (Into, Character'Val (Rest));
+      Append (Into, Char'Val (Rest));
    end Encode_Integer;
 
-   procedure Encode_String (Into : in out Buffer; Text : String) is
+   procedure Encode_String (Into : in out Buffer; Text : Str) is
    begin
       Encode_Integer (Into, Text'Length, 7, 0);   --  not Huffman-coded
       Append (Into, Text);
    end Encode_String;
 
-   function Static_Name (Index : Static_Index) return String is
+   function Static_Name (Index : Static_Index) return Str is
      (Static_Text (Static_Entries (Index).Name_First .. Static_Entries (Index).Name_Last));
 
    procedure Encode_Status (Into : in out Buffer; Status : Status_Code) is
@@ -104,14 +105,14 @@ package body Sparrow.Http.Hpack is
          Encode_Integer (Into, Index, 7, 128);   --  indexed field
       else
          Encode_Integer (Into, 8, 4, 0);         --  literal, not indexed, named by entry 8 (:status)
-         Append (Into, Character'Val (3));
-         Append (Into, Character'Val (Character'Pos ('0') + Natural (Status) / 100 mod 10));
-         Append (Into, Character'Val (Character'Pos ('0') + Natural (Status) / 10 mod 10));
-         Append (Into, Character'Val (Character'Pos ('0') + Natural (Status) mod 10));
+         Append (Into, Char'Val (3));
+         Append (Into, Char'Val (Char'Pos ('0') + Natural (Status) / 100 mod 10));
+         Append (Into, Char'Val (Char'Pos ('0') + Natural (Status) / 10 mod 10));
+         Append (Into, Char'Val (Char'Pos ('0') + Natural (Status) mod 10));
       end if;
    end Encode_Status;
 
-   procedure Encode_Field (Into : in out Buffer; Name, Value : String) is
+   procedure Encode_Field (Into : in out Buffer; Name, Value : Str) is
       Index : Natural := 0;
    begin
       for Candidate in Static_Index loop
@@ -133,14 +134,14 @@ package body Sparrow.Http.Hpack is
    ---------------------------------------------------------------------------------------------------------------
    --  the decoder
 
-   procedure Decode_Huffman (Source : String; Text : in out String; Last : in out Natural; Result : out Outcome) is
+   procedure Decode_Huffman (Source : Str; Text : in out Str; Last : in out Natural; Result : out Outcome) is
       Code   : Unsigned_32 := 0;   --  the bits read since the last symbol
       Length : Natural := 0;       --  how many
    begin
       Result := Decoded;
       for Byte of Source loop
          for Bit in reverse 0 .. 7 loop
-            Code   := Code * 2 + Unsigned_32 (Character'Pos (Byte) / 2 ** Bit mod 2);
+            Code   := Code * 2 + Unsigned_32 (Char'Pos (Byte) / 2 ** Bit mod 2);
             Length := Length + 1;
             if Length >= Code_Length'First
               and then Code >= Unsigned_32 (First_Code (Length))
@@ -158,7 +159,7 @@ package body Sparrow.Http.Hpack is
                      return;
                   end if;
                   Last        := Last + 1;
-                  Text (Last) := Character'Val (By_Code (Position));
+                  Text (Last) := Char'Val (By_Code (Position));
                   Code        := 0;
                   Length      := 0;
                end;
@@ -176,8 +177,8 @@ package body Sparrow.Http.Hpack is
 
    procedure Decode
      (This      : in out Decoder;
-      Block     : String;
-      Text      : out String;
+      Block     : Str;
+      Text      : out Str;
       Text_Last : out Natural;
       Fields    : out Field_Array;
       Count     : out Natural;
@@ -194,7 +195,7 @@ package body Sparrow.Http.Hpack is
          Step  : Natural range 0 .. 3 := 0;
          Byte  : Natural;
       begin
-         Value    := Character'Pos (Block (Position)) mod (Limit + 1);
+         Value    := Char'Pos (Block (Position)) mod (Limit + 1);
          Position := Position + 1;
          Valid    := True;
          if Value < Limit then
@@ -205,7 +206,7 @@ package body Sparrow.Http.Hpack is
                Valid := False;
                return;
             end if;
-            Byte     := Character'Pos (Block (Position));
+            Byte     := Char'Pos (Block (Position));
             Position := Position + 1;
             if Byte mod 128 * Scale (Step) > Largest_Integer - Value then
                Valid := False;
@@ -224,7 +225,7 @@ package body Sparrow.Http.Hpack is
       --  RFC 7541 5.2: a string literal, written to Text after Text_Last.
       procedure Read_String (Status : out Outcome)
       is
-         Huffman : constant Boolean := Character'Pos (Block (Position)) >= 128;
+         Huffman : constant Boolean := Char'Pos (Block (Position)) >= 128;
          Length  : Natural;
          Valid   : Boolean;
       begin
@@ -305,7 +306,7 @@ package body Sparrow.Http.Hpack is
       Count     := 0;
       Result    := Decoded;
       while Position in Block'Range loop
-         Prefix := Character'Pos (Block (Position));
+         Prefix := Char'Pos (Block (Position));
 
          if Prefix in 32 .. 63 then   --  a dynamic table size update (6.3), only before the first field
             Read_Integer (5, Index, Valid);

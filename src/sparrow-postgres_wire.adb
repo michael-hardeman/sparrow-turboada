@@ -1,19 +1,20 @@
 with Ada.Unchecked_Conversion;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Postgres_Wire is
 
    ----------
    -- Byte --
    ----------
 
-   function Byte (Data : String; Position : Positive) return Unsigned_32 is
-     (Unsigned_32 (Character'Pos (Data (Position))));
+   function Byte (Data : Str; Position : Positive) return Unsigned_32 is
+     (Unsigned_32 (Char'Pos (Data (Position))));
 
    ----------
    -- Word --
    ----------
 
-   function Word (Data : String; Position : Positive) return Unsigned_32 is
+   function Word (Data : Str; Position : Positive) return Unsigned_32 is
      (Shift_Left (Byte (Data, Position), 24) or Shift_Left (Byte (Data, Position + 1), 16)
       or Shift_Left (Byte (Data, Position + 2), 8) or Byte (Data, Position + 3));
 
@@ -21,28 +22,28 @@ package body Sparrow.Postgres_Wire is
    -- Short --
    -----------
 
-   function Short (Data : String; Position : Positive) return Natural is
+   function Short (Data : Str; Position : Positive) return Natural is
      (Natural (Byte (Data, Position)) * 256 + Natural (Byte (Data, Position + 1)));
 
    -----------------
    -- Signed_Word --
    -----------------
 
-   function Signed_Word (Data : String; Position : Positive) return Long_Long_Integer is
-     (Long_Long_Integer (Word (Data, Position)) - (if Word (Data, Position) >= 2 ** 31 then 2 ** 32 else 0));
+   function Signed_Word (Data : Str; Position : Positive) return Long is
+     (Long (Word (Data, Position)) - (if Word (Data, Position) >= 2 ** 31 then 2 ** 32 else 0));
 
    -----------------
    -- Next_Column --
    -----------------
 
    procedure Next_Column
-     (Data     : String;
+     (Data     : Str;
       Last     : Natural;
       Position : in out Positive;
       Item     : out Field;
       Valid    : out Boolean)
    is
-      Length : Long_Long_Integer;
+      Length : Long;
    begin
       Item  := Null_Field;
       Valid := False;
@@ -50,7 +51,7 @@ package body Sparrow.Postgres_Wire is
          return;
       end if;
       Length := Signed_Word (Data, Position);
-      if Length < Null_Length or else Length > Long_Long_Integer (Last - (Position + 4) + 1) then
+      if Length < Null_Length or else Length > Long (Last - (Position + 4) + 1) then
          return;
       end if;
       Item     := (Position => Position + 4, Length => Integer (Length));
@@ -62,15 +63,15 @@ package body Sparrow.Postgres_Wire is
    -- Error_Field --
    -----------------
 
-   function Error_Field (Data : String; First : Positive; Last : Natural; Code : Character) return String is
+   function Error_Field (Data : Str; First : Positive; Last : Natural; Code : Char) return Str is
       Position : Positive := First;
    begin
-      while Position <= Last and then Data (Position) /= ASCII.NUL loop
+      while Position <= Last and then Data (Position) /= NUL loop
          declare
-            Field_Code : constant Character := Data (Position);
+            Field_Code : constant Char := Data (Position);
             Terminator : Positive := Position + 1;
          begin
-            while Terminator <= Last and then Data (Terminator) /= ASCII.NUL loop
+            while Terminator <= Last and then Data (Terminator) /= NUL loop
                Terminator := Terminator + 1;
             end loop;
             if Field_Code = Code then
@@ -87,14 +88,14 @@ package body Sparrow.Postgres_Wire is
    -- Text --
    ----------
 
-   function Text (Data : String; Item : Field) return String is
+   function Text (Data : Str; Item : Field) return Str is
      (if Inside (Data, Item) then Data (Item.Position .. Item.Position + Item.Length - 1) else "");
 
    -------------------
    -- Integer_Value --
    -------------------
 
-   function Integer_Value (Data : String; Item : Field) return Long_Long_Integer is
+   function Integer_Value (Data : Str; Item : Field) return Long is
       Bits : Unsigned_64;
    begin
       if not Inside (Data, Item) then
@@ -106,14 +107,14 @@ package body Sparrow.Postgres_Wire is
             declare
                Value : constant Natural := Short (Data, Item.Position);
             begin
-               return Long_Long_Integer (Value) - (if Value >= 2 ** 15 then 2 ** 16 else 0);
+               return Long (Value) - (if Value >= 2 ** 15 then 2 ** 16 else 0);
             end;
          when 4 =>
             return Signed_Word (Data, Item.Position);
          when 8 =>
             Bits := Shift_Left (Unsigned_64 (Word (Data, Item.Position)), 32)
                     or Unsigned_64 (Word (Data, Item.Position + 4));
-            return (if Bits >= 2 ** 63 then -Long_Long_Integer (not Bits) - 1 else Long_Long_Integer (Bits));
+            return (if Bits >= 2 ** 63 then -Long (not Bits) - 1 else Long (Bits));
          when others =>
             return 0;
       end case;
@@ -123,8 +124,8 @@ package body Sparrow.Postgres_Wire is
    -- Boolean_Value --
    -------------------
 
-   function Boolean_Value (Data : String; Item : Field) return Boolean is
-     (Inside (Data, Item) and then Item.Length >= 1 and then Data (Item.Position) /= ASCII.NUL);
+   function Boolean_Value (Data : Str; Item : Field) return Boolean is
+     (Inside (Data, Item) and then Item.Length >= 1 and then Data (Item.Position) /= NUL);
 
    -----------------
    -- Float_Value --
@@ -132,7 +133,7 @@ package body Sparrow.Postgres_Wire is
 
    --  Outside SPARK: reinterpreting bits as a float. The result is checked with 'Valid before it is used, so
    --  NaN and infinities read as 0.0.
-   function Float_Value (Data : String; Item : Field) return Long_Float is
+   function Float_Value (Data : Str; Item : Field) return Long_Float is
       function To_Float is new Ada.Unchecked_Conversion (Unsigned_32, Float);
       function To_Long_Float is new Ada.Unchecked_Conversion (Unsigned_64, Long_Float);
    begin
@@ -166,7 +167,7 @@ package body Sparrow.Postgres_Wire is
    -- Element_Count --
    -------------------
 
-   function Element_Count (Data : String; Item : Field) return Natural is begin
+   function Element_Count (Data : Str; Item : Field) return Natural is begin
       if not Inside (Data, Item) or else Item.Length < Array_Header or else Word (Data, Item.Position) = 0 then
          return 0;   --  empty arrays have zero dimensions and no header beyond them
       end if;
@@ -177,7 +178,7 @@ package body Sparrow.Postgres_Wire is
    -- Element --
    -------------
 
-   function Element (Data : String; Item : Field; Index : Positive) return Field is
+   function Element (Data : Str; Item : Field; Index : Positive) return Field is
       Last     : Natural;
       Position : Positive;
       Current  : Field;

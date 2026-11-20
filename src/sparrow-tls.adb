@@ -1,6 +1,7 @@
 --  Sparrow.Tls over OpenSSL 3 (or LibreSSL): libssl and libcrypto, through the handful of calls below.
 with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Tls is
 
 
@@ -32,9 +33,9 @@ package body Sparrow.Tls is
       with Import, Convention => C, External_Name => "SSL_CTX_ctrl";
    function SSL_CTX_Set_Options (Context : System.Address; Options : Unsigned_64) return Unsigned_64
       with Import, Convention => C, External_Name => "SSL_CTX_set_options";
-   function SSL_CTX_Use_Certificate_Chain_File (Context : System.Address; File : char_array) return int
+   function SSL_CTX_Use_Certificate_Chain_File (Context : System.Address; File : Str) return int
       with Import, Convention => C, External_Name => "SSL_CTX_use_certificate_chain_file";
-   function SSL_CTX_Use_Private_Key_File (Context : System.Address; File : char_array; Kind : int) return int
+   function SSL_CTX_Use_Private_Key_File (Context : System.Address; File : Str; Kind : int) return int
       with Import, Convention => C, External_Name => "SSL_CTX_use_PrivateKey_file";
    function SSL_CTX_Check_Private_Key (Context : System.Address) return int
       with Import, Convention => C, External_Name => "SSL_CTX_check_private_key";
@@ -42,7 +43,7 @@ package body Sparrow.Tls is
       with Import, Convention => C, External_Name => "SSL_CTX_set_verify";
    function SSL_CTX_Set_Default_Verify_Paths (Context : System.Address) return int
       with Import, Convention => C, External_Name => "SSL_CTX_set_default_verify_paths";
-   function SSL_CTX_Load_Verify_Locations (Context : System.Address; File : char_array; Path : System.Address)
+   function SSL_CTX_Load_Verify_Locations (Context : System.Address; File : Str; Path : System.Address)
                                            return int
       with Import, Convention => C, External_Name => "SSL_CTX_load_verify_locations";
 
@@ -58,7 +59,7 @@ package body Sparrow.Tls is
       with Import, Convention => C, External_Name => "SSL_set_connect_state";
    function SSL_Ctrl (Session : System.Address; Command : int; Number : long; Pointer : System.Address) return long
       with Import, Convention => C, External_Name => "SSL_ctrl";
-   function SSL_Set1_Host (Session : System.Address; Name : char_array) return int
+   function SSL_Set1_Host (Session : System.Address; Name : Str) return int
       with Import, Convention => C, External_Name => "SSL_set1_host";
    function SSL_Do_Handshake (Session : System.Address) return int
       with Import, Convention => C, External_Name => "SSL_do_handshake";
@@ -86,13 +87,13 @@ package body Sparrow.Tls is
      (case Version is when Tls_1_2 => TLS1_2_VERSION, when Tls_1_3 => TLS1_3_VERSION);
 
    --  A file name fit to hand to C.
-   function Usable (File : String) return Boolean is
-     (File'Length in 1 .. 4096 and then (for all Symbol of File => Symbol /= ASCII.NUL));
+   function Usable (File : Str) return Boolean is
+     (File'Length in 1 .. 4096 and then (for all Symbol of File => Symbol /= NUL));
 
    --  Why the library's last call on this thread failed, behind What; its error queue is emptied.
-   procedure Describe (What : String; Into : out Failure_Text; Length : out Natural) is
+   procedure Describe (What : Str; Into : out Failure_Text; Length : out Natural) is
       Code   : constant unsigned_long := ERR_Get_Error;
-      Detail : aliased char_array (0 .. 159) := (others => nul);
+      Detail : aliased Str (0 .. 159) := (others => nul);
    begin
       Into := (others => ' ');
       if Code /= 0 then
@@ -101,7 +102,7 @@ package body Sparrow.Tls is
       ERR_Clear_Error;
 
       declare
-         Text : constant String := What & (if Code = 0 then "" else ": " & To_Ada (Detail));
+         Text : constant Str := What & (if Code = 0 then "" else ": " & To_Ada (Detail));
       begin
          Length             := Natural'Min (Text'Length, Into'Length);
          Into (1 .. Length) := Text (Text'First .. Text'First + Length - 1);
@@ -142,7 +143,7 @@ package body Sparrow.Tls is
    -----------------
 
    --  ALPN (RFC 7301): the server's protocols in order of preference, in the extension's form.
-   Server_Protocols : aliased constant char_array :=
+   Server_Protocols : aliased constant Str :=
      (char'Val (2), 'h', '2', char'Val (8), 'h', 't', 't', 'p', '/', '1', '.', '1');
 
    SSL_TLSEXT_ERR_OK       : constant := 0;
@@ -202,8 +203,8 @@ package body Sparrow.Tls is
 
    procedure Open_Server
      (This             : in out Context;
-      Certificate_File : String;
-      Key_File         : String;
+      Certificate_File : Str;
+      Key_File         : Str;
       Minimum_Version  : Protocol_Version := Tls_1_2;
       Offer_Http_2     : Boolean := True)
    is
@@ -243,7 +244,7 @@ package body Sparrow.Tls is
    procedure Open_Client
      (This            : in out Context;
       Verify          : Verification := Full;
-      Trust_File      : String := "";
+      Trust_File      : Str := "";
       Minimum_Version : Protocol_Version := Tls_1_2)
    is
       Handle : System.Address;
@@ -292,8 +293,8 @@ package body Sparrow.Tls is
    -- Last_Failure --
    ------------------
 
-   function Last_Failure (This : Context) return String is (This.Failure (1 .. This.Failure_Length));
-   function Last_Failure (This : Session) return String is (This.Failure (1 .. This.Failure_Length));
+   function Last_Failure (This : Context) return Str is (This.Failure (1 .. This.Failure_Length));
+   function Last_Failure (This : Session) return Str is (This.Failure (1 .. This.Failure_Length));
 
    --  A new session on Socket, or null with the failure recorded.
    procedure Start (This : in out Session; Using : Context; Socket : Socket_Handle) is
@@ -325,8 +326,8 @@ package body Sparrow.Tls is
    -- Start_Client --
    ------------------
 
-   procedure Start_Client (This : in out Session; Using : Context; Socket : Socket_Handle; Host_Name : String) is
-      Named : constant Boolean := Host_Name'Length > 0 and then (for all Symbol of Host_Name => Symbol /= ASCII.NUL);
+   procedure Start_Client (This : in out Session; Using : Context; Socket : Socket_Handle; Host_Name : Str) is
+      Named : constant Boolean := Host_Name'Length > 0 and then (for all Symbol of Host_Name => Symbol /= NUL);
    begin
       Start (This, Using, Socket);
       if This.Handle = System.Null_Address then
@@ -335,7 +336,7 @@ package body Sparrow.Tls is
 
       declare
          Handle : constant System.Address := This.Handle;
-         Name   : aliased char_array := To_C (if Named then Host_Name else "");
+         Name   : aliased Str := To_C (if Named then Host_Name else "");
       begin
          if Using.Verify = Full
            and then (not Named or else SSL_Set1_Host (Handle, Name) /= 1)
@@ -355,7 +356,7 @@ package body Sparrow.Tls is
    end Start_Client;
 
    --  What a call that returned Returned (<= 0) means.
-   procedure Classify (This : in out Session; Returned : int; What : String; Result : out Outcome) is
+   procedure Classify (This : in out Session; Returned : int; What : Str; Result : out Outcome) is
       Code : constant int := SSL_Get_Error (This.Handle, Returned);
    begin
       case Code is
@@ -372,7 +373,7 @@ package body Sparrow.Tls is
    end Classify;
 
    procedure Inactive (This : in out Session; Result : out Outcome) is
-      Text : constant String := "the TLS session was never started";
+      Text : constant Str := "the TLS session was never started";
    begin
       This.Failure (1 .. Text'Length) := Text;
       This.Failure_Length             := Text'Length;
@@ -404,7 +405,7 @@ package body Sparrow.Tls is
    -- Receive --
    -------------
 
-   procedure Receive (This : in out Session; Into : in out String; Count : out Natural; Result : out Outcome) is
+   procedure Receive (This : in out Session; Into : in out Str; Count : out Natural; Result : out Outcome) is
       Returned : int;
    begin
       Count := 0;
@@ -434,7 +435,7 @@ package body Sparrow.Tls is
    -- Send --
    ----------
 
-   procedure Send (This : in out Session; From : String; Count : out Natural; Result : out Outcome) is
+   procedure Send (This : in out Session; From : Str; Count : out Natural; Result : out Outcome) is
       Returned : int;
    begin
       Count := 0;
@@ -492,7 +493,7 @@ package body Sparrow.Tls is
    function Negotiated_Version (This : Session) return Protocol_Version is
      (if SSL_Version (This.Handle) >= TLS1_3_VERSION then Tls_1_3 else Tls_1_2);
 
-   function Negotiated_Protocol (This : Session) return String is
+   function Negotiated_Protocol (This : Session) return Str is
       Data   : System.Address;
       Length : unsigned;
    begin
@@ -501,7 +502,7 @@ package body Sparrow.Tls is
          return "";
       end if;
       declare
-         Name : String (1 .. Natural (Length)) with Import, Address => Data;
+         Name : Str (1 .. Natural (Length)) with Import, Address => Data;
       begin
          return Name;
       end;

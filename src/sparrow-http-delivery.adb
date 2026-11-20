@@ -1,5 +1,6 @@
 with Ada.Unchecked_Deallocation;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Delivery is
 
    procedure Deallocate is new Ada.Unchecked_Deallocation (Job, Job_Access);
@@ -113,7 +114,7 @@ package body Sparrow.Http.Delivery is
          Waiting := False;
       end Open;
 
-      procedure Put (Data : String; Taken : out Natural) is
+      procedure Put (Data : Str; Taken : out Natural) is
          Room  : constant Natural := Pipe_Capacity - Length;
          Start : constant Positive := (First - 1 + Length) mod Pipe_Capacity + 1;   --  the first free byte
          Upto  : Natural;   --  how many fit before the end of the ring
@@ -144,7 +145,7 @@ package body Sparrow.Http.Delivery is
       entry Take
         (Generation  : Natural;
          Stream      : Natural;
-         Into        : out String;
+         Into        : out Str;
          Last        : out Natural;
          State       : out Pipe_State;
          Status      : out Status_Code;

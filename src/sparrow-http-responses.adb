@@ -1,13 +1,14 @@
 with Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Responses is
 
    --  Whether Text can go in a header line as it is: no line break and no other control character, which is
    --  what keeps a value taken from a request from adding headers of its own.
-   function Fits_Line (Text : String) return Boolean is
-     (for all Symbol of Text => Symbol = ASCII.HT or else (Symbol >= ' ' and then Symbol /= ASCII.DEL));
+   function Fits_Line (Text : Str) return Boolean is
+     (for all Symbol of Text => Symbol = HT or else (Symbol >= ' ' and then Symbol /= DEL));
 
-   function Is_Name (Text : String) return Boolean is
+   function Is_Name (Text : Str) return Boolean is
      (Text'Length > 0
       and then (for all Symbol of Text =>
                   Symbol in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' | '_' | '.' | '!' | '#' | '$' | '%' | '&'
@@ -17,7 +18,7 @@ package body Sparrow.Http.Responses is
    -- Set_Header --
    ----------------
 
-   procedure Set_Header (This : in out Response; Name, Value : String) is begin
+   procedure Set_Header (This : in out Response; Name, Value : Str) is begin
       if Is_Name (Name) and then Fits_Line (Value) then
          Append (This.Headers, Name);
          Append (This.Headers, ": ");
@@ -26,7 +27,7 @@ package body Sparrow.Http.Responses is
       end if;
    end Set_Header;
 
-   procedure Set_Content_Type (This : in out Response; Media_Type : String) is begin
+   procedure Set_Content_Type (This : in out Response; Media_Type : Str) is begin
       Set_Header (This, "Content-Type", Media_Type);
    end Set_Content_Type;
 
@@ -35,11 +36,11 @@ package body Sparrow.Http.Responses is
    ------------
 
    --  Where the line starting at Start ends (its CR), or Text'Last + 1 when it has no CRLF.
-   function Line_End (Text : String; Start : Positive) return Positive
+   function Line_End (Text : Str; Start : Positive) return Positive
    is
    begin
       for Index in Start .. Text'Last - 1 loop
-         if Text (Index) = ASCII.CR and then Text (Index + 1) = ASCII.LF then
+         if Text (Index) = CR and then Text (Index + 1) = LF then
             return Index;
          end if;
       end loop;
@@ -47,7 +48,7 @@ package body Sparrow.Http.Responses is
    end Line_End;
 
    --  Whether the line Text (Start .. Stop - 1) is a header named Name; Colon is where its colon is, or 0.
-   function Colon_Of (Text : String; Start, Stop : Positive) return Natural
+   function Colon_Of (Text : Str; Start, Stop : Positive) return Natural
    is
    begin
       for Index in Start .. Stop - 1 loop
@@ -58,8 +59,8 @@ package body Sparrow.Http.Responses is
       return 0;
    end Colon_Of;
 
-   function Header (This : Response; Name : String) return String is
-      Text  : constant String := Content (This.Headers);
+   function Header (This : Response; Name : Str) return Str is
+      Text  : constant Str := Content (This.Headers);
       Start : Positive := 1;
    begin
       while Start <= Text'Last loop
@@ -72,10 +73,10 @@ package body Sparrow.Http.Responses is
                   First : Positive := Colon + 1;
                   Last  : Natural := Stop - 1;
                begin
-                  while First <= Last and then Text (First) in ' ' | ASCII.HT loop
+                  while First <= Last and then Text (First) in ' ' | HT loop
                      First := First + 1;
                   end loop;
-                  while Last >= First and then Text (Last) in ' ' | ASCII.HT loop
+                  while Last >= First and then Text (Last) in ' ' | HT loop
                      Last := Last - 1;
                   end loop;
                   return Text (First .. Last);
@@ -88,8 +89,8 @@ package body Sparrow.Http.Responses is
       return "";
    end Header;
 
-   procedure Remove_Header (This : in out Response; Name : String) is
-      Text  : constant String := Content (This.Headers);
+   procedure Remove_Header (This : in out Response; Name : Str) is
+      Text  : constant Str := Content (This.Headers);
       Start : Positive := 1;
    begin
       Clear (This.Headers);
@@ -114,16 +115,16 @@ package body Sparrow.Http.Responses is
 
    procedure Set_Cookie
      (This      : in out Response;
-      Name      : String;
-      Value     : String;
+      Name      : Str;
+      Value     : Str;
       Max_Age   : Integer := 0;
-      Path      : String := "/";
+      Path      : Str := "/";
       Http_Only : Boolean := True;
       Secure    : Boolean := True;
       Same_Site : Same_Site_Policy := Lax)
    is
       --  RFC 6265 cookie-octet: no blanks, quotes, commas, semicolons or backslashes.
-      function Cookie_Safe (Text : String) return Boolean is
+      function Cookie_Safe (Text : Str) return Boolean is
         (for all Symbol of Text => Symbol in '!' | '#' .. '+' | '-' .. ':' | '<' .. '[' | ']' .. '~');
    begin
       if not Is_Name (Name) or else not Cookie_Safe (Value) or else not Cookie_Safe (Path)
@@ -133,12 +134,12 @@ package body Sparrow.Http.Responses is
       end if;
 
       declare
-         Cookie_Name : constant String (1 .. Name'Length) := Name;   --  the header is indexed from 1
+         Cookie_Name : constant Str (1 .. Name'Length) := Name;   --  the header is indexed from 1
       begin
          Set_Header
            (This, "Set-Cookie",
             Cookie_Name & "=" & Value & "; Path=" & Path
-            & (if Max_Age > 0 then "; Max-Age=" & Encoding.Decimal_Image (Long_Long_Integer (Max_Age))
+            & (if Max_Age > 0 then "; Max-Age=" & Encoding.Decimal_Image (Long (Max_Age))
                elsif Max_Age < 0 then "; Max-Age=0"
                else "")
             & (if Http_Only then "; HttpOnly" else "")
@@ -154,8 +155,8 @@ package body Sparrow.Http.Responses is
    procedure Send
      (This       : in out Response;
       Status     : Status_Code;
-      Text       : UTF8_String;
-      Media_Type : String := Text_Plain)
+      Text       : Str_UTF8;
+      Media_Type : Str := Text_Plain)
    is begin
       This.Status := Status;
       Set_Content_Type (This, Media_Type);
@@ -163,7 +164,7 @@ package body Sparrow.Http.Responses is
       Append_Text (This.Content, Text);
    end Send;
 
-   procedure Begin_Content (This : in out Response; Status : Status_Code; Media_Type : String) is begin
+   procedure Begin_Content (This : in out Response; Status : Status_Code; Media_Type : Str) is begin
       This.Status := Status;
       Set_Content_Type (This, Media_Type);
       Buffers.Clear (This.Content);
@@ -172,8 +173,8 @@ package body Sparrow.Http.Responses is
    procedure Send_Bytes
      (This       : in out Response;
       Status     : Status_Code;
-      Content    : String;
-      Media_Type : String)
+      Content    : Str;
+      Media_Type : Str)
    is begin
       This.Status := Status;
       Set_Content_Type (This, Media_Type);
@@ -183,10 +184,10 @@ package body Sparrow.Http.Responses is
 
    procedure Fail (This : in out Response; Status : Status_Code) is begin
       --  Reason phrases are ASCII.
-      Send (This, Status, UTF8_String (Reason_Phrase (Status)) & UTF8_String'(1 => ASCII.LF));
+      Send (This, Status, Str_UTF8 (Reason_Phrase (Status)) & Str_UTF8'(1 => LF));
    end Fail;
 
-   procedure Redirect (This : in out Response; Location : String; Status : Status_Code := See_Other) is begin
+   procedure Redirect (This : in out Response; Location : Str; Status : Status_Code := See_Other) is begin
       if Fits_Line (Location) then
          This.Status := Status;
          Set_Header (This, "Location", Location);
@@ -196,7 +197,7 @@ package body Sparrow.Http.Responses is
       end if;
    end Redirect;
 
-   procedure Begin_Stream (This : in out Response; Media_Type : String; Status : Status_Code := OK) is begin
+   procedure Begin_Stream (This : in out Response; Media_Type : Str; Status : Status_Code := OK) is begin
       Begin_Content (This, Status, Media_Type);
       This.Mode := Stream;
    end Begin_Stream;
@@ -231,7 +232,7 @@ package body Sparrow.Http.Responses is
       Now        : Sparrow.Times.Unix_Seconds;
       Keep_Alive : Boolean)
    is
-      Code : constant String := Encoding.Decimal_Image (Long_Long_Integer (This.Status));
+      Code : constant Str := Encoding.Decimal_Image (Long (This.Status));
    begin
       Append (Into, "HTTP/1.1 ");
       Append (Into, Code);
@@ -246,7 +247,7 @@ package body Sparrow.Http.Responses is
          Append (Into, "Transfer-Encoding: chunked" & CRLF);
       elsif This.Status >= 200 and then This.Status not in No_Content | Not_Modified then
          Append (Into, "Content-Length: ");
-         Append_Integer (Into, Long_Long_Integer (This.Content.Length));
+         Append_Integer (Into, Long (This.Content.Length));
          Append (Into, CRLF);
       end if;
       if not Keep_Alive then

@@ -23,13 +23,14 @@
 with Sparrow.Buffers;
 with Sparrow.Http.Routers; use Sparrow.Http.Routers;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Websockets is
 
    --  What an application does with its sockets. One object serves every socket of its route.
    type Endpoint is abstract tagged limited null record;
 
    procedure On_Message
-     (This : Endpoint; Socket : Connection_Id; Message : String; Binary : Boolean; Context : Handler_Context)
+     (This : Endpoint; Socket : Connection_Id; Message : Str; Binary : Boolean; Context : Handler_Context)
    is abstract;
    procedure On_Open (This : Endpoint; Socket : Connection_Id; Request : Http_Request) is null;
    procedure On_Close (This : Endpoint; Socket : Connection_Id) is null;
@@ -44,20 +45,20 @@ package Sparrow.Http.Websockets is
      (Handlers        : not null Endpoint_Access;
       Run             : Placement := On_Worker;
       Max_Message     : Positive := 1_048_576;
-      Allowed_Origins : String := "") return Upgrade;
+      Allowed_Origins : Str := "") return Upgrade;
 
    --  Sec-WebSocket-Accept for a client's Sec-WebSocket-Key.
-   function Accept_Key (Key : String) return String;
+   function Accept_Key (Key : Str) return Str;
 
    --  Whether a browser page from Origin may connect to Host under Allowed (as Endpoint's Allowed_Origins).
-   function Origin_Allowed (Origin, Host, Allowed : String) return Boolean;
+   function Origin_Allowed (Origin, Host, Allowed : Str) return Boolean;
 
 private
 
    type Upgrade is new Route_Handler with record
       Handlers        : Endpoint_Access;
       Number          : Positive := 1;                 --  its place among Sparrow.Http.Delivery's endpoints
-      Allowed_Origins : Sparrow.Buffers.String_Access;
+      Allowed_Origins : Sparrow.Buffers.Ptr_Str;
    end record;
 
 end Sparrow.Http.Websockets;

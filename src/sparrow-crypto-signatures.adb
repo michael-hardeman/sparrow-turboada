@@ -2,6 +2,7 @@ with Interfaces.C; use Interfaces.C;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Crypto.Signatures is
 
    EVP_PKEY_ED25519 : constant := 1087;
@@ -50,7 +51,7 @@ package body Sparrow.Crypto.Signatures is
       return Result;
    end Public_Of;
 
-   function Sign (Key : Private_Key; Message : String) return Signature is
+   function Sign (Key : Private_Key; Message : Str) return Signature is
       Pair    : constant Address := Private_Of (Key);
       Context : constant Address := EVP_MD_CTX_new;
       Result  : aliased Signature;
@@ -70,7 +71,7 @@ package body Sparrow.Crypto.Signatures is
       return Result;
    end Sign;
 
-   function Verify (Key : Public_Key; Message : String; Signed : String) return Boolean is
+   function Verify (Key : Public_Key; Message : Str; Signed : Str) return Boolean is
       Public  : Address;
       Context : Address;
       Status  : int := 0;

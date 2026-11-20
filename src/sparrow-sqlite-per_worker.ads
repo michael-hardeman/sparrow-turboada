@@ -9,11 +9,12 @@
 --     Db : Sqlite.Database renames Databases.Connection (Requests.Worker (Request));
 with Sparrow.Sqlite.Migrations;
 
+with Sparrow.Strings; use Sparrow.Strings;
 generic
    type Worker_Index is range <>;                --  Sparrow.Http.Worker_Id
-   Path     : String;
+   Path     : Str;
    Settings : Options := Default_Options;
-   Schema   : String := "";                      --  run by every Open (one at a time): use IF NOT EXISTS
+   Schema   : Str := "";                      --  run by every Open (one at a time): use IF NOT EXISTS
    Steps    : Migrations.Step_List := Migrations.No_Steps;   --  applied by the first Open (see Migrations)
 package Sparrow.Sqlite.Per_Worker is
 

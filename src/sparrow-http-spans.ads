@@ -17,12 +17,13 @@
 --  A trace is sampled when its caller says so (a traceparent header, kept while Servers.Configuration's
 --  Trust_Trace is on), or otherwise for Sample_Ratio of traces, chosen by trace id. With no exporter set,
 --  nothing is recorded and a span costs a test.
-private with Ada.Finalization;
+with Sparrow.Strings; use Sparrow.Strings;
+with Ada.Finalization;
 with Sparrow.Http.Routers; use Sparrow.Http.Routers;
 
 package Sparrow.Http.Spans is
 
-   type Unix_Nanoseconds is new Long_Long_Integer;
+   type Unix_Nanoseconds is new Long;
 
    function Now return Unix_Nanoseconds;
 
@@ -33,16 +34,16 @@ package Sparrow.Http.Spans is
    type Finished_Span is record
       Trace         : Trace_Context;   --  its ids: Sparrow.Http.Log's Trace_Id, Span_Id and Parent_Id
       Kind          : Span_Kind := Internal;
-      Name          : String (1 .. Max_Text) := (others => ' ');
+      Name          : Str (1 .. Max_Text) := (others => ' ');
       Name_Length   : Natural range 0 .. Max_Text := 0;
       Started       : Unix_Nanoseconds := 0;
       Ended         : Unix_Nanoseconds := 0;
       Failed        : Boolean := False;   --  answered with 5xx, or Fail was called
       --  server spans
       Verb          : Method := Get;
-      Route         : String (1 .. Max_Text) := (others => ' ');   --  the matched pattern; empty when none
+      Route         : Str (1 .. Max_Text) := (others => ' ');   --  the matched pattern; empty when none
       Route_Length  : Natural range 0 .. Max_Text := 0;
-      Path          : String (1 .. Max_Text) := (others => ' ');   --  without the query
+      Path          : Str (1 .. Max_Text) := (others => ' ');   --  without the query
       Path_Length   : Natural range 0 .. Max_Text := 0;
       Status        : Natural := 0;
    end record;
@@ -62,8 +63,8 @@ package Sparrow.Http.Spans is
 
    type Span is limited private;
 
-   function Start (Request : Http_Request; Name : String) return Span;
-   function Start (Context : Handler_Context; Name : String) return Span;
+   function Start (Request : Http_Request; Name : Str) return Span;
+   function Start (Context : Handler_Context; Name : Str) return Span;
 
    --  Mark the span as failed (OpenTelemetry's error status).
    procedure Fail (This : in out Span);
@@ -76,13 +77,13 @@ package Sparrow.Http.Spans is
 
    --  Whether a trace that starts here, with this id (32 hex digits), is sampled: by its last 14 digits, so
    --  every service with the same ratio picks the same traces.
-   function Sampled_By_Ratio (Trace_Id : String) return Boolean;
+   function Sampled_By_Ratio (Trace_Id : Str) return Boolean;
 
    --  Hand Item to the exporter, if there is one.
    procedure Finish (Item : Finished_Span);
 
    --  Text cut to Max_Text, into Into, setting Length.
-   procedure Put (Into : out String; Length : out Natural; Text : String);
+   procedure Put (Into : out Str; Length : out Natural; Text : Str);
 
 private
 

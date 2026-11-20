@@ -8,6 +8,7 @@ with Sparrow.Encoding; use Sparrow.Encoding;
 with Sparrow.Json;
 with Sparrow.Times;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Requests is
 
    type Request is limited private;
@@ -15,22 +16,22 @@ package Sparrow.Http.Requests is
    function Verb (This : Request) return Method;
 
    --  The path as sent (still percent-encoded), without the query.
-   function Path (This : Request) return String;
+   function Path (This : Request) return Str;
 
    --  The whole query string as sent, without the '?'.
-   function Query (This : Request) return String;
+   function Query (This : Request) return Str;
 
    --  A header's value; the first one when it is repeated. Names are compared without case.
-   function Header (This : Request; Name : String) return String;
-   function Has_Header (This : Request; Name : String) return Boolean;
+   function Header (This : Request; Name : Str) return Str;
+   function Has_Header (This : Request; Name : Str) return Boolean;
 
    --  Whether the Content-Type header names Media_Type ("application/json"), ignoring case and any parameters
    --  ("; charset=utf-8").
-   function Has_Content_Type (This : Request; Media_Type : String) return Boolean;
+   function Has_Content_Type (This : Request; Media_Type : Str) return Boolean;
 
    --  The body, as sent (a chunked body decoded). Parse it with Json_Body, or read a form with Form_Value.
    --  "" on a route with Body_Mode => Streamed: read the body with Sparrow.Http.Bodies instead.
-   function Content (This : Request) return String;
+   function Content (This : Request) return Str;
 
    --  Whether the body is read as it arrives (Sparrow.Http.Bodies) rather than held in Content.
    function Body_Streamed (This : Request) return Boolean;
@@ -46,29 +47,29 @@ package Sparrow.Http.Requests is
    function Json_Body (This : Request; Options : Json.Parse_Options := Json.Default_Options) return Json.Document;
 
    --  What a route pattern's ":name" (or "*name") matched, percent-decoded.
-   function Parameter (This : Request; Name : String) return String;
+   function Parameter (This : Request; Name : Str) return Str;
 
    --  A query string value, percent-decoded ('+' is a space).
-   function Query_Value (This : Request; Name : String) return String;
-   function Has_Query_Value (This : Request; Name : String) return Boolean;
+   function Query_Value (This : Request; Name : Str) return Str;
+   function Has_Query_Value (This : Request; Name : Str) return Boolean;
 
    --  The same for an application/x-www-form-urlencoded body.
-   function Form_Value (This : Request; Name : String) return String;
+   function Form_Value (This : Request; Name : Str) return Str;
 
    --  A cookie of the Cookie header.
-   function Cookie (This : Request; Name : String) return String;
+   function Cookie (This : Request; Name : Str) return Str;
 
    --  The same values checked into text: Default when absent or not well-formed UTF-8.
-   function Parameter_Text (This : Request; Name : String; Default : UTF8_String := "") return UTF8_String;
-   function Query_Text (This : Request; Name : String; Default : UTF8_String := "") return UTF8_String;
-   function Form_Text (This : Request; Name : String; Default : UTF8_String := "") return UTF8_String;
+   function Parameter_Text (This : Request; Name : Str; Default : Str_UTF8 := "") return Str_UTF8;
+   function Query_Text (This : Request; Name : Str; Default : Str_UTF8 := "") return Str_UTF8;
+   function Form_Text (This : Request; Name : Str; Default : Str_UTF8 := "") return Str_UTF8;
 
    --  A path capture or query value read as a decimal integer: Default when absent or not one ("/items/:id"
    --  with database ids from 1 reads a malformed id as Default => 0, which no row has).
-   function Integer_Parameter (This : Request; Name : String; Default : Long_Long_Integer := 0)
-      return Long_Long_Integer;
-   function Integer_Query (This : Request; Name : String; Default : Long_Long_Integer := 0)
-      return Long_Long_Integer;
+   function Integer_Parameter (This : Request; Name : Str; Default : Long := 0)
+      return Long;
+   function Integer_Query (This : Request; Name : Str; Default : Long := 0)
+      return Long;
 
    --  Where and when the handler runs (Sparrow.Http.Call_Context), and its parts.
    function Context (This : Request) return Call_Context;
@@ -79,7 +80,7 @@ package Sparrow.Http.Requests is
 
    --  The client's IP address as text: the connection's peer, or with Servers.Behind_Proxy the address the
    --  proxy names in X-Forwarded-For. "" outside a server.
-   function Client_Address (This : Request) return String;
+   function Client_Address (This : Request) return Str;
 
    ---------------------------------------------------------------------------------------------------------------
    --  For the server, and for tests that call handlers directly.
@@ -97,12 +98,12 @@ package Sparrow.Http.Requests is
    procedure Load_Head (This : in out Request; Bytes : in out Buffer; Valid : out Boolean);
 
    --  Record the client's address (at most 45 characters: the longest IPv6 text).
-   procedure Set_Client_Address (This : in out Request; Address : String);
+   procedure Set_Client_Address (This : in out Request; Address : Str);
 
    --  Mark a request without a body as one whose (empty) body is streamed.
    procedure Set_Streamed (This : in out Request);
    --  Record a path capture; ignored past Max_Parameters or for a name longer than 32.
-   procedure Add_Parameter (This : in out Request; Name : String; Value : Span);
+   procedure Add_Parameter (This : in out Request; Name : Str; Value : Span);
 
    --  Where Path starts in the request's bytes (spans given to Add_Parameter are positions there).
    function Path_First (This : Request) return Positive;
@@ -114,7 +115,7 @@ package Sparrow.Http.Requests is
 
 private
 
-   subtype Parameter_Name is String (1 .. 32);
+   subtype Parameter_Name is Str (1 .. 32);
 
    type Captured is record
       Name        : Parameter_Name := (others => ' ');
@@ -131,10 +132,10 @@ private
       Parameter_Total : Natural range 0 .. Max_Parameters := 0;
       Called          : Call_Context;
       Streamed        : Boolean := False;
-      Client          : String (1 .. 45) := (others => ' ');
+      Client          : Str (1 .. 45) := (others => ' ');
       Client_Length   : Natural range 0 .. 45 := 0;
    end record;
-   function Client_Address (This : Request) return String is (This.Client (1 .. This.Client_Length));
+   function Client_Address (This : Request) return Str is (This.Client (1 .. This.Client_Length));
    function Body_Streamed (This : Request) return Boolean is (This.Streamed);
 
    function Context (This : Request) return Call_Context is (This.Called);

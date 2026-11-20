@@ -1,27 +1,29 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Client_Wire is
 
-   function Lower (Symbol : Character) return Character is
-     (if Symbol in 'A' .. 'Z' then Character'Val (Character'Pos (Symbol) + 32) else Symbol);
+   function Lower (Symbol : Char) return Char is
+     (if Symbol in 'A' .. 'Z' then Char'Val (Char'Pos (Symbol) + 32) else Symbol);
 
-   function Same_Text (Text, Name : String) return Boolean is
+   function Same_Text (Text, Name : Str) return Boolean is
      (Text'Length = Name'Length
       and then (for all Offset in 0 .. Text'Length - 1 =>
                   Lower (Text (Text'First + Offset)) = Lower (Name (Name'First + Offset))));
 
    --  RFC 9110 5.6.2.
-   function Is_Token (Symbol : Character) return Boolean is
+   function Is_Token (Symbol : Char) return Boolean is
      (Symbol in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9'
               | '!' | '#' | '$' | '%' | '&' | ''' | '*' | '+' | '-' | '.' | '^' | '_' | '`' | '|' | '~');
 
-   function Is_Digit (Symbol : Character) return Boolean is (Symbol in '0' .. '9');
+   function Is_Digit (Symbol : Char) return Boolean is (Symbol in '0' .. '9');
 
-   function Digit (Symbol : Character) return Natural is (Character'Pos (Symbol) - Character'Pos ('0'));
+   function Digit (Symbol : Char) return Natural is (Char'Pos (Symbol) - Char'Pos ('0'));
 
    ---------------
    -- Split_Url --
    ---------------
 
-   function Split_Url (Url : String) return Url_Parts is
+   function Split_Url (Url : Str) return Url_Parts is
       Rejected       : constant Url_Parts := (Valid => False);
       Secure         : Boolean;
       Rest           : Positive;   --  the first byte after "://"
@@ -117,7 +119,7 @@ package body Sparrow.Client_Wire is
 
       Target_Last := Authority_Last;
       while Target_Last < Url'Last and then Url (Target_Last + 1) /= '#' loop
-         if Url (Target_Last + 1) <= ' ' or else Url (Target_Last + 1) = Character'Val (127) then
+         if Url (Target_Last + 1) <= ' ' or else Url (Target_Last + 1) = Char'Val (127) then
             return Rejected;
          end if;
          Target_Last := Target_Last + 1;
@@ -137,14 +139,14 @@ package body Sparrow.Client_Wire is
    ----------------
 
    --  The line feed that ends the head's blank line; 0 when it has not arrived.
-   function Head_End (Answer : String) return Natural
+   function Head_End (Answer : Str) return Natural
    is
    begin
       for Index in Answer'Range loop
-         if Answer (Index) = ASCII.LF and then Index > Answer'First then
-            if Answer (Index - 1) = ASCII.LF
-              or else (Answer (Index - 1) = ASCII.CR and then Index - 1 > Answer'First
-                       and then Answer (Index - 2) = ASCII.LF)
+         if Answer (Index) = LF and then Index > Answer'First then
+            if Answer (Index - 1) = LF
+              or else (Answer (Index - 1) = CR and then Index - 1 > Answer'First
+                       and then Answer (Index - 2) = LF)
             then
                return Index;
             end if;
@@ -154,11 +156,11 @@ package body Sparrow.Client_Wire is
    end Head_End;
 
    --  The first line feed from From on; Last is one.
-   function Next_Line_Feed (Answer : String; From, Last : Positive) return Positive
+   function Next_Line_Feed (Answer : Str; From, Last : Positive) return Positive
    is
    begin
       for Index in From .. Last loop
-         if Answer (Index) = ASCII.LF then
+         if Answer (Index) = LF then
             return Index;
          end if;
       end loop;
@@ -166,7 +168,7 @@ package body Sparrow.Client_Wire is
    end Next_Line_Feed;
 
    --  A Content-Length value: digits only.
-   procedure Parse_Length (Answer : String; Item : Span; Value : out Body_Size; Valid : out Boolean)
+   procedure Parse_Length (Answer : Str; Item : Span; Value : out Body_Size; Valid : out Boolean)
    is
    begin
       Value := 0;
@@ -185,7 +187,7 @@ package body Sparrow.Client_Wire is
    end Parse_Length;
 
    --  Whether the last coding of a Transfer-Encoding value is chunked.
-   function Ends_Chunked (Answer : String; Item : Span) return Boolean
+   function Ends_Chunked (Answer : Str; Item : Span) return Boolean
    is
       First : Positive;
    begin
@@ -198,13 +200,13 @@ package body Sparrow.Client_Wire is
             First := Index + 1;
          end if;
       end loop;
-      while First <= Item.Last and then Answer (First) in ' ' | ASCII.HT loop
+      while First <= Item.Last and then Answer (First) in ' ' | HT loop
          First := First + 1;
       end loop;
       return First <= Item.Last and then Same_Text (Answer (First .. Item.Last), "chunked");
    end Ends_Chunked;
 
-   function Parse_Head (Answer : String; Asked_Head : Boolean; Max_Head_Length : Positive) return Response_Head is
+   function Parse_Head (Answer : Str; Asked_Head : Boolean; Max_Head_Length : Positive) return Response_Head is
       Last_Feed    : constant Natural := Head_End (Answer);
       Headers      : Header_List := (others => (Name => Empty, Value => Empty));
       Header_Total : Header_Count := 0;
@@ -226,7 +228,7 @@ package body Sparrow.Client_Wire is
       loop
 
          Feed      := Next_Line_Feed (Answer, Position, Last_Feed);
-         Line_Last := (if Feed > Position and then Answer (Feed - 1) = ASCII.CR then Feed - 2 else Feed - 1);
+         Line_Last := (if Feed > Position and then Answer (Feed - 1) = CR then Feed - 2 else Feed - 1);
 
          if not Status_Seen then
             --  HTTP/1.x SSS, then a space and a reason or nothing.
@@ -251,7 +253,7 @@ package body Sparrow.Client_Wire is
             exit;
 
          else
-            if Answer (Position) in ' ' | ASCII.HT or else Header_Total = Max_Headers then
+            if Answer (Position) in ' ' | HT or else Header_Total = Max_Headers then
                return (Outcome => Invalid);   --  a folded line, or too many
             end if;
             declare
@@ -269,15 +271,15 @@ package body Sparrow.Client_Wire is
                   return (Outcome => Invalid);
                end if;
                First := Colon + 1;
-               while First <= Last and then Answer (First) in ' ' | ASCII.HT loop
+               while First <= Last and then Answer (First) in ' ' | HT loop
                   First := First + 1;
                end loop;
-               while Last >= First and then Answer (Last) in ' ' | ASCII.HT loop
+               while Last >= First and then Answer (Last) in ' ' | HT loop
                   Last := Last - 1;
                end loop;
                for Index in First .. Last loop
-                  if (Answer (Index) < ' ' and then Answer (Index) /= ASCII.HT)
-                    or else Answer (Index) = Character'Val (127)
+                  if (Answer (Index) < ' ' and then Answer (Index) /= HT)
+                    or else Answer (Index) = Char'Val (127)
                   then
                      return (Outcome => Invalid);
                   end if;
@@ -306,7 +308,7 @@ package body Sparrow.Client_Wire is
       begin
          for Index in 1 .. Header_Total loop
             declare
-               Name : constant String := Slice (Answer, Headers (Index).Name);
+               Name : constant Str := Slice (Answer, Headers (Index).Name);
             begin
                if Same_Text (Name, "transfer-encoding") then
                   Has_Coding := True;
@@ -347,7 +349,7 @@ package body Sparrow.Client_Wire is
    -- Header_Value --
    ------------------
 
-   function Header_Value (Answer : String; Head : Response_Head; Name : String) return Span is
+   function Header_Value (Answer : Str; Head : Response_Head; Name : Str) return Span is
    begin
       for Index in 1 .. Head.Header_Total loop
          if Same_Text (Slice (Answer, Head.Headers (Index).Name), Name) then

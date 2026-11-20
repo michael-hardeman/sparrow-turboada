@@ -1,5 +1,6 @@
 with Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Json is
 
    -----------
@@ -8,7 +9,7 @@ package body Sparrow.Json is
 
    procedure Parse
      (This    : in out Document;
-      Source  : String;
+      Source  : Str;
       Valid   : out Boolean;
       Options : Parse_Options := Default_Options)
    is
@@ -25,7 +26,7 @@ package body Sparrow.Json is
       -- Current --
       -------------
 
-      function Current return Character is (Source (Next));
+      function Current return Char is (Source (Next));
 
       ----------------
       -- Sizes_Hold --
@@ -41,7 +42,7 @@ package body Sparrow.Json is
       -- Expect --
       ------------
 
-      procedure Expect (Symbol : Character)
+      procedure Expect (Symbol : Char)
       is begin
          if At_End or else Current /= Symbol then
             Failed := True;
@@ -56,7 +57,7 @@ package body Sparrow.Json is
 
       procedure Skip_Whitespace
       is begin
-         while not At_End and then Current in ' ' | ASCII.HT | ASCII.LF | ASCII.CR loop
+         while not At_End and then Current in ' ' | HT | LF | CR loop
             Next := Next + 1;
          end loop;
       end Skip_Whitespace;
@@ -65,7 +66,7 @@ package body Sparrow.Json is
       -- Put --
       ---------
 
-      procedure Put (Symbol : Character)
+      procedure Put (Symbol : Char)
       is begin
          if This.Text_Length >= This.Text_Capacity then
             Failed := True;
@@ -88,20 +89,20 @@ package body Sparrow.Json is
          -- Continuation --
          ------------------
 
-         function Continuation (Bits : Natural) return Character is (Character'Val (16#80# + Bits mod 64));
+         function Continuation (Bits : Natural) return Char is (Char'Val (16#80# + Bits mod 64));
       begin
          case Point is
             when 0 .. 16#7F# =>
-               Put (Character'Val (Point));
+               Put (Char'Val (Point));
             when 16#80# .. 16#7FF# =>
-               Put (Character'Val (16#C0# + Point / 64));
+               Put (Char'Val (16#C0# + Point / 64));
                Put (Continuation (Point));
             when 16#800# .. 16#FFFF# =>
-               Put (Character'Val (16#E0# + Point / 4096));
+               Put (Char'Val (16#E0# + Point / 4096));
                Put (Continuation (Point / 64));
                Put (Continuation (Point));
             when others =>
-               Put (Character'Val (16#F0# + Point / 262_144));
+               Put (Char'Val (16#F0# + Point / 262_144));
                Put (Continuation (Point / 4096));
                Put (Continuation (Point / 64));
                Put (Continuation (Point));
@@ -125,9 +126,9 @@ package body Sparrow.Json is
             end if;
 
             case Current is
-               when '0' .. '9' => Digit := Character'Pos (Current) - Character'Pos ('0');
-               when 'a' .. 'f' => Digit := Character'Pos (Current) - Character'Pos ('a') + 10;
-               when 'A' .. 'F' => Digit := Character'Pos (Current) - Character'Pos ('A') + 10;
+               when '0' .. '9' => Digit := Char'Pos (Current) - Char'Pos ('0');
+               when 'a' .. 'f' => Digit := Char'Pos (Current) - Char'Pos ('a') + 10;
+               when 'A' .. 'F' => Digit := Char'Pos (Current) - Char'Pos ('A') + 10;
                when others =>
                   Failed := True;
                   return;
@@ -172,7 +173,7 @@ package body Sparrow.Json is
                Failed := True;   --  a lone low surrogate
             when 0 =>
                if Options.Allow_Nul then
-                  Put (ASCII.NUL);
+                  Put (NUL);
                else
                   Failed := True;
                end if;
@@ -214,21 +215,21 @@ package body Sparrow.Json is
                   end if;
 
                   declare
-                     Escaped : constant Character := Current;
+                     Escaped : constant Char := Current;
                   begin
                      Next := Next + 1;
                      case Escaped is
                         when '"' | '\' | '/' => Put (Escaped);
-                        when 'b' => Put (ASCII.BS);
-                        when 'f' => Put (ASCII.FF);
-                        when 'n' => Put (ASCII.LF);
-                        when 'r' => Put (ASCII.CR);
-                        when 't' => Put (ASCII.HT);
+                        when 'b' => Put (BS);
+                        when 'f' => Put (FF);
+                        when 'n' => Put (LF);
+                        when 'r' => Put (CR);
+                        when 't' => Put (HT);
                         when 'u' => Unicode_Escape;
                         when others => Failed := True;
                      end case;
                   end;
-               when ASCII.NUL .. Character'Val (31) =>
+               when NUL .. Char'Val (31) =>
                   Failed := True;
                   return;
                when others =>
@@ -266,7 +267,7 @@ package body Sparrow.Json is
       -- Parse_Literal --
       -------------------
 
-      procedure Parse_Literal (Word : String; Of_Kind : Kind; Item : out Node_Count)
+      procedure Parse_Literal (Word : Str; Of_Kind : Kind; Item : out Node_Count)
       is begin
          Item := No_Node;
          if Source'Last - Next + 1 < Word'Length or else Source (Next .. Next + (Word'Length - 1)) /= Word then
@@ -354,7 +355,7 @@ package body Sparrow.Json is
       --  One value and, for arrays and objects, everything inside it.
       procedure Parse_Value (Depth : Natural; Item : out Node_Count)
       is
-         Closing  : Character;
+         Closing  : Char;
          Previous : Node_Count := No_Node;
          Child    : Node_Count;
          Key      : Span;
@@ -475,7 +476,7 @@ package body Sparrow.Json is
    -------------
 
    --  The text a span names, or "" when it is empty or outside the document's text.
-   function Text_Of (This : Document; Item : Span) return String is
+   function Text_Of (This : Document; Item : Span) return Str is
      (if Item.Last < Item.First
          or else Item.Last > This.Text_Length
          or else Item.Last > This.Text_Capacity
@@ -495,15 +496,15 @@ package body Sparrow.Json is
 
    --  The bare conversions below are sound: the document's text is only ever written by Parse, which accepts
    --  a string only once Valid_Utf8 has passed it, and writes numbers as ASCII.
-   function Value (This : Document; Item : Node_Count) return UTF8_String is
-     (if Exists (This, Item) then UTF8_String (Text_Of (This, This.Nodes (Item).Value)) else "");
+   function Value (This : Document; Item : Node_Count) return Str_UTF8 is
+     (if Exists (This, Item) then Str_UTF8 (Text_Of (This, This.Nodes (Item).Value)) else "");
 
    ----------
    -- Name --
    ----------
 
-   function Name (This : Document; Item : Node_Count) return UTF8_String is
-     (if Exists (This, Item) then UTF8_String (Text_Of (This, This.Nodes (Item).Key)) else "");
+   function Name (This : Document; Item : Node_Count) return Str_UTF8 is
+     (if Exists (This, Item) then Str_UTF8 (Text_Of (This, This.Nodes (Item).Key)) else "");
 
    -------------------
    -- Boolean_Value --
@@ -515,7 +516,7 @@ package body Sparrow.Json is
    -- Get_Integer --
    -----------------
 
-   procedure Get_Integer (This : Document; Item : Node_Count; Value : out Long_Long_Integer; Valid : out Boolean) is
+   procedure Get_Integer (This : Document; Item : Node_Count; Value : out Long; Valid : out Boolean) is
    begin
       if Kind_Of (This, Item) = Number_Kind then
          Sparrow.Encoding.Parse_Decimal (Text_Of (This, This.Nodes (Item).Value), Value, Valid);
@@ -531,8 +532,8 @@ package body Sparrow.Json is
 
    --  The text was checked against JSON's number grammar by Parse, which is within what 'Value reads; what
    --  'Value can still refuse is a magnitude Long_Float cannot hold.
-   procedure Convert (Image : String; Value : out Long_Float; Valid : out Boolean);
-   procedure Convert (Image : String; Value : out Long_Float; Valid : out Boolean) is
+   procedure Convert (Image : Str; Value : out Long_Float; Valid : out Boolean);
+   procedure Convert (Image : Str; Value : out Long_Float; Valid : out Boolean) is
    begin
       Value := Long_Float'Value (Image);
       Valid := True;
@@ -599,7 +600,7 @@ package body Sparrow.Json is
    -- Member --
    ------------
 
-   function Member (This : Document; Object : Node_Count; Name : UTF8_String) return Node_Count is
+   function Member (This : Document; Object : Node_Count; Name : Str_UTF8) return Node_Count is
       Child : Node_Count;
    begin
       if Kind_Of (This, Object) /= Object_Kind then
@@ -607,7 +608,7 @@ package body Sparrow.Json is
       end if;
       Child := First_Child (This, Object);
       while Exists (This, Child) loop
-         if Text_Of (This, This.Nodes (Child).Key) = String (Name) then
+         if Text_Of (This, This.Nodes (Child).Key) = Str (Name) then
             return Child;
          end if;
          Child := Next_Sibling (This, Child);
@@ -642,7 +643,7 @@ package body Sparrow.Json is
    ----------
 
    --  One step of a path from Current: an element position in an array, otherwise a member name.
-   function Step (This : Document; Current : Node_Count; Name : UTF8_String) return Node_Count is
+   function Step (This : Document; Current : Node_Count; Name : Str_UTF8) return Node_Count is
       Position : Natural := 0;
    begin
       if Name'Length = 0 then
@@ -653,7 +654,7 @@ package body Sparrow.Json is
         and then (for all Symbol of Name => Symbol in '0' .. '9')
       then
          for Symbol of Name loop
-            Position := Position * 10 + (Character'Pos (Symbol) - Character'Pos ('0'));
+            Position := Position * 10 + (Char'Pos (Symbol) - Char'Pos ('0'));
             exit when Position >= 10 ** 8;   --  longer than any document can be
          end loop;
          return Element (This, Current, Position);
@@ -661,7 +662,7 @@ package body Sparrow.Json is
       return Member (This, Current, Name);
    end Step;
 
-   function Find (This : Document; Path : UTF8_String; From : Node_Count := Root) return Node_Count is
+   function Find (This : Document; Path : Str_UTF8; From : Node_Count := Root) return Node_Count is
       Current : Node_Count := (if Exists (This, From) then From else No_Node);
       Start   : Positive;
    begin
@@ -690,8 +691,8 @@ package body Sparrow.Json is
    -----------------------
 
    function Text
-     (This : Document; Path : UTF8_String; Default : UTF8_String := ""; From : Node_Count := Root)
-      return UTF8_String
+     (This : Document; Path : Str_UTF8; Default : Str_UTF8 := ""; From : Node_Count := Root)
+      return Str_UTF8
    is
       Item : constant Node_Count := Find (This, Path, From);
    begin
@@ -699,10 +700,10 @@ package body Sparrow.Json is
    end Text;
 
    function Integer_Value
-     (This : Document; Path : UTF8_String; Default : Long_Long_Integer := 0; From : Node_Count := Root)
-      return Long_Long_Integer
+     (This : Document; Path : Str_UTF8; Default : Long := 0; From : Node_Count := Root)
+      return Long
    is
-      Result : Long_Long_Integer;
+      Result : Long;
       Valid  : Boolean;
    begin
       Get_Integer (This, Find (This, Path, From), Result, Valid);
@@ -711,7 +712,7 @@ package body Sparrow.Json is
 
    --  Outside SPARK as Get_Float's conversion is: a function must be shown to end, and 'Value is not analysed.
    function Float_Value
-     (This : Document; Path : UTF8_String; Default : Long_Float := 0.0; From : Node_Count := Root)
+     (This : Document; Path : Str_UTF8; Default : Long_Float := 0.0; From : Node_Count := Root)
       return Long_Float
    is
       Result : Long_Float;
@@ -722,7 +723,7 @@ package body Sparrow.Json is
    end Float_Value;
 
    function Boolean_Value
-     (This : Document; Path : UTF8_String; Default : Boolean := False; From : Node_Count := Root) return Boolean
+     (This : Document; Path : Str_UTF8; Default : Boolean := False; From : Node_Count := Root) return Boolean
    is
       Item : constant Node_Count := Find (This, Path, From);
    begin
@@ -732,7 +733,7 @@ package body Sparrow.Json is
                  when others     => Default);
    end Boolean_Value;
 
-   function Length (This : Document; Path : UTF8_String := ""; From : Node_Count := Root) return Natural is
+   function Length (This : Document; Path : Str_UTF8 := ""; From : Node_Count := Root) return Natural is
       Item : constant Node_Count := Find (This, Path, From);
    begin
       return (if Kind_Of (This, Item) in Array_Kind | Object_Kind then Child_Count (This, Item) else 0);
@@ -743,39 +744,39 @@ package body Sparrow.Json is
    -----------
 
    function Make_Rule
-     (Path        : UTF8_String;
+     (Path        : Str_UTF8;
       Needed      : Boolean;
       Of_Shape    : Shape;
       Shortest    : Natural;
       Longest     : Natural;
-      Least, Most : Long_Long_Integer) return Rule
+      Least, Most : Long) return Rule
    is
       Result : Rule := (Needed => Needed, Of_Shape => Of_Shape, Shortest => Shortest, Longest => Longest,
                         Least => Least, Most => Most, Path_Length => Path'Length, others => <>);
    begin
-      Result.Path (1 .. Path'Length) := String (Path);
+      Result.Path (1 .. Path'Length) := Str (Path);
       return Result;
    end Make_Rule;
 
    function Required
-     (Path     : UTF8_String;
+     (Path     : Str_UTF8;
       Of_Shape : Shape;
       Shortest : Natural := 0;
       Longest  : Natural := Natural'Last;
-      Least    : Long_Long_Integer := Long_Long_Integer'First;
-      Most     : Long_Long_Integer := Long_Long_Integer'Last) return Rule
+      Least    : Long := Long'First;
+      Most     : Long := Long'Last) return Rule
    is (Make_Rule (Path, True, Of_Shape, Shortest, Longest, Least, Most));
 
    function Optional
-     (Path     : UTF8_String;
+     (Path     : Str_UTF8;
       Of_Shape : Shape;
       Shortest : Natural := 0;
       Longest  : Natural := Natural'Last;
-      Least    : Long_Long_Integer := Long_Long_Integer'First;
-      Most     : Long_Long_Integer := Long_Long_Integer'Last) return Rule
+      Least    : Long := Long'First;
+      Most     : Long := Long'Last) return Rule
    is (Make_Rule (Path, False, Of_Shape, Shortest, Longest, Least, Most));
 
-   function Shape_Name (Of_Shape : Shape) return String is
+   function Shape_Name (Of_Shape : Shape) return Str is
      (case Of_Shape is
          when Text_Shape    => "text",
          when Number_Shape  => "a number",
@@ -786,7 +787,7 @@ package body Sparrow.Json is
          when Any_Shape     => "a value");
 
    function Fits (This : Document; Item : Node_Count; Of_Shape : Shape) return Boolean is
-      Number : Long_Long_Integer;
+      Number : Long;
       Whole  : Boolean;
    begin
       case Of_Shape is
@@ -802,28 +803,28 @@ package body Sparrow.Json is
       end case;
    end Fits;
 
-   function Image (Value : Natural) return String is
-     (Sparrow.Encoding.Decimal_Image (Long_Long_Integer (Value)));
+   function Image (Value : Natural) return Str is
+     (Sparrow.Encoding.Decimal_Image (Long (Value)));
 
    --  "must be from 1 to 100", "must be at least 1", "must be at most 100".
-   function Range_Problem (Rule_Of : Rule) return String is
-     (if Rule_Of.Most = Long_Long_Integer'Last
+   function Range_Problem (Rule_Of : Rule) return Str is
+     (if Rule_Of.Most = Long'Last
       then "must be at least " & Sparrow.Encoding.Decimal_Image (Rule_Of.Least)
-      elsif Rule_Of.Least = Long_Long_Integer'First
+      elsif Rule_Of.Least = Long'First
       then "must be at most " & Sparrow.Encoding.Decimal_Image (Rule_Of.Most)
       else "must be from " & Sparrow.Encoding.Decimal_Image (Rule_Of.Least) & " to "
            & Sparrow.Encoding.Decimal_Image (Rule_Of.Most));
 
    --  "must be 1 to 200 bytes", "must have at most 10 elements".
-   function Bounds_Problem (Rule_Of : Rule) return String
+   function Bounds_Problem (Rule_Of : Rule) return Str
    is
-      Unit : constant String :=
+      Unit : constant Str :=
         (case Rule_Of.Of_Shape is
             when Text_Shape  => " byte",
             when Array_Shape => " element",
             when others      => " member");
 
-      function Units (Count : Natural) return String is (Image (Count) & Unit & (if Count = 1 then "" else "s"));
+      function Units (Count : Natural) return Str is (Image (Count) & Unit & (if Count = 1 then "" else "s"));
    begin
       if Rule_Of.Longest = Natural'Last then
          return "must have at least " & Units (Rule_Of.Shortest);
@@ -834,14 +835,14 @@ package body Sparrow.Json is
       end if;
    end Bounds_Problem;
 
-   function Problem (This : Document; Rules : Rule_List; From : Node_Count := Root) return UTF8_String is
+   function Problem (This : Document; Rules : Rule_List; From : Node_Count := Root) return Str_UTF8 is
    begin
       if Kind_Of (This, From) /= Object_Kind then
          return "the body must be a JSON object";
       end if;
       for Checked of Rules loop
          declare
-            Path : constant UTF8_String := UTF8_String (Checked.Path (1 .. Checked.Path_Length));
+            Path : constant Str_UTF8 := Str_UTF8 (Checked.Path (1 .. Checked.Path_Length));
             Item : constant Node_Count := Find (This, Path, From);
             Size : Natural;
          begin
@@ -851,22 +852,22 @@ package body Sparrow.Json is
                   return Path & ": required";
                end if;
             elsif not Fits (This, Item, Checked.Of_Shape) then
-               return Path & ": must be " & UTF8_String (Shape_Name (Checked.Of_Shape));
+               return Path & ": must be " & Str_UTF8 (Shape_Name (Checked.Of_Shape));
             elsif Checked.Of_Shape = Integer_Shape then
                declare
-                  Number : Long_Long_Integer;
+                  Number : Long;
                   Whole  : Boolean;
                begin
                   Get_Integer (This, Item, Number, Whole);
                   if Whole and then (Number < Checked.Least or else Number > Checked.Most) then
-                     return Path & ": " & UTF8_String (Range_Problem (Checked));
+                     return Path & ": " & Str_UTF8 (Range_Problem (Checked));
                   end if;
                end;
             elsif Checked.Of_Shape in Text_Shape | Array_Shape | Object_Shape then
                Size := (if Checked.Of_Shape = Text_Shape then Value (This, Item)'Length
                         else Child_Count (This, Item));
                if Size < Checked.Shortest or else Size > Checked.Longest then
-                  return Path & ": " & UTF8_String (Bounds_Problem (Checked));
+                  return Path & ": " & Str_UTF8 (Bounds_Problem (Checked));
                end if;
             end if;
          end;

@@ -2,6 +2,7 @@ with Interfaces.C; use Interfaces.C;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Crypto.Public_Keys is
 
    EVP_PKEY_RSA     : constant := 6;
@@ -11,7 +12,7 @@ package body Sparrow.Crypto.Public_Keys is
 
    Minimum_Rsa_Bits : constant := 2048;
 
-   function EVP_PKEY_CTX_new_from_name (Library : Address; Name : char_array; Properties : Address) return Address
+   function EVP_PKEY_CTX_new_from_name (Library : Address; Name : Str; Properties : Address) return Address
       with Import, Convention => C, External_Name => "EVP_PKEY_CTX_new_from_name";
    procedure EVP_PKEY_CTX_free (Context : Address)
       with Import, Convention => C, External_Name => "EVP_PKEY_CTX_free";
@@ -34,7 +35,7 @@ package body Sparrow.Crypto.Public_Keys is
    function EVP_PKEY_get_bits (Key : Address) return int
       with Import, Convention => C, External_Name => "EVP_PKEY_get_bits";
    function EVP_PKEY_get_utf8_string_param
-     (Key : Address; Name : char_array; Into : Address; Size : size_t; Length : access size_t) return int
+     (Key : Address; Name : Str; Into : Address; Size : size_t; Length : access size_t) return int
       with Import, Convention => C, External_Name => "EVP_PKEY_get_utf8_string_param";
    function EVP_sha256 return Address with Import, Convention => C, External_Name => "EVP_sha256";
    function EVP_DigestSignInit
@@ -115,7 +116,7 @@ package body Sparrow.Crypto.Public_Keys is
             end if;
          when EVP_PKEY_EC =>
             declare
-               Group  : aliased char_array (1 .. 32) := (others => nul);
+               Group  : aliased Str (1 .. 32) := (others => nul);
                Length : aliased size_t := 0;
             begin
                if EVP_PKEY_get_utf8_string_param (Handle, To_C ("group"), Group'Address, Group'Length,
@@ -156,7 +157,7 @@ package body Sparrow.Crypto.Public_Keys is
    end Private_From;
 
    --  A key of the algorithm Name (NUL-terminated in C) from Parameters.
-   function From_Data (Name : String; Parameters : Parameter_List) return Address is
+   function From_Data (Name : Str; Parameters : Parameter_List) return Address is
       Context : constant Address := EVP_PKEY_CTX_new_from_name (Null_Address, To_C (Name), Null_Address);
       Result  : aliased Address := Null_Address;
    begin
@@ -172,8 +173,8 @@ package body Sparrow.Crypto.Public_Keys is
    end From_Data;
 
    --  Number (big-endian, as a JWK has it) in the machine's order, as OSSL_PARAM integers are.
-   function Native_Order (Number : String) return String is
-      Result : String (1 .. Number'Length);
+   function Native_Order (Number : Str) return Str is
+      Result : Str (1 .. Number'Length);
    begin
       if System."=" (System.Default_Bit_Order, System.High_Order_First) then
          Result := Number;
@@ -185,11 +186,11 @@ package body Sparrow.Crypto.Public_Keys is
       return Result;
    end Native_Order;
 
-   function Rsa_Key (Modulus, Exponent : String) return Public_Key is
-      N_Name : aliased constant char_array := To_C ("n");
-      E_Name : aliased constant char_array := To_C ("e");
-      N      : aliased String := Native_Order (Modulus);
-      E      : aliased String := Native_Order (Exponent);
+   function Rsa_Key (Modulus, Exponent : Str) return Public_Key is
+      N_Name : aliased constant Str := To_C ("n");
+      E_Name : aliased constant Str := To_C ("e");
+      N      : aliased Str := Native_Order (Modulus);
+      E      : aliased Str := Native_Order (Exponent);
    begin
       if Modulus'Length = 0 or else Exponent'Length = 0 or else Modulus'Length > 2048 or else Exponent'Length > 8
       then
@@ -204,11 +205,11 @@ package body Sparrow.Crypto.Public_Keys is
                      (others => <>))));
    end Rsa_Key;
 
-   function Ec_P256_Key (X, Y : String) return Public_Key is
-      Group_Name : aliased constant char_array := To_C ("group");
-      Point_Name : aliased constant char_array := To_C ("pub");
-      Group      : aliased constant char_array := To_C ("P-256");
-      Point      : aliased constant String := Character'Val (4) & X & Y;   --  uncompressed
+   function Ec_P256_Key (X, Y : Str) return Public_Key is
+      Group_Name : aliased constant Str := To_C ("group");
+      Point_Name : aliased constant Str := To_C ("pub");
+      Group      : aliased constant Str := To_C ("P-256");
+      Point      : aliased constant Str := Char'Val (4) & X & Y;   --  uncompressed
    begin
       if X'Length /= 32 or else Y'Length /= 32 then
          return No_Public_Key;
@@ -222,7 +223,7 @@ package body Sparrow.Crypto.Public_Keys is
                      (others => <>))));
    end Ec_P256_Key;
 
-   function Ed25519_Key (X : String) return Public_Key is
+   function Ed25519_Key (X : Str) return Public_Key is
    begin
       if X'Length /= 32 then
          return No_Public_Key;
@@ -234,7 +235,7 @@ package body Sparrow.Crypto.Public_Keys is
       with Convention => C;
 
    --  A PEM key of Text, read by Reader.
-   function Read_Pem (Text : String; Reader : Pem_Reader) return Address
+   function Read_Pem (Text : Str; Reader : Pem_Reader) return Address
    is
       Bio    : Address;
       Result : Address := Null_Address;
@@ -252,13 +253,13 @@ package body Sparrow.Crypto.Public_Keys is
       return Result;
    end Read_Pem;
 
-   function From_Pem (Text : String) return Public_Key is
+   function From_Pem (Text : Str) return Public_Key is
      (Public_From (Read_Pem (Text, PEM_read_bio_PUBKEY'Access)));
 
-   function Private_From_Pem (Text : String) return Private_Key is
+   function Private_From_Pem (Text : Str) return Private_Key is
      (Private_From (Read_Pem (Text, PEM_read_bio_PrivateKey'Access)));
 
-   function Ed25519_Private (Seed : String) return Private_Key is
+   function Ed25519_Private (Seed : Str) return Private_Key is
    begin
       if Seed'Length /= 32 then
          return (Reference => No_Reference);
@@ -274,7 +275,7 @@ package body Sparrow.Crypto.Public_Keys is
    ---------------------------------------------------------------------------------------------------------------
    --  ECDSA signatures: r then s, 32 bytes each, in a JWS; DER for OpenSSL
 
-   function Der_Of (Raw : String) return String is
+   function Der_Of (Raw : Str) return Str is
       Signature : constant Address := ECDSA_SIG_new;
       R, S      : Address;
    begin
@@ -290,7 +291,7 @@ package body Sparrow.Crypto.Public_Keys is
          Fail ("ECDSA_SIG_set0");
       end if;
       declare
-         Result : aliased String (1 .. 80);   --  72 at most for P-256
+         Result : aliased Str (1 .. 80);   --  72 at most for P-256
          Cursor : aliased Address := Result'Address;
          Length : constant int := i2d_ECDSA_SIG (Signature, Cursor'Access);
       begin
@@ -302,10 +303,10 @@ package body Sparrow.Crypto.Public_Keys is
       end;
    end Der_Of;
 
-   function Raw_Of (Der : String) return String is
+   function Raw_Of (Der : Str) return Str is
       Cursor    : aliased Address := Start_Of (Der);
       Signature : constant Address := d2i_ECDSA_SIG (Null_Address, Cursor'Access, long (Der'Length));
-      Result    : String (1 .. 64);
+      Result    : Str (1 .. 64);
    begin
       if Signature = Null_Address then
          Fail ("d2i_ECDSA_SIG");
@@ -326,7 +327,7 @@ package body Sparrow.Crypto.Public_Keys is
    function Digest_For (Kind : Key_Kind) return Address is
      (if Kind = Ed25519 then Null_Address else EVP_sha256);
 
-   function Verify (Key : Public_Key; Message : String; Signed : String) return Boolean is
+   function Verify (Key : Public_Key; Message : Str; Signed : Str) return Boolean is
       Context : Address;
       Status  : int := 0;
    begin
@@ -336,7 +337,7 @@ package body Sparrow.Crypto.Public_Keys is
          return False;
       end if;
       declare
-         Checked : constant String := (if Key.Reference.Kind = Ec_P256 then Der_Of (Signed) else Signed);
+         Checked : constant Str := (if Key.Reference.Kind = Ec_P256 then Der_Of (Signed) else Signed);
       begin
          Context := EVP_MD_CTX_new;
          if Context /= Null_Address
@@ -354,9 +355,9 @@ package body Sparrow.Crypto.Public_Keys is
       return Status = 1;
    end Verify;
 
-   function Sign (Key : Private_Key; Message : String) return String is
+   function Sign (Key : Private_Key; Message : Str) return Str is
       Context : constant Address := EVP_MD_CTX_new;
-      Result  : aliased String (1 .. 1024);   --  8192-bit RSA at most
+      Result  : aliased Str (1 .. 1024);   --  8192-bit RSA at most
       Length  : aliased size_t := Result'Length;
       Status  : int := 0;
    begin

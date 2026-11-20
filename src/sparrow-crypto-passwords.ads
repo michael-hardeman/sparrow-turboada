@@ -12,6 +12,7 @@
 --  Hashing takes tens of milliseconds and tens of MiB: never call this on a reactor. Route it to a worker.
 with Sparrow.Crypto.Key_Derivation; use Sparrow.Crypto.Key_Derivation;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Crypto.Passwords is
 
    type Algorithm is (Argon2id, Scrypt);
@@ -40,33 +41,33 @@ package Sparrow.Crypto.Passwords is
    Default_Fallback : constant Fallback_Cost := (others => <>);
 
    --  The memory a scrypt hash with these parameters takes, in KiB (128 * r * N bytes).
-   function Memory_Of (Using : Fallback_Cost) return Long_Long_Integer is
-     (Long_Long_Integer (Using.Block_Size) * 2 ** Using.Log_N / 8);
+   function Memory_Of (Using : Fallback_Cost) return Long is
+     (Long (Using.Block_Size) * 2 ** Using.Log_N / 8);
 
    --  Verify refuses stored hashes that ask for more than this, so a planted hash cannot exhaust memory.
    Max_Memory : constant Argon2_Memory := 1_048_576;   --  KiB: 1 GiB
 
    Max_Password_Length : constant := 4096;
    Max_Hash_Length     : constant := 128;
-   subtype Salt_Bytes is String (1 .. 16);
+   subtype Salt_Bytes is Str (1 .. 16);
 
    --  A fresh stored hash of Password, with Kind's cost. Draw Salt with Sparrow.Crypto.Random.Fill. Kind is
    --  there for tests and migrations; leave it to default.
    function Hash
-     (Password : String;
+     (Password : Str;
       Salt     : Salt_Bytes;
       Using    : Cost          := Default_Cost;
       Fallback : Fallback_Cost := Default_Fallback;
-      Kind     : Algorithm     := Preferred) return String;
+      Kind     : Algorithm     := Preferred) return Str;
 
    --  Whether Password matches Stored, compared in constant time. False for a malformed hash or one whose
    --  parameters exceed Max_Memory. Raises Crypto_Error for an Argon2id hash where Argon2id is missing.
-   function Verify (Password : String; Stored : String) return Boolean;
+   function Verify (Password : Str; Stored : Str) return Boolean;
 
    --  Whether Stored was made with another algorithm than Preferred, or another cost than Using (Argon2id)
    --  or Fallback (scrypt), or is malformed: rehash at the next login.
    function Needs_Rehash
-     (Stored   : String;
+     (Stored   : Str;
       Using    : Cost          := Default_Cost;
       Fallback : Fallback_Cost := Default_Fallback) return Boolean;
 

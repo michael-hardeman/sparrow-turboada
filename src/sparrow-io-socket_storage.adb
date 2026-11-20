@@ -1,3 +1,5 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.IO.Socket_Storage is
 
    procedure Encode

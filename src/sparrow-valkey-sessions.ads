@@ -11,8 +11,8 @@
 --  connection opens a new one and tries once more. Handlers that load or save these sessions block on the
 --  network: run them on workers. When Valkey cannot be reached, loading or saving raises Connection_Error.
 with Sparrow.Stores;
-private with Ada.Strings.Unbounded;
-private with Sparrow.Valkey.Pools;
+with Sparrow.Strings; use Sparrow.Strings;
+with Sparrow.Valkey.Pools;
 
 package Sparrow.Valkey.Sessions is
 
@@ -21,22 +21,22 @@ package Sparrow.Valkey.Sessions is
    --  A table on the server at Url (see Server_At), for Http.Sessions.Table_Store. Prefix starts every key, to
    --  keep applications that share a server apart; Connections is how many calls can run at once.
    function Table
-     (Url         : String;
-      Prefix      : String := "sparrow:";
+     (Url         : Str;
+      Prefix      : Str := "sparrow:";
       Connections : Positive := 8;
-      Trust_File  : String := "") return Stores.Session_Table_Access;
+      Trust_File  : Str := "") return Stores.Session_Table_Access;
 
-   overriding function Read (This : Valkey_Table; Id : String) return String;
+   overriding function Read (This : Valkey_Table; Id : Str) return Str;
    overriding procedure Write
-     (This : in out Valkey_Table; Id : String; User : String; Data : String; Expires : Long_Long_Integer);
-   overriding procedure Delete (This : in out Valkey_Table; Id : String);
-   overriding procedure Delete_User (This : in out Valkey_Table; User : String);
+     (This : in out Valkey_Table; Id : Str; User : Str; Data : Str; Expires : Long);
+   overriding procedure Delete (This : in out Valkey_Table; Id : Str);
+   overriding procedure Delete_User (This : in out Valkey_Table; User : Str);
 
 private
 
    type Valkey_Table is limited new Stores.Session_Table with record
       Links  : Pools.Pool_Access;
-      Prefix : Ada.Strings.Unbounded.Unbounded_String;
+      Prefix : Str_Unbound;
    end record;
 
 end Sparrow.Valkey.Sessions;

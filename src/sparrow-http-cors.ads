@@ -11,6 +11,7 @@
 with Sparrow.Buffers;
 with Sparrow.Http.Routers; use Sparrow.Http.Routers;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Cors is
 
    type Policy is tagged private;
@@ -18,10 +19,10 @@ package Sparrow.Http.Cors is
    --  Origins: whole origins separated by spaces ("https://a.example https://b.example"), or "*" for any.
    --  Max_Age: seconds a browser may remember a preflight. Raises Program_Error for "*" with Credentials.
    function Allow
-     (Origins     : String;
-      Methods     : String := "GET, POST, PUT, PATCH, DELETE";
-      Headers     : String := "Content-Type, Authorization";
-      Exposed     : String := "";
+     (Origins     : Str;
+      Methods     : Str := "GET, POST, PUT, PATCH, DELETE";
+      Headers     : Str := "Content-Type, Authorization";
+      Exposed     : Str := "";
       Credentials : Boolean := False;
       Max_Age     : Natural := 600) return Policy;
 
@@ -39,15 +40,15 @@ package Sparrow.Http.Cors is
    function Share (This : Policy'Class; Action : not null Handler) return Shared_Route;
 
    --  Whether Origin is one of Allowed (as Allow's Origins).
-   function Listed (Origin, Allowed : String) return Boolean;
+   function Listed (Origin, Allowed : Str) return Boolean;
 
 private
 
    type Policy is tagged record
-      Origins     : Sparrow.Buffers.String_Access;
-      Methods     : Sparrow.Buffers.String_Access;
-      Headers     : Sparrow.Buffers.String_Access;
-      Exposed     : Sparrow.Buffers.String_Access;
+      Origins     : Sparrow.Buffers.Ptr_Str;
+      Methods     : Sparrow.Buffers.Ptr_Str;
+      Headers     : Sparrow.Buffers.Ptr_Str;
+      Exposed     : Sparrow.Buffers.Ptr_Str;
       Credentials : Boolean := False;
       Max_Age     : Natural := 600;
    end record;

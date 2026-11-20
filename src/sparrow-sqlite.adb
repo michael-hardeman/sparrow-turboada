@@ -3,6 +3,7 @@ with Interfaces.C.Strings;
 with Sparrow.Encoding;
 with System.Storage_Elements;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Sqlite is
 
    use type System.Address;
@@ -26,7 +27,7 @@ package body Sparrow.Sqlite is
    --  SQLITE_TRANSIENT: SQLite copies a bound value before the call returns.
    Transient : constant System.Address := System'To_Address (-1);   --  (sqlite3_destructor_type)-1
 
-   function C_Open (File : char_array; Handle : access System.Address; Flags : int; Vfs : System.Address) return int
+   function C_Open (File : Str; Handle : access System.Address; Flags : int; Vfs : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_open_v2";
    function C_Close (Handle : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_close_v2";
@@ -35,7 +36,7 @@ package body Sparrow.Sqlite is
    function C_Busy_Timeout (Handle : System.Address; Milliseconds : int) return int
       with Import, Convention => C, External_Name => "sqlite3_busy_timeout";
    function C_Exec
-     (Handle : System.Address; Sql : char_array; Callback, Argument : System.Address; Error : access Strings.chars_ptr)
+     (Handle : System.Address; Sql : Str; Callback, Argument : System.Address; Error : access Strings.chars_ptr)
       return int
       with Import, Convention => C, External_Name => "sqlite3_exec";
    procedure C_Free (Item : Strings.chars_ptr)
@@ -44,7 +45,7 @@ package body Sparrow.Sqlite is
       with Import, Convention => C, External_Name => "sqlite3_errmsg";
    function C_Errstr (Code : int) return Strings.chars_ptr
       with Import, Convention => C, External_Name => "sqlite3_errstr";
-   function C_Last_Insert_Rowid (Handle : System.Address) return Long_Long_Integer
+   function C_Last_Insert_Rowid (Handle : System.Address) return Long
       with Import, Convention => C, External_Name => "sqlite3_last_insert_rowid";
    function C_Changes (Handle : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_changes";
@@ -76,7 +77,7 @@ package body Sparrow.Sqlite is
      (Statement : System.Address; Index : int; Value : System.Address; Length : int; Destructor : System.Address)
       return int
       with Import, Convention => C, External_Name => "sqlite3_bind_blob";
-   function C_Bind_Int64 (Statement : System.Address; Index : int; Value : Long_Long_Integer) return int
+   function C_Bind_Int64 (Statement : System.Address; Index : int; Value : Long) return int
       with Import, Convention => C, External_Name => "sqlite3_bind_int64";
    function C_Bind_Double (Statement : System.Address; Index : int; Value : double) return int
       with Import, Convention => C, External_Name => "sqlite3_bind_double";
@@ -95,28 +96,28 @@ package body Sparrow.Sqlite is
       with Import, Convention => C, External_Name => "sqlite3_column_blob";
    function C_Column_Bytes (Statement : System.Address; Column : int) return int
       with Import, Convention => C, External_Name => "sqlite3_column_bytes";
-   function C_Column_Int64 (Statement : System.Address; Column : int) return Long_Long_Integer
+   function C_Column_Int64 (Statement : System.Address; Column : int) return Long
       with Import, Convention => C, External_Name => "sqlite3_column_int64";
    function C_Column_Double (Statement : System.Address; Column : int) return double
       with Import, Convention => C, External_Name => "sqlite3_column_double";
 
    --  Something to point at for an empty value: SQLite reads none of it, but a null pointer would bind NULL.
-   Nothing : aliased constant Character := ASCII.NUL;
+   Nothing : aliased constant Char := NUL;
 
-   function Has_Nul (Text : String) return Boolean is (for some Symbol of Text => Symbol = ASCII.NUL);
+   function Has_Nul (Text : Str) return Boolean is (for some Symbol of Text => Symbol = NUL);
 
    --  Raise for Code (not OK), with the connection's message when there is a connection.
-   procedure Fail (Handle : System.Address; Code : int; What : String) is
-      Message : constant String :=
+   procedure Fail (Handle : System.Address; Code : int; What : Str) is
+      Message : constant Str :=
         (if Handle /= System.Null_Address then Strings.Value (C_Errmsg (Handle)) else Strings.Value (C_Errstr (Code)));
    begin
       if Code mod 256 = SQLITE_CONSTRAINT then
-         raise Constraint_Violation with What & ": " & Message;
+         raise Constraint_Violation with To_String (What & ": " & Message);
       end if;
-      raise Database_Error with What & ": " & Message;
+      raise Database_Error with To_String (What & ": " & Message);
    end Fail;
 
-   procedure Check (Handle : System.Address; Code : int; What : String) is begin
+   procedure Check (Handle : System.Address; Code : int; What : Str) is begin
       if Code /= SQLITE_OK then
          Fail (Handle, Code, What);
       end if;
@@ -125,7 +126,7 @@ package body Sparrow.Sqlite is
    ---------------------------------------------------------------------------------------------------------------
    --  databases
 
-   procedure Open (This : in out Database; Path : String; Settings : Options := Default_Options) is
+   procedure Open (This : in out Database; Path : Str; Settings : Options := Default_Options) is
       Handle : aliased System.Address := System.Null_Address;
       Code   : int;
       Flags  : constant int :=
@@ -143,11 +144,11 @@ package body Sparrow.Sqlite is
       Code := C_Open (To_C (Path), Handle'Access, Flags, System.Null_Address);
       if Code /= SQLITE_OK then
          declare
-            Message : constant String :=
+            Message : constant Str :=
               (if Handle = System.Null_Address then "out of memory" else Strings.Value (C_Errmsg (Handle)));
          begin
             Code := C_Close (Handle);   --  a failed open still allocates
-            raise Database_Error with "cannot open " & Path & ": " & Message;
+            raise Database_Error with To_String ("cannot open " & Path & ": " & Message);
          end;
       end if;
 
@@ -211,7 +212,7 @@ package body Sparrow.Sqlite is
       end if;
    end Require_Open;
 
-   procedure Run_Script (This : in out Database; Sql : String) is
+   procedure Run_Script (This : in out Database; Sql : Str) is
       Error : aliased Strings.chars_ptr := Strings.Null_Ptr;
       Code  : int;
    begin
@@ -238,7 +239,7 @@ package body Sparrow.Sqlite is
       Run_Script (This, "ROLLBACK");
    end Rollback;
 
-   function Last_Insert_Id (This : Database) return Long_Long_Integer is
+   function Last_Insert_Id (This : Database) return Long is
      (if Is_Open (This) then C_Last_Insert_Rowid (This.Handle) else 0);
 
    function Changes (This : Database) return Natural is
@@ -247,7 +248,7 @@ package body Sparrow.Sqlite is
    ---------------------------------------------------------------------------------------------------------------
    --  statements
 
-   procedure Prepare (This : in out Database; Into : in out Statement; Sql : String) is
+   procedure Prepare (This : in out Database; Into : in out Statement; Sql : Str) is
       Handle : aliased System.Address := System.Null_Address;
       Tail   : aliased System.Address := System.Null_Address;
       Code   : int;
@@ -272,7 +273,7 @@ package body Sparrow.Sqlite is
       begin
          if Used in 0 .. Storage_Offset (Sql'Length - 1)
            and then (for some Symbol of Sql (Sql'First + Integer (Used) .. Sql'Last) =>
-                       Symbol not in ' ' | ';' | ASCII.HT | ASCII.LF | ASCII.CR)
+                       Symbol not in ' ' | ';' | HT | LF | CR)
          then
             Code := C_Finalize (Handle);
             raise Database_Error with "prepare: one statement at a time (use Run_Script for several)";
@@ -306,19 +307,19 @@ package body Sparrow.Sqlite is
       Check (Connection (This), Code, "bind");
    end Bound;
 
-   function Address_Of (Value : String) return System.Address is
+   function Address_Of (Value : Str) return System.Address is
      (if Value'Length = 0 then Nothing'Address else Value (Value'First)'Address);
 
-   procedure Bind (This : in out Statement; Index : Positive; Value : UTF8_String) is begin
+   procedure Bind (This : in out Statement; Index : Positive; Value : Str_UTF8) is begin
       Require_Prepared (This);
       if Value'Length >= int'Last then
          raise Database_Error with "bind: text too long";
       end if;
-      Bound (This, C_Bind_Text (This.Handle, int (Index), Address_Of (String (Value)), int (Value'Length),
+      Bound (This, C_Bind_Text (This.Handle, int (Index), Address_Of (Str (Value)), int (Value'Length),
                                 Transient));
    end Bind;
 
-   procedure Bind (This : in out Statement; Index : Positive; Value : Long_Long_Integer) is begin
+   procedure Bind (This : in out Statement; Index : Positive; Value : Long) is begin
       Require_Prepared (This);
       Bound (This, C_Bind_Int64 (This.Handle, int (Index), Value));
    end Bind;
@@ -332,10 +333,10 @@ package body Sparrow.Sqlite is
    end Bind;
 
    procedure Bind (This : in out Statement; Index : Positive; Value : Boolean) is begin
-      Bind (This, Index, Long_Long_Integer'(if Value then 1 else 0));
+      Bind (This, Index, Long'(if Value then 1 else 0));
    end Bind;
 
-   procedure Bind_Blob (This : in out Statement; Index : Positive; Value : String) is begin
+   procedure Bind_Blob (This : in out Statement; Index : Positive; Value : Str) is begin
       Require_Prepared (This);
       if Value'Length >= int'Last then
          raise Database_Error with "bind: blob too long";
@@ -392,7 +393,7 @@ package body Sparrow.Sqlite is
    function Column_Count (This : Statement) return Natural is
      (if Is_Prepared (This) then Natural (C_Column_Count (This.Handle)) else 0);
 
-   function Column_Name (This : Statement; Column : Positive) return String is
+   function Column_Name (This : Statement; Column : Positive) return Str is
      (if Column <= Column_Count (This) then Strings.Value (C_Column_Name (This.Handle, int (Column - 1))) else "");
 
    --  Whether Column of the current row can be read.
@@ -403,18 +404,18 @@ package body Sparrow.Sqlite is
      (not Readable (This, Column) or else C_Column_Type (This.Handle, int (Column - 1)) = SQLITE_NULL);
 
    --  The bytes at Where, Length of them.
-   function Copy (Where : System.Address; Length : int) return String is begin
+   function Copy (Where : System.Address; Length : int) return Str is begin
       if Where = System.Null_Address or else Length <= 0 then
          return "";
       end if;
       declare
-         Value : String (1 .. Natural (Length)) with Import, Address => Where;
+         Value : Str (1 .. Natural (Length)) with Import, Address => Where;
       begin
          return Value;
       end;
    end Copy;
 
-   function Bytes (This : Statement; Column : Positive) return String is begin
+   function Bytes (This : Statement; Column : Positive) return Str is begin
       if not Readable (This, Column) then
          return "";
       end if;
@@ -425,13 +426,13 @@ package body Sparrow.Sqlite is
       end;
    end Bytes;
 
-   function Text (This : Statement; Column : Positive) return UTF8_String is begin
+   function Text (This : Statement; Column : Positive) return Str_UTF8 is begin
       if not Readable (This, Column) then
          return "";
       end if;
       declare
          Where : constant System.Address := C_Column_Text (This.Handle, int (Column - 1));
-         Value : constant String := Copy (Where, C_Column_Bytes (This.Handle, int (Column - 1)));
+         Value : constant Str := Copy (Where, C_Column_Bytes (This.Handle, int (Column - 1)));
       begin
          if not Sparrow.Encoding.Valid_Utf8 (Value) then
             raise Database_Error with "column" & Column'Image & " holds text that is not UTF-8 (read it with Bytes)";
@@ -440,7 +441,7 @@ package body Sparrow.Sqlite is
       end;
    end Text;
 
-   function Integer_Value (This : Statement; Column : Positive) return Long_Long_Integer is
+   function Integer_Value (This : Statement; Column : Positive) return Long is
      (if Readable (This, Column) then C_Column_Int64 (This.Handle, int (Column - 1)) else 0);
 
    function Float_Value (This : Statement; Column : Positive) return Long_Float is
@@ -451,7 +452,7 @@ package body Sparrow.Sqlite is
    ---------------------------------------------------------------------------------------------------------------
    --  columns by name
 
-   function Column_Index (This : Statement; Name : String) return Natural is
+   function Column_Index (This : Statement; Name : Str) return Natural is
    begin
       for Column in 1 .. Column_Count (This) loop
          if Column_Name (This, Column) = Name then
@@ -461,23 +462,23 @@ package body Sparrow.Sqlite is
       return 0;
    end Column_Index;
 
-   function Named (This : Statement; Name : String) return Positive is
+   function Named (This : Statement; Name : Str) return Positive is
       Column : constant Natural := Column_Index (This, Name);
    begin
       if Column = 0 then
-         raise Database_Error with "the statement has no column named """ & Name & """";
+         raise Database_Error with To_String ("the statement has no column named """ & Name & """");
       end if;
       return Column;
    end Named;
 
-   function Is_Null (This : Statement; Name : String) return Boolean is (Is_Null (This, Named (This, Name)));
-   function Text (This : Statement; Name : String) return UTF8_String is (Text (This, Named (This, Name)));
-   function Bytes (This : Statement; Name : String) return String is (Bytes (This, Named (This, Name)));
-   function Integer_Value (This : Statement; Name : String) return Long_Long_Integer is
+   function Is_Null (This : Statement; Name : Str) return Boolean is (Is_Null (This, Named (This, Name)));
+   function Text (This : Statement; Name : Str) return Str_UTF8 is (Text (This, Named (This, Name)));
+   function Bytes (This : Statement; Name : Str) return Str is (Bytes (This, Named (This, Name)));
+   function Integer_Value (This : Statement; Name : Str) return Long is
      (Integer_Value (This, Named (This, Name)));
-   function Float_Value (This : Statement; Name : String) return Long_Float is
+   function Float_Value (This : Statement; Name : Str) return Long_Float is
      (Float_Value (This, Named (This, Name)));
-   function Boolean_Value (This : Statement; Name : String) return Boolean is
+   function Boolean_Value (This : Statement; Name : Str) return Boolean is
      (Boolean_Value (This, Named (This, Name)));
 
    ---------------------------------------------------------------------------------------------------------------
@@ -485,18 +486,18 @@ package body Sparrow.Sqlite is
 
    function Number (This : Row) return Positive is (This.Position);
 
-   function Is_Null (This : Row; Column : String) return Boolean is (Is_Null (This.Source.all, Column));
-   function Text (This : Row; Column : String) return UTF8_String is (Text (This.Source.all, Column));
-   function Bytes (This : Row; Column : String) return String is (Bytes (This.Source.all, Column));
-   function Integer_Value (This : Row; Column : String) return Long_Long_Integer is
+   function Is_Null (This : Row; Column : Str) return Boolean is (Is_Null (This.Source.all, Column));
+   function Text (This : Row; Column : Str) return Str_UTF8 is (Text (This.Source.all, Column));
+   function Bytes (This : Row; Column : Str) return Str is (Bytes (This.Source.all, Column));
+   function Integer_Value (This : Row; Column : Str) return Long is
      (Integer_Value (This.Source.all, Column));
-   function Float_Value (This : Row; Column : String) return Long_Float is (Float_Value (This.Source.all, Column));
-   function Boolean_Value (This : Row; Column : String) return Boolean is (Boolean_Value (This.Source.all, Column));
+   function Float_Value (This : Row; Column : Str) return Long_Float is (Float_Value (This.Source.all, Column));
+   function Boolean_Value (This : Row; Column : Str) return Boolean is (Boolean_Value (This.Source.all, Column));
 
    function Is_Null (This : Row; Column : Positive) return Boolean is (Is_Null (This.Source.all, Column));
-   function Text (This : Row; Column : Positive) return UTF8_String is (Text (This.Source.all, Column));
-   function Bytes (This : Row; Column : Positive) return String is (Bytes (This.Source.all, Column));
-   function Integer_Value (This : Row; Column : Positive) return Long_Long_Integer is
+   function Text (This : Row; Column : Positive) return Str_UTF8 is (Text (This.Source.all, Column));
+   function Bytes (This : Row; Column : Positive) return Str is (Bytes (This.Source.all, Column));
+   function Integer_Value (This : Row; Column : Positive) return Long is
      (Integer_Value (This.Source.all, Column));
    function Float_Value (This : Row; Column : Positive) return Long_Float is
      (Float_Value (This.Source.all, Column));

@@ -1,22 +1,23 @@
 with Interfaces; use Interfaces;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Encoding is
 
    -----------
    -- Slice --
    -----------
 
-   function Slice (Source : String; Item : Span) return String is
+   function Slice (Source : Str; Item : Span) return Str is
      (if Length (Item) = 0 then "" else Source (Item.First .. Item.Last));
 
    ----------------
    -- Valid_Utf8 --
    ----------------
 
-   function Valid_Utf8 (Source : String) return Boolean is
+   function Valid_Utf8 (Source : Str) return Boolean is
       Next : Natural := 0;   --  offset of the next sequence
 
-      function Byte (Offset : Natural) return Natural is (Character'Pos (Source (Source'First + Offset)));
+      function Byte (Offset : Natural) return Natural is (Char'Pos (Source (Source'First + Offset)));
 
       --  Whether the byte at Offset exists and is a continuation byte (10xxxxxx).
       function Continues (Offset : Natural) return Boolean is
@@ -65,31 +66,31 @@ package body Sparrow.Encoding is
    -------------
 
    --  The bare conversion is sound here: the precondition is Valid_Utf8 (Source).
-   function To_UTF8 (Source : String) return UTF8_String is (UTF8_String (Source));
+   function To_UTF8 (Source : Str) return Str_UTF8 is (Str_UTF8 (Source));
 
    --------------
    -- To_Bytes --
    --------------
 
-   function To_Bytes (Source : UTF8_String) return String is (String (Source));
+   function To_Bytes (Source : Str_UTF8) return Str is (Str (Source));
 
    ------------------
    -- From_Unicode --
    ------------------
 
-   function From_Unicode (Source : Wide_Wide_String) return UTF8_String is
-      Result : String (1 .. 4 * Source'Length) := (others => ' ');
+   function From_Unicode (Source : Code_Points) return Str_UTF8 is
+      Result : Str (1 .. 4 * Source'Length) := (others => ' ');
       Last   : Natural := 0;
 
       procedure Put (Code : Natural)
       is begin
          Last          := Last + 1;
-         Result (Last) := Character'Val (Code);
+         Result (Last) := Char'Val (Code);
       end Put;
    begin
       for Index in Source'Range loop
          declare
-            Raw   : constant Natural := Wide_Wide_Character'Pos (Source (Index));
+            Raw   : constant Natural := Source (Index);
             Point : constant Natural :=
               (if Raw in 16#D800# .. 16#DFFF# or else Raw > 16#10_FFFF# then 16#FFFD# else Raw);
          begin
@@ -113,41 +114,41 @@ package body Sparrow.Encoding is
       end loop;
 
       --  Sound: each code point was written as its well-formed UTF-8 sequence.
-      return UTF8_String (Result (1 .. Last));
+      return Str_UTF8 (Result (1 .. Last));
    end From_Unicode;
 
    --------------------
    -- Encode_Latin_1 --
    --------------------
 
-   function Encode_Latin_1 (Source : String) return UTF8_String is
-      Result : String (1 .. 2 * Source'Length) := (others => ' ');
+   function Encode_Latin_1 (Source : Str) return Str_UTF8 is
+      Result : Str (1 .. 2 * Source'Length) := (others => ' ');
       Last   : Natural := 0;
    begin
       for Index in Source'Range loop
          declare
-            Code : constant Natural := Character'Pos (Source (Index));
+            Code : constant Natural := Char'Pos (Source (Index));
          begin
             if Code < 16#80# then
                Last          := Last + 1;
                Result (Last) := Source (Index);
             else
-               Result (Last + 1) := Character'Val (16#C0# + Code / 64);
-               Result (Last + 2) := Character'Val (16#80# + Code mod 64);
+               Result (Last + 1) := Char'Val (16#C0# + Code / 64);
+               Result (Last + 2) := Char'Val (16#80# + Code mod 64);
                Last              := Last + 2;
             end if;
          end;
       end loop;
 
       --  Sound: every character was written as ASCII or as a well-formed two-byte sequence.
-      return UTF8_String (Result (1 .. Last));
+      return Str_UTF8 (Result (1 .. Last));
    end Encode_Latin_1;
 
    --------------------
    -- Decode_Latin_1 --
    --------------------
 
-   procedure Decode_Latin_1 (Source : UTF8_String; Into : out String; Last : out Natural; Valid : out Boolean) is
+   procedure Decode_Latin_1 (Source : Str_UTF8; Into : out Str; Last : out Natural; Valid : out Boolean) is
       Next : Integer := Source'First;
    begin
       Into  := (others => ' ');
@@ -164,18 +165,18 @@ package body Sparrow.Encoding is
          end if;
 
          declare
-            Lead : constant Natural := Character'Pos (Source (Next));
+            Lead : constant Natural := Char'Pos (Source (Next));
          begin
             if Lead < 16#80# then
                Last        := Last + 1;
-               Into (Last) := Character'Val (Lead);
+               Into (Last) := Char'Val (Lead);
                Next        := Next + 1;
             elsif Lead in 16#C2# .. 16#C3#
               and then Next < Source'Last
-              and then Character'Pos (Source (Next + 1)) in 16#80# .. 16#BF#
+              and then Char'Pos (Source (Next + 1)) in 16#80# .. 16#BF#
             then
                Last        := Last + 1;
-               Into (Last) := Character'Val ((Lead - 16#C0#) * 64 + Character'Pos (Source (Next + 1)) - 16#80#);
+               Into (Last) := Char'Val ((Lead - 16#C0#) * 64 + Char'Pos (Source (Next + 1)) - 16#80#);
                Next        := Next + 2;
             else
                return;   --  past U+00FF
@@ -191,21 +192,21 @@ package body Sparrow.Encoding is
    -------------------
 
    --  Item, indexed from 1.
-   function From_One (Item : String) return String
+   function From_One (Item : Str) return Str
    is
-      Result : constant String (1 .. Item'Length) := Item;
+      Result : constant Str (1 .. Item'Length) := Item;
    begin
       return Result;
    end From_One;
 
-   function Decimal_Image (Value : Long_Long_Integer) return String is
-      Text      : String (1 .. 20) := (others => '0');
+   function Decimal_Image (Value : Long) return Str is
+      Text      : Str (1 .. 20) := (others => '0');
       First     : Positive;
       Magnitude : Unsigned_64 := (if Value < 0 then Unsigned_64 (-(Value + 1)) + 1 else Unsigned_64 (Value));
    begin
       for Count in 1 .. 20 loop   --  2 ** 64 has 20 digits
          First        := Text'Last + 1 - Count;
-         Text (First) := Character'Val (Character'Pos ('0') + Natural (Magnitude mod 10));
+         Text (First) := Char'Val (Char'Pos ('0') + Natural (Magnitude mod 10));
          Magnitude    := Magnitude / 10;
          exit when Magnitude = 0;
       end loop;
@@ -225,7 +226,7 @@ package body Sparrow.Encoding is
    -- Parse_Decimal --
    -------------------
 
-   procedure Parse_Decimal (Source : String; Value : out Long_Long_Integer; Valid : out Boolean) is
+   procedure Parse_Decimal (Source : Str; Value : out Long; Valid : out Boolean) is
       Negative  : constant Boolean := Source'Length > 1 and then Source (Source'First) = '-';
       First     : constant Integer := (if Negative then Source'First + 1 else Source'First);
       Limit     : constant Unsigned_64 := (if Negative then 2 ** 63 else 2 ** 63 - 1);
@@ -243,7 +244,7 @@ package body Sparrow.Encoding is
          end if;
 
          declare
-            Digit : constant Unsigned_64 := Character'Pos (Source (Index)) - Character'Pos ('0');
+            Digit : constant Unsigned_64 := Char'Pos (Source (Index)) - Char'Pos ('0');
          begin
             if Magnitude > (Limit - Digit) / 10 then
                return;   --  overflow
@@ -253,9 +254,9 @@ package body Sparrow.Encoding is
       end loop;
 
       if Negative then
-         Value := (if Magnitude = 2 ** 63 then Long_Long_Integer'First else -Long_Long_Integer (Magnitude));
+         Value := (if Magnitude = 2 ** 63 then Long'First else -Long (Magnitude));
       else
-         Value := Long_Long_Integer (Magnitude);
+         Value := Long (Magnitude);
       end if;
       Valid := True;
    end Parse_Decimal;
@@ -264,10 +265,10 @@ package body Sparrow.Encoding is
    -- Equal_Ignoring_Case --
    -------------------------
 
-   function Equal_Ignoring_Case (Left, Right : String) return Boolean is
+   function Equal_Ignoring_Case (Left, Right : Str) return Boolean is
 
-      function Lower (Symbol : Character) return Character is
-        (if Symbol in 'A' .. 'Z' then Character'Val (Character'Pos (Symbol) + 32) else Symbol);
+      function Lower (Symbol : Char) return Char is
+        (if Symbol in 'A' .. 'Z' then Char'Val (Char'Pos (Symbol) + 32) else Symbol);
    begin
       if Left'Length /= Right'Length then
          return False;
@@ -287,19 +288,19 @@ package body Sparrow.Encoding is
    --------------------
 
    procedure Percent_Decode
-     (Source        : String;
-      Into          : out String;
+     (Source        : Str;
+      Into          : out Str;
       Last          : out Natural;
       Valid         : out Boolean;
       Plus_Is_Space : Boolean := False)
    is
       Next : Integer := Source'First;
 
-      function Hex (Symbol : Character) return Integer is
+      function Hex (Symbol : Char) return Integer is
         (case Symbol is
-            when '0' .. '9' => Character'Pos (Symbol) - Character'Pos ('0'),
-            when 'a' .. 'f' => Character'Pos (Symbol) - Character'Pos ('a') + 10,
-            when 'A' .. 'F' => Character'Pos (Symbol) - Character'Pos ('A') + 10,
+            when '0' .. '9' => Char'Pos (Symbol) - Char'Pos ('0'),
+            when 'a' .. 'f' => Char'Pos (Symbol) - Char'Pos ('a') + 10,
+            when 'A' .. 'F' => Char'Pos (Symbol) - Char'Pos ('A') + 10,
             when others     => -1);
    begin
       Into  := (others => ' ');
@@ -320,7 +321,7 @@ package body Sparrow.Encoding is
             if Next > Source'Last - 2 or else Hex (Source (Next + 1)) < 0 or else Hex (Source (Next + 2)) < 0 then
                return;
             end if;
-            Into (Last) := Character'Val (Hex (Source (Next + 1)) * 16 + Hex (Source (Next + 2)));
+            Into (Last) := Char'Val (Hex (Source (Next + 1)) * 16 + Hex (Source (Next + 2)));
             Next        := Next + 3;
          else
             Into (Last) := (if Plus_Is_Space and then Source (Next) = '+' then ' ' else Source (Next));
@@ -335,7 +336,7 @@ package body Sparrow.Encoding is
    -- Query_Value --
    -----------------
 
-   function Query_Value (Query : String; Name : String) return Span is
+   function Query_Value (Query : Str; Name : Str) return Span is
       Start : Integer := Query'First;   --  of the pair being looked at
    begin
       if Query'Last = Integer'Last then

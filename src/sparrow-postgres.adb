@@ -8,6 +8,7 @@ with Interfaces.C; use Interfaces.C;
 with Interfaces.C.Strings; use Interfaces.C.Strings;
 with Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Postgres is
 
    package Encoding renames Sparrow.Encoding;
@@ -20,8 +21,8 @@ package body Sparrow.Postgres is
    --  Postgres counts timestamps in microseconds from 2000-01-01T00:00:00Z.
    Postgres_Epoch : constant := 946_684_800_000_000;
 
-   Execute_Command : constant Character := 'E';
-   Sync_Command    : constant Character := 'S';
+   Execute_Command : constant Char := 'E';
+   Sync_Command    : constant Char := 'S';
 
    ---------------------------------------------------------------------------------------------------------------
    --  libpq
@@ -88,48 +89,48 @@ package body Sparrow.Postgres is
    PGRES_TUPLES_OK        : constant := 2;
    PGRES_FATAL_ERROR      : constant := 7;
    PGRES_PIPELINE_SYNC    : constant := 10;
-   PG_DIAG_SQLSTATE       : constant := Character'Pos ('C');
-   PG_DIAG_MESSAGE        : constant := Character'Pos ('M');
+   PG_DIAG_SQLSTATE       : constant := Char'Pos ('C');
+   PG_DIAG_MESSAGE        : constant := Char'Pos ('M');
    Binary_Format          : constant := 1;
 
    --  A C string as Ada text; "" for null.
-   function To_Ada (Item : chars_ptr) return String is (if Item = Null_Ptr then "" else Value (Item));
+   function To_Ada (Item : chars_ptr) return Str is (if Item = Null_Ptr then "" else Value (Item));
 
    --  At most 512 bytes of Text, from its end: libpq reports each host it tried in turn, so the reason that
    --  decided comes last.
-   function Clip (Text : String) return String is
+   function Clip (Text : Str) return Str is
      (if Text'Length <= 512 then Text else "..." & Text (Text'Last - 508 .. Text'Last));
 
    --  libpq's message without its trailing line break.
-   function Trimmed (Text : String) return String is
+   function Trimmed (Text : Str) return Str is
       Last : Natural := Text'Last;
    begin
-      while Last >= Text'First and then Text (Last) in ASCII.LF | ASCII.CR | ' ' loop
+      while Last >= Text'First and then Text (Last) in LF | CR | ' ' loop
          Last := Last - 1;
       end loop;
       return Text (Text'First .. Last);
    end Trimmed;
 
-   procedure Remember (This : in out Connection; Message : String) is
-      Kept : constant String := Clip (Trimmed (Message));
+   procedure Remember (This : in out Connection; Message : Str) is
+      Kept : constant Str := Clip (Trimmed (Message));
    begin
       This.Reason (1 .. Kept'Length) := Kept;
       This.Reason_Length             := Kept'Length;
    end Remember;
 
    --  Record why, then raise Connection_Error.
-   procedure Fail (This : in out Connection; Message : String) is
+   procedure Fail (This : in out Connection; Message : Str) is
    begin
       Remember (This, Message);
-      raise Connection_Error with Clip (Trimmed (Message));
+      raise Connection_Error with To_String (Clip (Trimmed (Message)));
    end Fail;
 
    --  Fail with libpq's own account of what went wrong.
-   procedure Fail_From_Library (This : in out Connection; What : String) is begin
+   procedure Fail_From_Library (This : in out Connection; What : Str) is begin
       Fail (This, What & ": " & Trimmed (To_Ada (PQerrorMessage (This.Handle))));
    end Fail_From_Library;
 
-   function Has_Nul (Text : String) return Boolean is (for some Symbol of Text => Symbol = ASCII.NUL);
+   function Has_Nul (Text : Str) return Boolean is (for some Symbol of Text => Symbol = NUL);
 
    ---------------------------------------------------------------------------------------------------------------
    --  connecting
@@ -150,7 +151,7 @@ package body Sparrow.Postgres is
 
    --  Whether Url (NUL-terminated) asks for verify-full and names no roots: then the system's are meant. (libpq
    --  would look in ~/.postgresql, and accepts sslrootcert=system only with verify-full.)
-   function Wants_System_Roots (Url : String) return Boolean is
+   function Wants_System_Roots (Url : Str) return Boolean is
       Error   : aliased chars_ptr := Null_Ptr;
       Options : constant Option_Array_Access := PQconninfoParse (Url'Address, Error'Access);
       Mode    : Boolean := False;
@@ -165,8 +166,8 @@ package body Sparrow.Postgres is
       end if;
       while Options (Index).Keyword /= Null_Ptr loop
          declare
-            Keyword : constant String := Value (Options (Index).Keyword);
-            Given   : constant String := To_Ada (Options (Index).Value);
+            Keyword : constant Str := Value (Options (Index).Keyword);
+            Given   : constant Str := To_Ada (Options (Index).Value);
          begin
             Mode  := Mode or else (Keyword = "sslmode" and then Given = "verify-full");
             Roots := Roots or else (Keyword = "sslrootcert" and then Given /= "");
@@ -177,18 +178,18 @@ package body Sparrow.Postgres is
       return Mode and then not Roots;
    end Wants_System_Roots;
 
-   procedure Connect (This : in out Connection; Url : String) is
-      Url_Text : aliased constant String := Url & ASCII.NUL;
+   procedure Connect (This : in out Connection; Url : Str) is
+      Url_Text : aliased constant Str := Url & NUL;
       --  In order: defaults the URL may override, the URL, then what it may not.
-      Name     : aliased constant String := "application_name" & ASCII.NUL;
-      Name_Of  : aliased constant String := "sparrow" & ASCII.NUL;
-      Auth     : aliased constant String := "require_auth" & ASCII.NUL;
-      Auth_Of  : aliased constant String := "!password,!md5" & ASCII.NUL;
-      Roots    : aliased constant String := "sslrootcert" & ASCII.NUL;
-      Roots_Of : aliased constant String := "system" & ASCII.NUL;
-      Database : aliased constant String := "dbname" & ASCII.NUL;
-      Encoding : aliased constant String := "client_encoding" & ASCII.NUL;
-      Utf8     : aliased constant String := "UTF8" & ASCII.NUL;
+      Name     : aliased constant Str := "application_name" & NUL;
+      Name_Of  : aliased constant Str := "sparrow" & NUL;
+      Auth     : aliased constant Str := "require_auth" & NUL;
+      Auth_Of  : aliased constant Str := "!password,!md5" & NUL;
+      Roots    : aliased constant Str := "sslrootcert" & NUL;
+      Roots_Of : aliased constant Str := "system" & NUL;
+      Database : aliased constant Str := "dbname" & NUL;
+      Encoding : aliased constant Str := "client_encoding" & NUL;
+      Utf8     : aliased constant Str := "UTF8" & NUL;
       Keywords : aliased Address_Array :=
         (Name'Address, Auth'Address, Database'Address, Encoding'Address, System.Null_Address, System.Null_Address);
       Values   : aliased Address_Array :=
@@ -207,7 +208,7 @@ package body Sparrow.Postgres is
          Fail (This, "libpq could not allocate a connection");
       elsif PQstatus (This.Handle) /= CONNECTION_OK then
          declare
-            Reason : constant String := Trimmed (To_Ada (PQerrorMessage (This.Handle)));
+            Reason : constant Str := Trimmed (To_Ada (PQerrorMessage (This.Handle)));
          begin
             PQfinish (This.Handle);
             This.Handle := System.Null_Address;
@@ -242,13 +243,13 @@ package body Sparrow.Postgres is
 
    --  The row count of a command ("5" for INSERT 0 5); 0 when it has none.
    function Affected (Result : Handle) return Natural is
-      Text  : constant String := To_Ada (PQcmdTuples (Result));
-      Value : Long_Long_Integer;
+      Text  : constant Str := To_Ada (PQcmdTuples (Result));
+      Value : Long;
       Valid : Boolean;
    begin
       Encoding.Parse_Decimal (Text, Value, Valid);
       return (if not Valid or else Value < 0 then 0
-              elsif Value > Long_Long_Integer (Natural'Last) then Natural'Last
+              elsif Value > Long (Natural'Last) then Natural'Last
               else Natural (Value));
    end Affected;
 
@@ -261,7 +262,7 @@ package body Sparrow.Postgres is
          Into.Affected_Rows := Affected (Result);
       else
          declare
-            State : constant String := To_Ada (PQresultErrorField (Result, PG_DIAG_SQLSTATE));
+            State : constant Str := To_Ada (PQresultErrorField (Result, PG_DIAG_SQLSTATE));
          begin
             if State'Length = Sql_State'Length then
                Into.State := State;
@@ -274,7 +275,7 @@ package body Sparrow.Postgres is
    end Describe;
 
    --  Run one blocking libpq call's result: Fail when there is none (the connection broke).
-   procedure Check_Prepared (This : in out Connection; Result : Handle; Name : String) is
+   procedure Check_Prepared (This : in out Connection; Result : Handle; Name : Str) is
       Outcome : Statement_Result;
    begin
       if Result = System.Null_Address then
@@ -288,8 +289,8 @@ package body Sparrow.Postgres is
    end Check_Prepared;
 
    procedure Prepare (This : in out Connection; Query : Statement) is
-      Name  : aliased constant String := Query.Name & ASCII.NUL;
-      Text  : aliased constant String := Query.Text & ASCII.NUL;
+      Name  : aliased constant Str := Query.Name & NUL;
+      Text  : aliased constant Str := Query.Text & NUL;
       Types : aliased Oid_Array (1 .. Natural'Max (1, Query.Parameter_Count)) := (others => 0);
    begin
       Require_Connection (This);
@@ -319,7 +320,7 @@ package body Sparrow.Postgres is
                Fail (This, "statement " & Clip (Query.Name) & " has too many parameters");
             end if;
             Append (This.Described, Query.Name);
-            Append (This.Described, ASCII.NUL);
+            Append (This.Described, NUL);
             Append_Big_Endian (This.Described, Unsigned_16 (Count));
             for Index in 0 .. Count - 1 loop
                Append_Big_Endian (This.Described, Unsigned_32 (PQparamtype (Answer, int (Index))));
@@ -333,15 +334,15 @@ package body Sparrow.Postgres is
    end Prepare;
 
    --  The parameter types Prepare learnt for the statement called Name; empty when there are none.
-   function Described_Types (This : Connection; Name : String) return Type_Oid_Array is
-      Data     : constant String := Content (This.Described);
+   function Described_Types (This : Connection; Name : Str) return Type_Oid_Array is
+      Data     : constant Str := Content (This.Described);
       Position : Positive := 1;
 
       function Word (At_Position, Size : Positive) return Unsigned_32 is
          Result : Unsigned_32 := 0;
       begin
          for Index in At_Position .. At_Position + Size - 1 loop
-            Result := Result * 256 + Character'Pos (Data (Index));
+            Result := Result * 256 + Char'Pos (Data (Index));
          end loop;
          return Result;
       end Word;
@@ -351,7 +352,7 @@ package body Sparrow.Postgres is
             Name_End : Natural := Position;
             Count    : Natural;
          begin
-            while Data (Name_End) /= ASCII.NUL loop
+            while Data (Name_End) /= NUL loop
                Name_End := Name_End + 1;
             end loop;
             Count := Natural (Word (Name_End + 1, 2));
@@ -378,8 +379,8 @@ package body Sparrow.Postgres is
 
    procedure Take_Rows (This : in out Connection; Source : Handle; Result : in out Statement_Result);
 
-   procedure Run_Script (This : in out Connection; Sql : String; Result : out Statement_Result) is
-      Text   : aliased constant String := Sql & ASCII.NUL;
+   procedure Run_Script (This : in out Connection; Sql : Str; Result : out Statement_Result) is
+      Text   : aliased constant Str := Sql & NUL;
       Answer : Handle;
    begin
       Result := (others => <>);
@@ -426,7 +427,7 @@ package body Sparrow.Postgres is
 
          Append (This.Outgoing, Execute_Command);
          Append (This.Outgoing, Query.Name);
-         Append (This.Outgoing, ASCII.NUL);
+         Append (This.Outgoing, NUL);
          Append_Big_Endian (This.Outgoing, Unsigned_16 (Types'Length));
          This.Parameters_Missing := Types'Length;
       end;
@@ -447,7 +448,7 @@ package body Sparrow.Postgres is
    end Added;
 
    --  An integer in the width of Kind: int2, int4, or int8 for anything else.
-   procedure Append_Integer_Value (This : in out Connection; Kind : Type_Oid; Value : Long_Long_Integer) is begin
+   procedure Append_Integer_Value (This : in out Connection; Kind : Type_Oid; Value : Long) is begin
       case Kind is
          when Int2_Oid =>
             if Value not in -2 ** 15 .. 2 ** 15 - 1 then
@@ -467,26 +468,26 @@ package body Sparrow.Postgres is
       end case;
    end Append_Integer_Value;
 
-   procedure Add_Parameter (This : in out Connection; Value : UTF8_String) is begin
+   procedure Add_Parameter (This : in out Connection; Value : Str_UTF8) is begin
       Append_Big_Endian (This.Outgoing, Unsigned_32 (Value'Length));
       Append_Text (This.Outgoing, Value);
       Added (This);
    end Add_Parameter;
 
-   procedure Add_Bytes (This : in out Connection; Value : String) is begin
+   procedure Add_Bytes (This : in out Connection; Value : Str) is begin
       Append_Big_Endian (This.Outgoing, Unsigned_32 (Value'Length));
       Append (This.Outgoing, Value);
       Added (This);
    end Add_Bytes;
 
-   procedure Add_Parameter (This : in out Connection; Value : Long_Long_Integer) is begin
+   procedure Add_Parameter (This : in out Connection; Value : Long) is begin
       Append_Integer_Value (This, Next_Type (This), Value);
       Added (This);
    end Add_Parameter;
 
    procedure Add_Parameter (This : in out Connection; Value : Boolean) is begin
       Append_Big_Endian (This.Outgoing, Unsigned_32'(1));
-      Append (This.Outgoing, (if Value then ASCII.SOH else ASCII.NUL));
+      Append (This.Outgoing, (if Value then SOH else NUL));
       Added (This);
    end Add_Parameter;
 
@@ -512,11 +513,11 @@ package body Sparrow.Postgres is
 
    procedure Add_Timestamp (This : in out Connection; Value : Unix_Microseconds) is begin
       Append_Big_Endian (This.Outgoing, Unsigned_32'(8));
-      if Long_Long_Integer (Value) < Long_Long_Integer'First + Postgres_Epoch then
+      if Long (Value) < Long'First + Postgres_Epoch then
          Unsendable (This);
          Append_Big_Endian (This.Outgoing, Unsigned_64'(0));
       else
-         Append_Big_Endian (This.Outgoing, Unsigned_64'Mod (Long_Long_Integer (Value) - Postgres_Epoch));
+         Append_Big_Endian (This.Outgoing, Unsigned_64'Mod (Long (Value) - Postgres_Epoch));
       end if;
       Added (This);
    end Add_Timestamp;
@@ -551,13 +552,13 @@ package body Sparrow.Postgres is
       end if;
    end Element_Added;
 
-   procedure Add_Element (This : in out Connection; Value : UTF8_String) is begin
+   procedure Add_Element (This : in out Connection; Value : Str_UTF8) is begin
       Append_Big_Endian (This.Outgoing, Unsigned_32 (Value'Length));
       Append_Text (This.Outgoing, Value);
       Element_Added (This);
    end Add_Element;
 
-   procedure Add_Element (This : in out Connection; Value : Long_Long_Integer) is begin
+   procedure Add_Element (This : in out Connection; Value : Long) is begin
       Append_Integer_Value (This, This.Element_Type, Value);
       Element_Added (This);
    end Add_Element;
@@ -597,12 +598,12 @@ package body Sparrow.Postgres is
    --  pipelines: sending
 
    --  Hand the Execute command at Next of Stream to libpq, and move Next past it. False when it is malformed.
-   procedure Send_Execute (This : in out Connection; Stream : String; Next : in out Positive; Sent : out Boolean) is
+   procedure Send_Execute (This : in out Connection; Stream : Str; Next : in out Positive; Sent : out Boolean) is
       Name_First : constant Positive := Next;
       Count      : Natural;
    begin
       Sent := False;
-      while Next <= Stream'Last and then Stream (Next) /= ASCII.NUL loop
+      while Next <= Stream'Last and then Stream (Next) /= NUL loop
          Next := Next + 1;
       end loop;
       if Next > Stream'Last - 2 then
@@ -658,7 +659,7 @@ package body Sparrow.Postgres is
       end if;
 
       declare
-         Stream : String renames This.Outgoing.Data (1 .. This.Outgoing.Length);
+         Stream : Str renames This.Outgoing.Data (1 .. This.Outgoing.Length);
       begin
          while Next <= Stream'Last loop
             case Stream (Next) is
@@ -723,7 +724,7 @@ package body Sparrow.Postgres is
       Result.First_Name := This.Field_Count + 1;
       for Column in 0 .. Columns - 1 loop
          declare
-            Name  : constant String := To_Ada (PQfname (Source, Column));
+            Name  : constant Str := To_Ada (PQfname (Source, Column));
             Start : constant Positive := This.Incoming.Length + 1;
          begin
             Append (This.Incoming, Name);
@@ -760,7 +761,7 @@ package body Sparrow.Postgres is
             else
                declare
                   Length : constant Natural := Natural (PQgetlength (Source, Row, Column));
-                  Bytes  : String (1 .. Length) with Import, Address => PQgetvalue (Source, Row, Column);
+                  Bytes  : Str (1 .. Length) with Import, Address => PQgetvalue (Source, Row, Column);
                   Start  : constant Positive := This.Incoming.Length + 1;
                begin
                   Append (This.Incoming, Bytes);
@@ -856,17 +857,17 @@ package body Sparrow.Postgres is
          Received := False;
    end Try_Read_Results;
 
-   function Last_Failure (This : Connection) return String is (This.Reason (1 .. This.Reason_Length));
+   function Last_Failure (This : Connection) return Str is (This.Reason (1 .. This.Reason_Length));
 
    ---------------------------------------------------------------------------------------------------------------
    --  values
 
-   function Data (This : Connection) return String is
+   function Data (This : Connection) return Str is
      (if This.Incoming.Data = null then "" else This.Incoming.Data (1 .. This.Incoming.Length));
 
    function Wire (Item : Field) return Postgres_Wire.Field is (Postgres_Wire.Field (Item));
 
-   function Column_Of (This : Connection; Result : Statement_Result; Name : String) return Natural is
+   function Column_Of (This : Connection; Result : Statement_Result; Name : Str) return Natural is
    begin
       if Result.First_Name = 0 or else This.Fields = null then
          return 0;
@@ -884,7 +885,7 @@ package body Sparrow.Postgres is
       return 0;
    end Column_Of;
 
-   function Column_Name (This : Connection; Result : Statement_Result; Column : Positive) return String is
+   function Column_Name (This : Connection; Result : Statement_Result; Column : Positive) return Str is
    begin
       if Result.First_Name = 0 or else This.Fields = null or else Column > Result.Column_Count
         or else Result.First_Name + Column - 1 > This.Field_Count
@@ -902,26 +903,26 @@ package body Sparrow.Postgres is
          return 0;
       end if;
       declare
-         Word   : constant String := Bytes (This, This.Fields (Result.First_Name + Result.Column_Count + Column - 1));
+         Word   : constant Str := Bytes (This, This.Fields (Result.First_Name + Result.Column_Count + Column - 1));
          Result_Type : Type_Oid := 0;
       begin
          for Symbol of Word loop
-            Result_Type := Result_Type * 256 + Character'Pos (Symbol);
+            Result_Type := Result_Type * 256 + Char'Pos (Symbol);
          end loop;
          return Result_Type;
       end;
    end Column_Type;
 
-   function Field_At (This : Connection; Result : Statement_Result; Row : Positive; Column : String) return Field is
+   function Field_At (This : Connection; Result : Statement_Result; Row : Positive; Column : Str) return Field is
      (Field_At (This, Result, Row, Positive'Max (1, Column_Of (This, Result, Column))));
 
    function Field_At (This : Connection; Result : Statement_Result; Row, Column : Positive) return Field is
-      Index : constant Long_Long_Integer :=
-        Long_Long_Integer (Result.First_Field) + Long_Long_Integer (Row - 1) * Long_Long_Integer (Result.Column_Count)
-        + Long_Long_Integer (Column - 1);
+      Index : constant Long :=
+        Long (Result.First_Field) + Long (Row - 1) * Long (Result.Column_Count)
+        + Long (Column - 1);
    begin
       if This.Fields = null or else Row > Result.Row_Count or else Column > Result.Column_Count
-        or else Index > Long_Long_Integer (This.Field_Count)
+        or else Index > Long (This.Field_Count)
       then
          return Field (Postgres_Wire.Null_Field);   --  outside the result: reads as NULL
       end if;
@@ -929,12 +930,12 @@ package body Sparrow.Postgres is
    end Field_At;
 
    --  The session's client_encoding is UTF8 (set at Connect), so the server sends text as UTF-8.
-   function Text (This : Connection; Item : Field) return UTF8_String is
-     (UTF8_String (Postgres_Wire.Text (Data (This), Wire (Item))));
+   function Text (This : Connection; Item : Field) return Str_UTF8 is
+     (Str_UTF8 (Postgres_Wire.Text (Data (This), Wire (Item))));
 
-   function Bytes (This : Connection; Item : Field) return String is (Postgres_Wire.Text (Data (This), Wire (Item)));
+   function Bytes (This : Connection; Item : Field) return Str is (Postgres_Wire.Text (Data (This), Wire (Item)));
 
-   function Integer_Value (This : Connection; Item : Field) return Long_Long_Integer is
+   function Integer_Value (This : Connection; Item : Field) return Long is
      (Postgres_Wire.Integer_Value (Data (This), Wire (Item)));
 
    function Boolean_Value (This : Connection; Item : Field) return Boolean is
@@ -944,12 +945,12 @@ package body Sparrow.Postgres is
      (Postgres_Wire.Float_Value (Data (This), Wire (Item)));
 
    function Timestamp_Value (This : Connection; Item : Field) return Unix_Microseconds is
-      Value : constant Long_Long_Integer := Integer_Value (This, Item);
+      Value : constant Long := Integer_Value (This, Item);
    begin
       if Is_Null (Item) then
          return 0;
       end if;
-      return Unix_Microseconds (if Value > Long_Long_Integer'Last - Postgres_Epoch then Long_Long_Integer'Last
+      return Unix_Microseconds (if Value > Long'Last - Postgres_Epoch then Long'Last
                                 else Value + Postgres_Epoch);   --  'infinity' is int8'Last
    end Timestamp_Value;
 
@@ -964,17 +965,17 @@ package body Sparrow.Postgres is
    Minimum_Libpq : constant := 16_00_00;
 
    --  180006 as "18.6"
-   function Version_Image (Version : int) return String is
-     (Encoding.Decimal_Image (Long_Long_Integer (Version / 10_000)) & "."
-      & Encoding.Decimal_Image (Long_Long_Integer (Version mod 10_000)));
+   function Version_Image (Version : int) return Str is
+     (Encoding.Decimal_Image (Long (Version / 10_000)) & "."
+      & Encoding.Decimal_Image (Long (Version mod 10_000)));
 
 begin
    if PQlibVersion < Minimum_Libpq then
       declare
-         Line    : constant String :=
+         Line    : constant Str :=
            "sparrow: Sparrow needs libpq 16 or later, and this program loaded libpq " & Version_Image (PQlibVersion)
            & ". Install or update the system's PostgreSQL client library (libpq), then start it again."
-           & ASCII.LF;
+           & LF;
          Written : Integer;
       begin
          Written := GNAT.OS_Lib.Write (GNAT.OS_Lib.Standerr, Line'Address, Line'Length);

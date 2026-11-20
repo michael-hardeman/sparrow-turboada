@@ -1,4 +1,5 @@
 with Ada.Unchecked_Deallocation;
+with Interfaces.C;
 
 package body Sparrow.Strings is
 
@@ -36,19 +37,45 @@ package body Sparrow.Strings is
   -- Image --
   -----------
 
-  function Image (Item : Long_Long_Integer) return Str is
-    Text : constant String := Long_Long_Integer'Image (Item);
+  function Image (Item : Long) return Str is
+    Text : constant String := Long'Image (Item);
     begin
       return To_Str (if Text (Text'First) = ' ' then Text (Text'First + 1..Text'Last) else Text);
     end;
 
-  function Image (Item : Integer) return Str is (Image (Long_Long_Integer (Item)));
+  function Image (Item : Integer) return Str is (Image (Long (Item)));
 
   -----------
   -- Value --
   -----------
 
-  function Value (Item : Str) return Long_Long_Integer is (Long_Long_Integer'Value (To_String (Item)));
+  function Value (Item : Str) return Long is (Long'Value (To_String (Item)));
+
+  ---------------
+  -- C Strings --
+  ---------------
+
+  function C_Strlen (Item : System.Address) return Interfaces.C.size_t;
+  procedure C_Memcpy (Target, Source : System.Address; Count : Interfaces.C.size_t);
+  pragma Import (C, C_Strlen, "strlen");
+  pragma Import (C, C_Memcpy, "memcpy");
+
+  function To_C (Item : Str) return Str is (Item & NUL);
+
+  function From_C (Item : System.Address; Length : Natural) return Str is
+    use type System.Address;
+    Result : Str (1..Length);
+    begin
+      if Item = System.Null_Address or Length = 0 then return ""; end if;
+      C_Memcpy (Result'Address, Item, Interfaces.C.size_t (Length));
+      return Result;
+    end;
+
+  function From_C (Item : System.Address) return Str is
+    use type System.Address;
+    begin
+      return (if Item = System.Null_Address then "" else From_C (Item, Natural (C_Strlen (Item))));
+    end;
 
   --------------
   -- To_Lower --

@@ -1,4 +1,5 @@
-with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
+
+with Sparrow.Strings; use Sparrow.Strings;
 
 package body Sparrow.Valkey.Pools is
 
@@ -64,12 +65,12 @@ package body Sparrow.Valkey.Pools is
 
    procedure Read_Replies (Link : in out Connection) is
       Answer  : Reply;
-      Refused : Unbounded_String;
+      Refused : Str_Unbound;
    begin
       while Replies_Due (Link) > 0 loop
          Read_Reply (Link, Answer);
          if Kind (Answer) = Error and then Length (Refused) = 0 then
-            Refused := To_Unbounded_String (Text (Link, Answer));
+            Refused := To_Str_Unbound (Text (Link, Answer));
          end if;
       end loop;
       if Length (Refused) > 0 then

@@ -5,18 +5,19 @@
 --  SPARK: no run-time errors, and every span returned lies inside the text it describes.
 with Sparrow.Encoding; use Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Multipart_Scanning is
 
    --  The largest index the scanner accepts, leaving room to step past the end.
    Max_Index : constant := Positive'Last - 8;
 
    --  Where Pattern first starts in Text, or 0.
-   function Find (Text, Pattern : String) return Natural;
+   function Find (Text, Pattern : Str) return Natural;
 
    --  Where the value of parameter Key (lower case; matched without regard to case) lies in a header value like
    --  form-data; name="a"; filename="b". A quoted value runs to the closing quote (browsers escape quotes in
    --  names as %22); a bare one to the next ';', without spaces at either end. Empty when there is none.
-   function Parameter (Value, Key : String) return Span;
+   function Parameter (Value, Key : Str) return Span;
 
    --  What a part's header lines say: its Content-Disposition name and file name (only its last path segment:
    --  old browsers send whole Windows paths), and its Content-Type. Each is Empty when absent.
@@ -25,7 +26,7 @@ package Sparrow.Http.Multipart_Scanning is
    end record;
 
    --  Head: the part's header lines, CRLF between them, without the blank line after them.
-   function Read_Head (Head : String) return Part_Head;
+   function Read_Head (Head : Str) return Part_Head;
 
    type Step_Kind is (Part_Found, Closed, Malformed);
 
@@ -38,6 +39,6 @@ package Sparrow.Http.Multipart_Scanning is
 
    --  The part after the delimiter whose Marker ("--" & boundary) starts at Position: Closed when it is the
    --  closing delimiter, Malformed when the body breaks off or breaks the format.
-   function Next_Part (Data, Marker : String; Position : Positive) return Step;
+   function Next_Part (Data, Marker : Str; Position : Positive) return Step;
 
 end Sparrow.Http.Multipart_Scanning;

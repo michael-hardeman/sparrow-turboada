@@ -1,15 +1,16 @@
 with Ada.Unchecked_Deallocation;
 with Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Buffers is
 
-   procedure Deallocate is new Ada.Unchecked_Deallocation (String, String_Access);
+   procedure Deallocate is new Ada.Unchecked_Deallocation (Str, Ptr_Str);
 
    ----------
    -- Free --
    ----------
 
-   procedure Free (Text : in out String_Access) is begin
+   procedure Free (Text : in out Ptr_Str) is begin
       if Text /= null then
          Deallocate (Text);
       end if;
@@ -24,7 +25,7 @@ package body Sparrow.Buffers is
    procedure Free (List : in out String_List_Access) is begin
       if List /= null then
          for Index in List'Range loop
-            Free (List (Index));
+            Free (List.all (Index));
          end loop;
          Deallocate (List);
       end if;
@@ -37,7 +38,7 @@ package body Sparrow.Buffers is
    procedure Allocate (Into : in out Buffer; Capacity : Positive) is begin
       if Buffers.Capacity (Into) < Capacity then
          Free (Into.Data);
-         Into.Data := new String'(1 .. Capacity => ' ');
+         Into.Data := new Str'(1 .. Capacity => ' ');
       end if;
 
       Into.Length     := 0;
@@ -71,14 +72,14 @@ package body Sparrow.Buffers is
    procedure Grow (This : in out Buffer; Needed : Positive)
    is
       New_Capacity : Positive := Positive'Max (Capacity (This), 256);
-      Larger       : String_Access;
+      Larger       : Ptr_Str;
    begin
       while New_Capacity < Needed loop
          New_Capacity := (if New_Capacity > Max_Capacity / 2 then Max_Capacity else New_Capacity * 2);
       end loop;
 
       New_Capacity := Positive'Min (New_Capacity, Max_Capacity);
-      Larger       := new String'(1 .. New_Capacity => ' ');
+      Larger       := new Str'(1 .. New_Capacity => ' ');
       if This.Data /= null then
          Larger (1 .. This.Length) := This.Data (1 .. This.Length);
          Deallocate (This.Data);
@@ -130,7 +131,7 @@ package body Sparrow.Buffers is
    -- Append --
    ------------
 
-   procedure Append (To : in out Buffer; Text : String) is begin
+   procedure Append (To : in out Buffer; Text : Str) is begin
       Reserve (To, Text'Length);
       if Text'Length > Capacity (To) - To.Length then
          To.Overflowed := True;
@@ -147,15 +148,15 @@ package body Sparrow.Buffers is
    -- Append_Text --
    -----------------
 
-   procedure Append_Text (To : in out Buffer; Text : UTF8_String) is begin
-      Append (To, String (Text));
+   procedure Append_Text (To : in out Buffer; Text : Str_UTF8) is begin
+      Append (To, Str (Text));
    end Append_Text;
 
    ------------
    -- Append --
    ------------
 
-   procedure Append (To : in out Buffer; Byte : Character) is begin
+   procedure Append (To : in out Buffer; Byte : Char) is begin
       Reserve (To, 1);
       if Capacity (To) = To.Length then
          To.Overflowed := True;
@@ -170,7 +171,7 @@ package body Sparrow.Buffers is
    -- Append_Integer --
    --------------------
 
-   procedure Append_Integer (To : in out Buffer; Value : Long_Long_Integer) is begin
+   procedure Append_Integer (To : in out Buffer; Value : Long) is begin
       Append (To, Sparrow.Encoding.Decimal_Image (Value));
    end Append_Integer;
 
@@ -178,15 +179,15 @@ package body Sparrow.Buffers is
    -- Byte --
    ----------
 
-   function Byte (Value : Unsigned_64; Shift : Natural) return Character is
-     (Character'Val (Shift_Right (Value, Shift) and 255));
+   function Byte (Value : Unsigned_64; Shift : Natural) return Char is
+     (Char'Val (Shift_Right (Value, Shift) and 255));
 
    --------------------
    -- Append_Exactly --
    --------------------
 
    --  Bytes all at once, or none and Overflowed.
-   procedure Append_Exactly (To : in out Buffer; Bytes : String)
+   procedure Append_Exactly (To : in out Buffer; Bytes : Str)
    is begin
       Reserve (To, Bytes'Length);
       if Bytes'Length > Capacity (To) - To.Length then

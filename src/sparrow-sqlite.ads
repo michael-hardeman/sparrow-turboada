@@ -7,9 +7,9 @@
 --  TEXT is UTF8_String going in. SQLite does not check what it stores, so coming out Text checks: a TEXT
 --  value that is not UTF-8 (written by some other program) raises Database_Error; Bytes reads it regardless.
 --
---  Not SPARK. Errors raise Database_Error with SQLite's message, or Constraint_Violation when a UNIQUE,
+--  Not SPARK. Errors raise Database_Error with To_String (SQLite's message, or Constraint_Violation when a UNIQUE,
 --  NOT NULL, CHECK or FOREIGN KEY constraint refused a write. Reading a column of the wrong type converts as
---  SQLite does; reading with no current row gives "", 0 or False.
+--  SQLite does); reading with no current row gives "", 0 or False.
 --
 --     Prepare (Db, Find, "SELECT id, name FROM users WHERE email = ?");
 --     ...
@@ -21,8 +21,9 @@
 --  Sparrow.Sqlite.Per_Worker keeps one Database per worker task of a server.
 with Ada.Iterator_Interfaces;
 with Sparrow.Times;
-private with Ada.Finalization;
-private with System;
+with Sparrow.Strings; use Sparrow.Strings;
+with Ada.Finalization;
+with System;
 
 package Sparrow.Sqlite is
 
@@ -40,7 +41,7 @@ package Sparrow.Sqlite is
 
    Default_Options : constant Options := (others => <>);
 
-   In_Memory : constant String := ":memory:";
+   In_Memory : constant Str := ":memory:";
 
    type Database is limited private;
    type Statement is limited private;
@@ -48,7 +49,7 @@ package Sparrow.Sqlite is
    ---------------------------------------------------------------------------------------------------------------
    --  databases
 
-   procedure Open (This : in out Database; Path : String; Settings : Options := Default_Options);
+   procedure Open (This : in out Database; Path : Str; Settings : Options := Default_Options);
 
    --  Statements of This still prepared keep it open until they are finalized.
    procedure Close (This : in out Database);
@@ -57,7 +58,7 @@ package Sparrow.Sqlite is
 
    --  Run SQL text as it is: schema set-up, migrations, pragmas. Several statements may be separated by ';'.
    --  Never build Sql from request data: that is what Bind is for.
-   procedure Run_Script (This : in out Database; Sql : String);
+   procedure Run_Script (This : in out Database; Sql : Str);
 
    --  BEGIN IMMEDIATE takes the write lock at once, so a transaction that will write cannot fail half-way for
    --  want of it.
@@ -66,25 +67,25 @@ package Sparrow.Sqlite is
    procedure Rollback (This : in out Database);
 
    --  The rowid of the last successful INSERT on this connection, and the rows the last statement changed.
-   function Last_Insert_Id (This : Database) return Long_Long_Integer;
+   function Last_Insert_Id (This : Database) return Long;
    function Changes (This : Database) return Natural;
 
    ---------------------------------------------------------------------------------------------------------------
    --  statements
 
    --  Compile Sql (one statement, with ? or ?NNN parameters) into Into. Prepare once and reuse.
-   procedure Prepare (This : in out Database; Into : in out Statement; Sql : String);
+   procedure Prepare (This : in out Database; Into : in out Statement; Sql : Str);
 
    --  Release This (done anyway when it goes out of scope).
    procedure Finalize (This : in out Statement);
 
    function Is_Prepared (This : Statement) return Boolean;
 
-   procedure Bind (This : in out Statement; Index : Positive; Value : UTF8_String);         --  TEXT
-   procedure Bind (This : in out Statement; Index : Positive; Value : Long_Long_Integer);
+   procedure Bind (This : in out Statement; Index : Positive; Value : Str_UTF8);         --  TEXT
+   procedure Bind (This : in out Statement; Index : Positive; Value : Long);
    procedure Bind (This : in out Statement; Index : Positive; Value : Long_Float);
    procedure Bind (This : in out Statement; Index : Positive; Value : Boolean);             --  0 or 1
-   procedure Bind_Blob (This : in out Statement; Index : Positive; Value : String);
+   procedure Bind_Blob (This : in out Statement; Index : Positive; Value : Str);
    procedure Bind_Null (This : in out Statement; Index : Positive);
 
    --  Advance to the next row; False when there are no more.
@@ -100,12 +101,12 @@ package Sparrow.Sqlite is
    --  the current row
 
    function Column_Count (This : Statement) return Natural;
-   function Column_Name (This : Statement; Column : Positive) return String;
+   function Column_Name (This : Statement; Column : Positive) return Str;
 
    function Is_Null (This : Statement; Column : Positive) return Boolean;
-   function Text (This : Statement; Column : Positive) return UTF8_String;
-   function Bytes (This : Statement; Column : Positive) return String;                      --  BLOB, or TEXT unchecked
-   function Integer_Value (This : Statement; Column : Positive) return Long_Long_Integer;
+   function Text (This : Statement; Column : Positive) return Str_UTF8;
+   function Bytes (This : Statement; Column : Positive) return Str;                      --  BLOB, or TEXT unchecked
+   function Integer_Value (This : Statement; Column : Positive) return Long;
    function Float_Value (This : Statement; Column : Positive) return Long_Float;
    function Boolean_Value (This : Statement; Column : Positive) return Boolean;             --  non-zero
 
@@ -115,13 +116,13 @@ package Sparrow.Sqlite is
    --     while Next_Row (Query) loop
    --        Show (Integer_Value (Query, "id"), Text (Query, "title"));
    --     end loop;
-   function Column_Index (This : Statement; Name : String) return Natural;
-   function Is_Null (This : Statement; Name : String) return Boolean;
-   function Text (This : Statement; Name : String) return UTF8_String;
-   function Bytes (This : Statement; Name : String) return String;
-   function Integer_Value (This : Statement; Name : String) return Long_Long_Integer;
-   function Float_Value (This : Statement; Name : String) return Long_Float;
-   function Boolean_Value (This : Statement; Name : String) return Boolean;
+   function Column_Index (This : Statement; Name : Str) return Natural;
+   function Is_Null (This : Statement; Name : Str) return Boolean;
+   function Text (This : Statement; Name : Str) return Str_UTF8;
+   function Bytes (This : Statement; Name : Str) return Str;
+   function Integer_Value (This : Statement; Name : Str) return Long;
+   function Float_Value (This : Statement; Name : Str) return Long_Float;
+   function Boolean_Value (This : Statement; Name : Str) return Boolean;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Iterating over the rows: each step of the loop is a Next_Row.
@@ -136,17 +137,17 @@ package Sparrow.Sqlite is
 
    function Number (This : Row) return Positive;   --  1 for the first row
 
-   function Is_Null (This : Row; Column : String) return Boolean;
-   function Text (This : Row; Column : String) return UTF8_String;
-   function Bytes (This : Row; Column : String) return String;
-   function Integer_Value (This : Row; Column : String) return Long_Long_Integer;
-   function Float_Value (This : Row; Column : String) return Long_Float;
-   function Boolean_Value (This : Row; Column : String) return Boolean;
+   function Is_Null (This : Row; Column : Str) return Boolean;
+   function Text (This : Row; Column : Str) return Str_UTF8;
+   function Bytes (This : Row; Column : Str) return Str;
+   function Integer_Value (This : Row; Column : Str) return Long;
+   function Float_Value (This : Row; Column : Str) return Long_Float;
+   function Boolean_Value (This : Row; Column : Str) return Boolean;
 
    function Is_Null (This : Row; Column : Positive) return Boolean;
-   function Text (This : Row; Column : Positive) return UTF8_String;
-   function Bytes (This : Row; Column : Positive) return String;
-   function Integer_Value (This : Row; Column : Positive) return Long_Long_Integer;
+   function Text (This : Row; Column : Positive) return Str_UTF8;
+   function Bytes (This : Row; Column : Positive) return Str;
+   function Integer_Value (This : Row; Column : Positive) return Long;
    function Float_Value (This : Row; Column : Positive) return Long_Float;
    function Boolean_Value (This : Row; Column : Positive) return Boolean;
 

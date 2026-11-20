@@ -9,10 +9,10 @@
 --        Show (Row.Integer_Value ("id"), Row.Text ("name"));
 --     end loop;
 --
---  Integer literals need a type to pick "+": +Long_Long_Integer'(5), or a typed constant.
+--  Integer literals need a type to pick "+": +Long'(5), or a typed constant.
 with Ada.Iterator_Interfaces;
-private with Ada.Strings.Unbounded;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Postgres.Queries is
 
    ---------------------------------------------------------------------------------------------------------------
@@ -23,12 +23,12 @@ package Sparrow.Postgres.Queries is
 
    No_Parameter_Values : constant Parameter_List;
 
-   function "+" (Value : UTF8_String) return Parameter;         --  text, varchar, json
-   function "+" (Value : Long_Long_Integer) return Parameter;   --  int2, int4 or int8, as the statement takes
+   function "+" (Value : Str_UTF8) return Parameter;         --  text, varchar, json
+   function "+" (Value : Long) return Parameter;   --  int2, int4 or int8, as the statement takes
    function "+" (Value : Integer) return Parameter;
    function "+" (Value : Boolean) return Parameter;
    function "+" (Value : Long_Float) return Parameter;          --  float4 or float8
-   function Bytes (Value : String) return Parameter;            --  bytea
+   function Bytes (Value : Str) return Parameter;            --  bytea
    function Timestamp (Value : Unix_Microseconds) return Parameter;
    function Null_Value return Parameter;
 
@@ -50,21 +50,21 @@ package Sparrow.Postgres.Queries is
 
    function Number (This : Row) return Positive;
 
-   function Field (This : Row; Column : String) return Postgres.Field;
+   function Field (This : Row; Column : Str) return Postgres.Field;
    function Field (This : Row; Column : Positive) return Postgres.Field;
 
-   function Is_Null (This : Row; Column : String) return Boolean;
-   function Text (This : Row; Column : String) return UTF8_String;
-   function Bytes (This : Row; Column : String) return String;
-   function Integer_Value (This : Row; Column : String) return Long_Long_Integer;
-   function Boolean_Value (This : Row; Column : String) return Boolean;
-   function Float_Value (This : Row; Column : String) return Long_Float;
-   function Timestamp_Value (This : Row; Column : String) return Unix_Microseconds;
+   function Is_Null (This : Row; Column : Str) return Boolean;
+   function Text (This : Row; Column : Str) return Str_UTF8;
+   function Bytes (This : Row; Column : Str) return Str;
+   function Integer_Value (This : Row; Column : Str) return Long;
+   function Boolean_Value (This : Row; Column : Str) return Boolean;
+   function Float_Value (This : Row; Column : Str) return Long_Float;
+   function Timestamp_Value (This : Row; Column : Str) return Unix_Microseconds;
 
    function Is_Null (This : Row; Column : Positive) return Boolean;
-   function Text (This : Row; Column : Positive) return UTF8_String;
-   function Bytes (This : Row; Column : Positive) return String;
-   function Integer_Value (This : Row; Column : Positive) return Long_Long_Integer;
+   function Text (This : Row; Column : Positive) return Str_UTF8;
+   function Bytes (This : Row; Column : Positive) return Str;
+   function Integer_Value (This : Row; Column : Positive) return Long;
    function Boolean_Value (This : Row; Column : Positive) return Boolean;
    function Float_Value (This : Row; Column : Positive) return Long_Float;
    function Timestamp_Value (This : Row; Column : Positive) return Unix_Microseconds;
@@ -94,9 +94,9 @@ package Sparrow.Postgres.Queries is
 
    function Next_Row (From : in out Result_Reader) return Boolean;
    function Column_Count (From : Result_Reader) return Natural;
-   function Column_Name (From : Result_Reader; Column : Positive) return String;
+   function Column_Name (From : Result_Reader; Column : Positive) return Str;
    function Is_Null (From : Result_Reader; Column : Positive) return Boolean;
-   function Text (From : Result_Reader; Column : Positive) return UTF8_String;   --  any type, as text
+   function Text (From : Result_Reader; Column : Positive) return Str_UTF8;   --  any type, as text
 
 private
 
@@ -105,8 +105,8 @@ private
 
    type Parameter is record
       Kind    : Parameter_Kind := Null_Kind;
-      Content : Ada.Strings.Unbounded.Unbounded_String;   --  of text and bytes
-      Whole   : Long_Long_Integer := 0;                    --  of integers and timestamps
+      Content : Str_Unbound;   --  of text and bytes
+      Whole   : Long := 0;                    --  of integers and timestamps
       Flag    : Boolean := False;
       Real    : Long_Float := 0.0;
    end record;

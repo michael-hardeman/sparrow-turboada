@@ -3,26 +3,27 @@ with Sparrow.Buffers;
 with Sparrow.Json.Writers;
 with Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Jwt is
 
    use Sparrow.Json;
 
-   Encoded_Header : constant String := Encode ("{""alg"":""HS256"",""typ"":""JWT""}", Url_Safe);
+   Encoded_Header : constant Str := Encode ("{""alg"":""HS256"",""typ"":""JWT""}", Url_Safe);
 
    ------------
    -- To_Key --
    ------------
 
-   function To_Key (Secret : String) return Key is (Mac => Crypto.Macs.To_Hmac_Key (Crypto.Sha256, Secret));
+   function To_Key (Secret : Str) return Key is (Mac => Crypto.Macs.To_Hmac_Key (Crypto.Sha256, Secret));
 
    ----------
    -- Sign --
    ----------
 
-   function Sign (Using : Key; Claims : UTF8_String) return String is
-      Signed : constant String := Encoded_Header & "." & Encode (String (Claims), Url_Safe);
-      Result : constant String := Signed & "." & Encode (Crypto.Macs.Hmac (Using.Mac, Signed), Url_Safe);
-      subtype From_One is String (1 .. Result'Length);
+   function Sign (Using : Key; Claims : Str_UTF8) return Str is
+      Signed : constant Str := Encoded_Header & "." & Encode (Str (Claims), Url_Safe);
+      Result : constant Str := Signed & "." & Encode (Crypto.Macs.Hmac (Using.Mac, Signed), Url_Safe);
+      subtype From_One is Str (1 .. Result'Length);
    begin
       return From_One (Result);
    end Sign;
@@ -32,19 +33,19 @@ package body Sparrow.Jwt is
    ------------------
 
    function Sign_Subject
-     (Using : Key; Subject : UTF8_String; Now : Unix_Seconds; Lifetime : Unix_Seconds) return String
+     (Using : Key; Subject : Str_UTF8; Now : Unix_Seconds; Lifetime : Unix_Seconds) return Str
    is
       use Sparrow.Buffers;
       Quoted       : Buffer;
-      Subject_Text : constant UTF8_String (1 .. Subject'Length) := Subject;
+      Subject_Text : constant Str_UTF8 (1 .. Subject'Length) := Subject;
    begin
       Sparrow.Json.Writers.Append_String (Quoted, Subject_Text);
       declare
          --  Sound: a JSON string literal made from text, and ASCII around it.
-         Claims : constant UTF8_String := UTF8_String
+         Claims : constant Str_UTF8 := Str_UTF8
            ("{""sub"":" & Content (Quoted)
-            & ",""iat"":" & Encoding.Decimal_Image (Long_Long_Integer (Now))
-            & ",""exp"":" & Encoding.Decimal_Image (Long_Long_Integer (Now) + Long_Long_Integer (Lifetime)) & "}");
+            & ",""iat"":" & Encoding.Decimal_Image (Long (Now))
+            & ",""exp"":" & Encoding.Decimal_Image (Long (Now) + Long (Lifetime)) & "}");
       begin
          Free (Quoted);
          return Sign (Using, Claims);
@@ -65,30 +66,30 @@ package body Sparrow.Jwt is
    -- Seconds_Of --
    ----------------
 
-   function Seconds_Of (Text : String) return Seconds_Claim is
+   function Seconds_Of (Text : Str) return Seconds_Claim is
       Precision   : constant := 10 ** 17; --  significant digits kept: below this, one more fits
       Max_Scale   : constant := 100_000;  --  far beyond what can change a saturated or zero result
       Position    : Natural := 0;         --  offset of the next character
       Negative    : Boolean := False;
-      Significand : Long_Long_Integer := 0;
+      Significand : Long := 0;
       Scale       : Integer range -2 * Max_Scale .. 2 * Max_Scale := 0; --  value = significand * 10 ** scale
       Exponent    : Natural := 0;
       Inexact     : Boolean := False;     --  a non-zero digit was dropped
       Seen        : Boolean := False;
-      Magnitude   : Long_Long_Integer;
+      Magnitude   : Long;
 
       -------------
       -- Next_Is --
       -------------
 
-      function Next_Is (Symbols : String) return Boolean is
+      function Next_Is (Symbols : Str) return Boolean is
         (Position < Text'Length and then (for some Symbol of Symbols => Text (Text'First + Position) = Symbol));
 
       -----------
       -- Digit --
       -----------
 
-      function Digit return Natural is (Character'Pos (Text (Text'First + Position)) - Character'Pos ('0'));
+      function Digit return Natural is (Char'Pos (Text (Text'First + Position)) - Char'Pos ('0'));
 
       --------------
       -- Is_Digit --
@@ -104,7 +105,7 @@ package body Sparrow.Jwt is
       while Is_Digit loop   --  whole part
          Seen := True;
          if Significand < Precision then
-            Significand := Significand * 10 + Long_Long_Integer (Digit);
+            Significand := Significand * 10 + Long (Digit);
          else
             Scale   := Integer'Min (Scale + 1, Max_Scale);
             Inexact := Inexact or else Digit /= 0;
@@ -123,7 +124,7 @@ package body Sparrow.Jwt is
          end if;
          while Is_Digit loop
             if Significand < Precision and then Scale > -Max_Scale then
-               Significand := Significand * 10 + Long_Long_Integer (Digit);
+               Significand := Significand * 10 + Long (Digit);
                Scale       := Scale - 1;
             else
                Inexact := Inexact or else Digit /= 0;
@@ -183,10 +184,10 @@ package body Sparrow.Jwt is
    ------------------
 
    procedure Check_Signed
-     (Token          : String;
+     (Token          : Str;
       First_Dot      : Positive;
       Second_Dot     : Positive;
-      Algorithm      : String;
+      Algorithm      : Str;
       Now            : Unix_Seconds;
       Claims         : in out Json.Document;
       Valid          : out Boolean;
@@ -195,10 +196,10 @@ package body Sparrow.Jwt is
    begin
       Valid := False;
       declare
-         Segment : String (1 .. Decoded_Length (Token'Length));
+         Segment : Str (1 .. Decoded_Length (Token'Length));
 
          --  Decode and parse one base64url segment into Claims.
-         procedure Parse_Segment (Encoded : String; Parsed : out Boolean) is
+         procedure Parse_Segment (Encoded : Str; Parsed : out Boolean) is
             Last : Natural;
          begin
             Decode (Encoded, Segment, Last, Parsed, Url_Safe);
@@ -207,9 +208,9 @@ package body Sparrow.Jwt is
             end if;
          end Parse_Segment;
 
-         function Seconds (Name : UTF8_String) return Seconds_Claim is
+         function Seconds (Name : Str_UTF8) return Seconds_Claim is
            (if Kind_Of (Claims, Member (Claims, Root, Name)) = Number_Kind
-            then Seconds_Of (String (Value (Claims, Member (Claims, Root, Name))))
+            then Seconds_Of (Str (Value (Claims, Member (Claims, Root, Name))))
             else (Valid => False));
 
          Parsed : Boolean;
@@ -223,7 +224,7 @@ package body Sparrow.Jwt is
             Algorithm_Node : constant Node_Count := Member (Claims, Root, "alg");
          begin
             if Kind_Of (Claims, Algorithm_Node) /= String_Kind
-              or else String (Value (Claims, Algorithm_Node)) /= Algorithm
+              or else Str (Value (Claims, Algorithm_Node)) /= Algorithm
             then
                return;
             end if;
@@ -266,7 +267,7 @@ package body Sparrow.Jwt is
 
    procedure Verify
      (Using          : Key;
-      Token          : String;
+      Token          : Str;
       Now            : Unix_Seconds;
       Claims         : in out Json.Document;
       Valid          : out Boolean;
@@ -297,7 +298,7 @@ package body Sparrow.Jwt is
 
       --  The signature first: nothing else in the token is trusted until it matches.
       declare
-         Signature : String (1 .. 48);
+         Signature : Str (1 .. 48);
          Last      : Natural;
          Decoded   : Boolean;
       begin
@@ -318,7 +319,7 @@ package body Sparrow.Jwt is
    -- Bearer_Token --
    ------------------
 
-   function Bearer_Token (Authorization : String) return String is
+   function Bearer_Token (Authorization : Str) return Str is
       Space : Natural := 0;
    begin
       for Index in Authorization'Range loop

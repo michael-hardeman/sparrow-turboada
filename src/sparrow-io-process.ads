@@ -4,6 +4,7 @@
 --  Start_Up, fixed afterwards, so reading it is not a volatile read.
 with Sparrow.Times; use Sparrow.Times;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.IO.Process
 is
 
@@ -23,9 +24,9 @@ is
    --  start-up
 
    --  An environment variable's value ("" when unset, cut at 64 KiB). Bytes: nothing says they are UTF-8.
-   subtype Environment_Text is String;
-   function Environment (Name : String) return Environment_Text;
-   function Environment (Name : String; Default : String) return Environment_Text;
+   subtype Environment_Text is Str;
+   function Environment (Name : Str) return Environment_Text;
+   function Environment (Name : Str; Default : Str) return Environment_Text;
 
    --  The processors this process may run on, at least 1.
    function Processor_Count return Positive;
@@ -46,11 +47,11 @@ is
    --  the log, and the exit
 
    --  One line on standard error, written whole (lines of different tasks do not interleave).
-   procedure Log (Message : String);
+   procedure Log (Message : Str);
 
    --  Data on standard error as it is, all of it: a batch of whole lines (Sparrow.Logs). A write the system
    --  cuts short or interrupts is continued; on an error the rest is dropped.
-   procedure Write_Error (Data : String);
+   procedure Write_Error (Data : Str);
 
    procedure Stop (Code : Integer);
 

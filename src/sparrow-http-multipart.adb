@@ -7,27 +7,28 @@ with Sparrow.Encoding;
 with Sparrow.Http.Bodies;
 with Sparrow.Http.Multipart_Scanning;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Multipart is
 
    package Scanning renames Sparrow.Http.Multipart_Scanning;
 
    --  Where Pattern first starts in Text (whose indices the scanner accepts), or 0.
-   function Index (Text, Pattern : String) return Natural is (Scanning.Find (Text, Pattern));
+   function Index (Text, Pattern : Str) return Natural is (Scanning.Find (Text, Pattern));
 
    --  The text at Item.
-   function Text_At (Text : String; Item : Encoding.Span) return String renames Encoding.Slice;
+   function Text_At (Text : Str; Item : Encoding.Span) return Str renames Encoding.Slice;
 
-   function Boundary_Of (Content_Type : String) return String is
+   function Boundary_Of (Content_Type : Str) return Str is
      (if Content_Type'Last > Scanning.Max_Index then ""
       else Text_At (Content_Type, Scanning.Parameter (Content_Type, "boundary")));
 
    --  A part described by its header lines (Head, without the blank line that ends them), with no content yet;
    --  its Name is "" when it has no Content-Disposition name.
-   function Part_Of (Head : String) return Part is
+   function Part_Of (Head : Str) return Part is
       Found     : constant Scanning.Part_Head := Scanning.Read_Head (Head);
-      Name      : constant String := Text_At (Head, Found.Name);
-      File_Name : constant String := Text_At (Head, Found.File_Name);
-      Kind      : constant String := Text_At (Head, Found.Kind);
+      Name      : constant Str := Text_At (Head, Found.Name);
+      File_Name : constant Str := Text_At (Head, Found.File_Name);
+      Kind      : constant Str := Text_At (Head, Found.Kind);
    begin
       return (Name_Length => Name'Length, File_Length => File_Name'Length, Type_Length => Kind'Length,
               Content_Length => 0, Path_Length => 0, Name => Name, File_Name => File_Name,
@@ -35,9 +36,9 @@ package body Sparrow.Http.Multipart is
    end Part_Of;
 
    --  The same part with Content.
-   function With_Content (Item : Part; Data : String) return Part is
+   function With_Content (Item : Part; Data : Str) return Part is
       --  Slid to 1 first: GNAT 13 and 14 fail a length check on the aggregate given Data as it comes.
-      Text : constant String (1 .. Data'Length) := Data;
+      Text : constant Str (1 .. Data'Length) := Data;
    begin
       return (Name_Length => Item.Name_Length, File_Length => Item.File_Length, Type_Length => Item.Type_Length,
               Content_Length => Text'Length, Path_Length => 0, Name => Item.Name, File_Name => Item.File_Name,
@@ -45,10 +46,10 @@ package body Sparrow.Http.Multipart is
    end With_Content;
 
    procedure Parse (Request : Requests.Request; Into : out Form; Valid : out Boolean) is
-      Media    : constant String := Requests.Header (Request, "Content-Type");
-      Boundary : constant String := Boundary_Of (Media);
-      Data     : constant String := Requests.Content (Request);
-      Marker   : constant String := "--" & Boundary;
+      Media    : constant Str := Requests.Header (Request, "Content-Type");
+      Boundary : constant Str := Boundary_Of (Media);
+      Data     : constant Str := Requests.Content (Request);
+      Marker   : constant Str := "--" & Boundary;
       Position : Natural;
    begin
       Into  := (others => <>);
@@ -88,12 +89,12 @@ package body Sparrow.Http.Multipart is
    end Parse;
 
    function Part_Count (This : Form) return Natural is (Natural (This.Parts.Length));
-   function Name (This : Form; Index : Positive) return String is (This.Parts (Index).Name);
-   function File_Name (This : Form; Index : Positive) return String is (This.Parts (Index).File_Name);
-   function Content_Type (This : Form; Index : Positive) return String is (This.Parts (Index).Content_Type);
-   function Content (This : Form; Index : Positive) return String is (This.Parts (Index).Content);
+   function Name (This : Form; Index : Positive) return Str is (This.Parts (Index).Name);
+   function File_Name (This : Form; Index : Positive) return Str is (This.Parts (Index).File_Name);
+   function Content_Type (This : Form; Index : Positive) return Str is (This.Parts (Index).Content_Type);
+   function Content (This : Form; Index : Positive) return Str is (This.Parts (Index).Content);
 
-   function Find (This : Form; Name : String) return Natural is begin
+   function Find (This : Form; Name : Str) return Natural is begin
       for Index in 1 .. Part_Count (This) loop
          if This.Parts (Index).Name = Name then
             return Index;
@@ -102,7 +103,7 @@ package body Sparrow.Http.Multipart is
       return 0;
    end Find;
 
-   function Field (This : Form; Name : String; Default : UTF8_String := "") return UTF8_String is
+   function Field (This : Form; Name : Str; Default : Str_UTF8 := "") return Str_UTF8 is
       Index : constant Natural := Find (This, Name);
    begin
       if Index = 0 or else This.Parts (Index).File_Name'Length > 0
@@ -110,26 +111,26 @@ package body Sparrow.Http.Multipart is
       then
          return Default;
       end if;
-      return UTF8_String (This.Parts (Index).Content);
+      return Str_UTF8 (This.Parts (Index).Content);
    end Field;
 
-   function Has_File (This : Form; Name : String) return Boolean is
+   function Has_File (This : Form; Name : Str) return Boolean is
       Index : constant Natural := Find (This, Name);
    begin
       return Index > 0 and then This.Parts (Index).File_Name'Length > 0;
    end Has_File;
 
-   procedure Save (This : Form; Name : String; Path : String) is
+   procedure Save (This : Form; Name : Str; Path : Str) is
       use Ada.Streams.Stream_IO;
       Index : constant Natural := Find (This, Name);
       File  : File_Type;
    begin
       if Index = 0 then
-         raise Name_Error with "no part named " & Name;
+         raise Name_Error with To_String ("no part named " & Name);
       end if;
       if This.Parts (Index).Path_Length > 0 then
          declare
-            Saved : constant String := This.Parts (Index).Path;
+            Saved : constant Str := This.Parts (Index).Path;
          begin
             if Ada.Directories.Exists (Path) then
                Ada.Directories.Delete_File (Path);
@@ -145,7 +146,7 @@ package body Sparrow.Http.Multipart is
          end;
       end if;
       Create (File, Out_File, Path);
-      String'Write (Stream (File), This.Parts (Index).Content);
+      Str'Write (Stream (File), This.Parts (Index).Content);
       Close (File);
    exception
       when others =>
@@ -158,8 +159,8 @@ package body Sparrow.Http.Multipart is
    ---------------------------------------------------------------------------------------------------------------
    --  Streamed bodies
 
-   function Saved_Path (This : Form; Index : Positive) return String is (This.Parts (Index).Path);
-   function Saved_Size (This : Form; Index : Positive) return Long_Long_Integer is (This.Parts (Index).Size);
+   function Saved_Path (This : Form; Index : Positive) return Str is (This.Parts (Index).Path);
+   function Saved_Size (This : Form; Index : Positive) return Long is (This.Parts (Index).Size);
 
    procedure Discard (This : Form) is begin
       for Item of This.Parts loop
@@ -171,7 +172,7 @@ package body Sparrow.Http.Multipart is
 
    procedure Save_Stream
      (Request          : Requests.Request;
-      Directory        : String;
+      Directory        : Str;
       Into             : out Form;
       Valid            : out Boolean;
       Max_Field_Length : Positive := 65_536;
@@ -180,9 +181,9 @@ package body Sparrow.Http.Multipart is
       use Sparrow.Buffers;
       use Ada.Streams.Stream_IO;
 
-      Boundary  : constant String := Boundary_Of (Requests.Header (Request, "Content-Type"));
-      Marker    : constant String := "--" & Boundary;
-      Delimiter : constant String := CRLF & Marker;   --  what ends a part's content
+      Boundary  : constant Str := Boundary_Of (Requests.Header (Request, "Content-Type"));
+      Marker    : constant Str := "--" & Boundary;
+      Delimiter : constant Str := CRLF & Marker;   --  what ends a part's content
       Max_Head  : constant := 16_384;                 --  a part's header lines
 
       type Stage is (Preamble, After_Marker, Part_Head, Part_Content, Epilogue);
@@ -197,12 +198,12 @@ package body Sparrow.Http.Multipart is
       Head      : Part_Access;        --  the current part, without content
       Field     : Buffer;             --  a field's value so far
       File      : File_Type;
-      Size      : Long_Long_Integer := 0;
-      Path      : Buffers.String_Access;
+      Size      : Long := 0;
+      Path      : Buffers.Ptr_Str;
 
       --  More of the body into Window; At_End once there is none.
       procedure Read_More is
-         Piece : String (1 .. 65_536);
+         Piece : Str (1 .. 65_536);
          Last  : Natural;
       begin
          Bodies.Read (Request, Piece, Last);
@@ -214,8 +215,8 @@ package body Sparrow.Http.Multipart is
       end Read_More;
 
       --  A new file in Directory, with a random name.
-      function New_Path return String is
-         Token : String (1 .. 24);
+      function New_Path return Str is
+         Token : Str (1 .. 24);
          Last  : Natural;
       begin
          Crypto.Random.Token (18, Token, Last);
@@ -223,9 +224,9 @@ package body Sparrow.Http.Multipart is
       end New_Path;
 
       --  Content bytes of the current part.
-      procedure Take_Content (Bytes : String) is begin
+      procedure Take_Content (Bytes : Str) is begin
          if Is_Open (File) then
-            String'Write (Stream (File), Bytes);
+            Str'Write (Stream (File), Bytes);
             Size := Size + Bytes'Length;
          elsif Field.Length + Bytes'Length > Max_Field_Length then
             raise Field_Too_Long;
@@ -296,7 +297,7 @@ package body Sparrow.Http.Multipart is
                else
                   Found := Index (Content (Window), CRLF);
                   if Found > 0 then
-                     exit when (for some Symbol of Window.Data (1 .. Found - 1) => Symbol not in ' ' | ASCII.HT);
+                     exit when (for some Symbol of Window.Data (1 .. Found - 1) => Symbol not in ' ' | HT);
                      Consume (Window, Found + 1);
                      Current := Part_Head;
                   elsif At_End or else Window.Length > 256 then
@@ -324,7 +325,7 @@ package body Sparrow.Http.Multipart is
                   end;
                   Consume (Window, Found + 1);
                   if Head.File_Length > 0 then
-                     Path := new String'(New_Path);
+                     Path := new Str'(New_Path);
                      Create (File, Out_File, Path.all);
                      Size := 0;
                   end if;

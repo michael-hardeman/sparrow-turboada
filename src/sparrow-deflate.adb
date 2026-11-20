@@ -1,3 +1,5 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Deflate is
 
    Min_Match   : constant := 3;
@@ -287,7 +289,7 @@ package body Sparrow.Deflate is
       Full  : Boolean := False;            --  a byte did not fit
    end record;
 
-   procedure Put (Into : in out Writer; Output : in out String; Value : Unsigned_32; Width : Natural)
+   procedure Put (Into : in out Writer; Output : in out Str; Value : Unsigned_32; Width : Natural)
    is
       Total   : constant Natural := Into.Count + Width;
       Pending : Natural := Total;
@@ -295,7 +297,7 @@ package body Sparrow.Deflate is
       Into.Bits := Into.Bits or Shift_Left (Unsigned_64 (Value), Into.Count);
       while Pending >= 8 loop
          if Into.Next <= Output'Last then
-            Output (Into.Next) := Character'Val (Into.Bits and 16#FF#);
+            Output (Into.Next) := Char'Val (Into.Bits and 16#FF#);
             Into.Next := Into.Next + 1;
          else
             Into.Full := True;
@@ -307,7 +309,7 @@ package body Sparrow.Deflate is
    end Put;
 
    --  Zero bits to the next byte boundary.
-   procedure Align (Into : in out Writer; Output : in out String)
+   procedure Align (Into : in out Writer; Output : in out Str)
    is
    begin
       if Into.Count > 0 then
@@ -321,7 +323,7 @@ package body Sparrow.Deflate is
    type Block_Kind is (Stored, Fixed, Dynamic);
 
    procedure Put_Stored
-     (Into : in out Writer; Output : in out String; Data : String; Final : Boolean)
+     (Into : in out Writer; Output : in out Str; Data : Str; Final : Boolean)
    is
       Start : Positive := Data'First;
    begin
@@ -337,7 +339,7 @@ package body Sparrow.Deflate is
             Put (Into, Output, Unsigned_32 (Size) xor 16#FFFF#, 16);
             for Index in Start .. Start + Size - 1 loop
                exit when Into.Full;
-               Put (Into, Output, Character'Pos (Data (Index)), 8);
+               Put (Into, Output, Char'Pos (Data (Index)), 8);
             end loop;
             exit when Last or else Into.Full;
             Start := Start + Size;
@@ -349,10 +351,10 @@ package body Sparrow.Deflate is
    procedure Put_Block
      (Work   : State;
       Count  : Natural;
-      Data   : String;
+      Data   : Str;
       Final  : Boolean;
       Into   : in out Writer;
-      Output : in out String)
+      Output : in out Str)
    is
       Litlen_Count   : Count_Array (Litlen_Symbol) := (others => 0);
       Distance_Count : Count_Array (Distance_Symbol) := (others => 0);
@@ -570,21 +572,21 @@ package body Sparrow.Deflate is
    --  Hash tables smaller than the most are used for small inputs, so that clearing one costs little.
    subtype Hash_Width is Natural range 8 .. Hash_Bits;
 
-   function Hash_At (Input : String; Position : Positive; Width : Hash_Width) return Hash_Index
+   function Hash_At (Input : Str; Position : Positive; Width : Hash_Width) return Hash_Index
    is
       Value : constant Unsigned_32 :=
-        Unsigned_32 (Character'Pos (Input (Position)))
-        or Shift_Left (Unsigned_32 (Character'Pos (Input (Position + 1))), 8)
-        or Shift_Left (Unsigned_32 (Character'Pos (Input (Position + 2))), 16);
+        Unsigned_32 (Char'Pos (Input (Position)))
+        or Shift_Left (Unsigned_32 (Char'Pos (Input (Position + 1))), 8)
+        or Shift_Left (Unsigned_32 (Char'Pos (Input (Position + 2))), 16);
    begin
       return Hash_Index (Shift_Right (Value * 2_654_435_761, 32 - Width));
    end Hash_At;
 
    --  The offset of Position from Input's start, counting from 1.
-   function Offset_Of (Input : String; Position : Positive) return Unsigned_32 is
+   function Offset_Of (Input : Str; Position : Positive) return Unsigned_32 is
      (Unsigned_32 (Position - Input'First + 1));
 
-   procedure Insert (Work : in out State; Input : String; Position : Positive; Hash : Hash_Index)
+   procedure Insert (Work : in out State; Input : Str; Position : Positive; Hash : Hash_Index)
    is
       Offset : constant Unsigned_32 := Offset_Of (Input, Position);
       Latest : constant Unsigned_32 := Work.Head (Hash);
@@ -598,7 +600,7 @@ package body Sparrow.Deflate is
    --  The longest earlier match for the bytes at Position, if one is at least Min_Match long: Length 0 if not.
    procedure Find
      (Work     : State;
-      Input    : String;
+      Input    : Str;
       Position : Positive;
       Hash     : Hash_Index;
       Length   : out Natural;
@@ -643,8 +645,8 @@ package body Sparrow.Deflate is
 
    procedure Compress
      (Work   : in out State;
-      Input  : String;
-      Output : in out String;
+      Input  : Str;
+      Output : in out Str;
       Last   : out Natural;
       Fits   : out Boolean)
    is
@@ -714,7 +716,7 @@ package body Sparrow.Deflate is
                Held_Length := 0;
             else
                if Pending then
-                  Add (0, Character'Pos (Input (Position - 1)), Position);
+                  Add (0, Char'Pos (Input (Position - 1)), Position);
                end if;
                Pending       := True;
                Held_Length   := Length;
@@ -728,7 +730,7 @@ package body Sparrow.Deflate is
             if Held_Length > 0 then
                Add (Held_Length, Held_Distance, Input'Last + 1);
             else
-               Add (0, Character'Pos (Input (Input'Last)), Input'Last + 1);
+               Add (0, Char'Pos (Input (Input'Last)), Input'Last + 1);
             end if;
          end if;
          Flush (Input'Last + 1, Final => True);

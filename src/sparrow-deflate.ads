@@ -5,6 +5,7 @@
 --  SPARK: no run-time errors, and nothing is written outside Output.
 with Interfaces; use Interfaces;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Deflate is
 
    --  The working memory of one compression, about 200 KiB. Allocate one per task and reuse it: Compress
@@ -16,8 +17,8 @@ package Sparrow.Deflate is
    --  that does not shrink stops costing time once it has filled it.
    procedure Compress
      (Work   : in out State;
-      Input  : String;
-      Output : in out String;
+      Input  : Str;
+      Output : in out Str;
       Last   : out Natural;
       Fits   : out Boolean);
 

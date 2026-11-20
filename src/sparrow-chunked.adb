@@ -1,13 +1,15 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Chunked is
 
-   function Hex_Value (Symbol : Character) return Natural is
+   function Hex_Value (Symbol : Char) return Natural is
      (case Symbol is
-         when '0' .. '9' => Character'Pos (Symbol) - Character'Pos ('0'),
-         when 'a' .. 'f' => Character'Pos (Symbol) - Character'Pos ('a') + 10,
-         when 'A' .. 'F' => Character'Pos (Symbol) - Character'Pos ('A') + 10,
+         when '0' .. '9' => Char'Pos (Symbol) - Char'Pos ('0'),
+         when 'a' .. 'f' => Char'Pos (Symbol) - Char'Pos ('a') + 10,
+         when 'A' .. 'F' => Char'Pos (Symbol) - Char'Pos ('A') + 10,
          when others     => 0);
 
-   procedure Decode (This : in out Decoder; Received : String; Consumed : out Natural; Content : out Span) is
+   procedure Decode (This : in out Decoder; Received : Str; Consumed : out Natural; Content : out Span) is
       Position : Positive;   --  the next byte to look at
 
       procedure Fail (Too_Large : Boolean) is begin
@@ -45,7 +47,7 @@ package body Sparrow.Chunked is
          else
             This.Framing := This.Framing + 1;
             declare
-               Symbol : constant Character := Received (Position);
+               Symbol : constant Char := Received (Position);
                Is_Hex : constant Boolean := Symbol in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F';
             begin
                case This.State is
@@ -63,9 +65,9 @@ package body Sparrow.Chunked is
                         else
                            This.Remaining := This.Remaining * 16 + Body_Size (Hex_Value (Symbol));
                         end if;
-                     elsif Symbol in ';' | ' ' | ASCII.HT then
+                     elsif Symbol in ';' | ' ' | HT then
                         This.State := Extension;
-                     elsif Symbol = ASCII.CR then
+                     elsif Symbol = CR then
                         This.State := Size_End;
                      else
                         Fail (Too_Large => False);
@@ -75,13 +77,13 @@ package body Sparrow.Chunked is
                         Fail (Too_Large => True);
                      end if;
                   when Extension =>
-                     if Symbol = ASCII.CR then
+                     if Symbol = CR then
                         This.State := Size_End;
-                     elsif Symbol = ASCII.LF then
+                     elsif Symbol = LF then
                         Fail (Too_Large => False);
                      end if;
                   when Size_End =>
-                     if Symbol /= ASCII.LF then
+                     if Symbol /= LF then
                         Fail (Too_Large => False);
                      elsif This.Remaining = 0 then
                         This.State := Trailer_Start;   --  the last chunk
@@ -89,39 +91,39 @@ package body Sparrow.Chunked is
                         This.State := Data;
                      end if;
                   when Data_End =>
-                     if Symbol = ASCII.CR then
+                     if Symbol = CR then
                         This.State := Data_End_Line;
                      else
                         Fail (Too_Large => False);
                      end if;
                   when Data_End_Line =>
-                     if Symbol = ASCII.LF then
+                     if Symbol = LF then
                         This.State := Size_Start;
                      else
                         Fail (Too_Large => False);
                      end if;
                   when Trailer_Start =>
-                     if Symbol = ASCII.CR then
+                     if Symbol = CR then
                         This.State := Final_Line_End;
-                     elsif Symbol = ASCII.LF then
+                     elsif Symbol = LF then
                         Fail (Too_Large => False);
                      else
                         This.State := Trailer;
                      end if;
                   when Trailer =>
-                     if Symbol = ASCII.CR then
+                     if Symbol = CR then
                         This.State := Trailer_Line_End;
-                     elsif Symbol = ASCII.LF then
+                     elsif Symbol = LF then
                         Fail (Too_Large => False);
                      end if;
                   when Trailer_Line_End =>
-                     if Symbol = ASCII.LF then
+                     if Symbol = LF then
                         This.State := Trailer_Start;
                      else
                         Fail (Too_Large => False);
                      end if;
                   when Final_Line_End =>
-                     if Symbol = ASCII.LF then
+                     if Symbol = LF then
                         This.State := Done;
                      else
                         Fail (Too_Large => False);

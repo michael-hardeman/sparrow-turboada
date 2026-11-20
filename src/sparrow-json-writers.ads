@@ -12,6 +12,7 @@
 --  End without its Begin) writes nothing and clears Well_Formed. Strings are escaped.
 with Sparrow.Buffers; use Sparrow.Buffers;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Json.Writers is
 
    type Writer is private;
@@ -28,24 +29,24 @@ package Sparrow.Json.Writers is
    procedure End_Array (This : in out Writer; Into : in out Buffer);
 
    --  A member name; the member's value comes next.
-   procedure Key (This : in out Writer; Into : in out Buffer; Name : UTF8_String);
+   procedure Key (This : in out Writer; Into : in out Buffer; Name : Str_UTF8);
 
-   procedure Value (This : in out Writer; Into : in out Buffer; Text : UTF8_String);
-   procedure Value (This : in out Writer; Into : in out Buffer; Number : Long_Long_Integer);
+   procedure Value (This : in out Writer; Into : in out Buffer; Text : Str_UTF8);
+   procedure Value (This : in out Writer; Into : in out Buffer; Number : Long);
    procedure Value (This : in out Writer; Into : in out Buffer; Number : Long_Float);
    procedure Value (This : in out Writer; Into : in out Buffer; Flag : Boolean);
    procedure Null_Value (This : in out Writer; Into : in out Buffer);
 
    --  Fragment is written as it is: a value rendered elsewhere (a cached fragment, a Postgres json column).
-   procedure Raw_Value (This : in out Writer; Into : in out Buffer; Fragment : UTF8_String);
+   procedure Raw_Value (This : in out Writer; Into : in out Buffer; Fragment : Str_UTF8);
 
    --  Key then Value.
-   procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Text : UTF8_String);
-   procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Number : Long_Long_Integer);
-   procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Flag : Boolean);
+   procedure Member (This : in out Writer; Into : in out Buffer; Name : Str_UTF8; Text : Str_UTF8);
+   procedure Member (This : in out Writer; Into : in out Buffer; Name : Str_UTF8; Number : Long);
+   procedure Member (This : in out Writer; Into : in out Buffer; Name : Str_UTF8; Flag : Boolean);
 
    --  A string literal on its own, quotes included, for code that builds JSON by hand.
-   procedure Append_String (To : in out Buffer; Text : UTF8_String);   --  every byte escaped
+   procedure Append_String (To : in out Buffer; Text : Str_UTF8);   --  every byte escaped
 
 private
 

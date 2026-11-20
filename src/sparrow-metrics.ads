@@ -13,14 +13,15 @@
 --  Values are whole numbers; a histogram keeps its sum to a millionth (a microsecond, for seconds).
 with Sparrow.Buffers;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Metrics is
 
    --  name="value" pairs, joined with "&": Label ("route", "/users/:id") & Label ("status", "2xx").
-   type Labels is new String;
+   type Labels is new Str;
    No_Labels : constant Labels := "";
 
    --  Value escaped as the format wants (backslash, quote, line feed).
-   function Label (Name : String; Value : String) return Labels;
+   function Label (Name : Str; Value : Str) return Labels;
    function "&" (Left, Right : Labels) return Labels;
 
    --  Raised by the New_ functions for a malformed name or label name, a name declared before as another
@@ -33,9 +34,9 @@ package Sparrow.Metrics is
    type Counter is private;
    No_Counter : constant Counter;   --  updates to it are ignored
 
-   function New_Counter (Name : String; Help : String; With_Labels : Labels := No_Labels) return Counter;
+   function New_Counter (Name : Str; Help : Str; With_Labels : Labels := No_Labels) return Counter;
    procedure Add (This : Counter; Amount : Natural := 1);
-   function Value (This : Counter) return Long_Long_Integer;
+   function Value (This : Counter) return Long;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Gauges: go up and down (connections open, jobs waiting).
@@ -43,10 +44,10 @@ package Sparrow.Metrics is
    type Gauge is private;
    No_Gauge : constant Gauge;
 
-   function New_Gauge (Name : String; Help : String; With_Labels : Labels := No_Labels) return Gauge;
-   procedure Set (This : Gauge; To : Long_Long_Integer);
-   procedure Add (This : Gauge; Amount : Long_Long_Integer);   --  negative to take away
-   function Value (This : Gauge) return Long_Long_Integer;
+   function New_Gauge (Name : Str; Help : Str; With_Labels : Labels := No_Labels) return Gauge;
+   procedure Set (This : Gauge; To : Long);
+   procedure Add (This : Gauge; Amount : Long);   --  negative to take away
+   function Value (This : Gauge) return Long;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Histograms: how observations spread over buckets ("le" upper bounds, ascending), with their count and sum.
@@ -61,20 +62,20 @@ package Sparrow.Metrics is
 
    --  Every histogram of one name must have the same Bounds.
    function New_Histogram
-     (Name        : String;
-      Help        : String;
+     (Name        : Str;
+      Help        : Str;
       Bounds      : Bucket_Bounds := Latency_Bounds;
       With_Labels : Labels := No_Labels) return Histogram;
    procedure Observe (This : Histogram; Item : Long_Float);
    procedure Observe (This : Histogram; Elapsed : Duration);
-   function Count (This : Histogram) return Long_Long_Integer;
+   function Count (This : Histogram) return Long;
 
    ---------------------------------------------------------------------------------------------------------------
 
    --  Every metric declared so far, in the Prometheus text format (version 0.0.4), appended to Into.
    procedure Write_Text (Into : in out Buffers.Buffer);
 
-   Text_Media_Type : constant String := "text/plain; version=0.0.4; charset=utf-8";
+   Text_Media_Type : constant Str := "text/plain; version=0.0.4; charset=utf-8";
 
    --  Room: 256 names, 4096 series (one per name and label set), 32768 values (a histogram takes one per
    --  bucket, plus two).

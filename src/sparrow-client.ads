@@ -9,13 +9,14 @@
 --  Request_Error is raised when there is no answer: the URL or a header line is malformed, the name does not
 --  resolve, the connection or TLS fails, the time runs out, the answer is malformed or cut short, or it is
 --  larger than Settings.Max_Response. An answer of any status (404, 500) is not an error: check Status.
-private with Ada.Finalization;
-private with Sparrow.Buffers;
-private with Sparrow.Client_Wire;
+with Sparrow.Strings; use Sparrow.Strings;
+with Ada.Finalization;
+with Sparrow.Buffers;
+with Sparrow.Client_Wire;
 
 package Sparrow.Client is
 
-   type Path_Access is access constant String;
+   type Path_Access is access constant Str;
 
    type Settings is record
       Timeout          : Positive := 30_000;           --  milliseconds for the whole exchange
@@ -41,36 +42,36 @@ package Sparrow.Client is
    function Version (This : Response) return Natural;
 
    --  The answer's content as it came: compressed, when Headers asked for a compression.
-   function Content (This : Response) return String;
+   function Content (This : Response) return Str;
 
    --  The value of the answer's header Name (any case); "" when it has none.
-   function Header (This : Response; Name : String) return String;
+   function Header (This : Response; Name : Str) return Str;
 
    --  Headers is extra request headers, one per line ("Authorization: Bearer abc" & ASCII.LF & ...). The
    --  client writes Host, Content-Length and Connection itself, and User-Agent and Accept unless Headers has
    --  them.
    procedure Get
-     (Url      : String;
+     (Url      : Str;
       Answer   : out Response;
-      Headers  : String := "";
+      Headers  : Str := "";
       Using    : Settings := Default_Settings);
 
    procedure Post
-     (Url        : String;
-      Content    : String;
+     (Url        : Str;
+      Content    : Str;
       Answer     : out Response;
-      Media_Type : String := "application/json";
-      Headers    : String := "";
+      Media_Type : Str := "application/json";
+      Headers    : Str := "";
       Using      : Settings := Default_Settings);
 
    --  Any method ("PUT", "PATCH", "DELETE", "HEAD"); Content is sent when not empty.
    procedure Send
-     (Method     : String;
-      Url        : String;
+     (Method     : Str;
+      Url        : Str;
       Answer     : out Response;
-      Content    : String := "";
-      Media_Type : String := "application/json";
-      Headers    : String := "";
+      Content    : Str := "";
+      Media_Type : Str := "application/json";
+      Headers    : Str := "";
       Using      : Settings := Default_Settings);
 
    Request_Error : exception;
@@ -78,13 +79,13 @@ package Sparrow.Client is
    ---------------------------------------------------------------------------------------------------------------
    --  application/x-www-form-urlencoded, for OAuth and most payment APIs.
 
-   Form_Media_Type : constant String := "application/x-www-form-urlencoded";
+   Form_Media_Type : constant Str := "application/x-www-form-urlencoded";
 
    --  Text percent-encoded for a URL's query or a form.
-   function Url_Encode (Text : String) return String;
+   function Url_Encode (Text : Str) return Str;
 
    --  "name=value", both encoded; join pairs with "&".
-   function Form_Pair (Name, Value : String) return String is (Url_Encode (Name) & "=" & Url_Encode (Value));
+   function Form_Pair (Name, Value : Str) return Str is (Url_Encode (Name) & "=" & Url_Encode (Value));
 
 private
 

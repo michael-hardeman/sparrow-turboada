@@ -1,12 +1,13 @@
 with Ada.Exceptions;
 with Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Sqlite.Migrations is
 
-   Bookkeeping : constant String :=
+   Bookkeeping : constant Str :=
      "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied INTEGER NOT NULL)";
 
-   function Image (Value : Natural) return String is (Encoding.Decimal_Image (Long_Long_Integer (Value)));
+   function Image (Value : Natural) return Str is (Encoding.Decimal_Image (Long (Value)));
 
    --  The last version recorded; the table must exist.
    function Recorded (This : in out Database) return Natural is
@@ -53,7 +54,7 @@ package body Sparrow.Sqlite.Migrations is
                   Prepare (This, Record_It,
                            "INSERT INTO schema_migrations (version, applied)"
                            & " VALUES (?1, CAST(strftime('%s', 'now') AS INTEGER))");
-                  Bind (Record_It, 1, Long_Long_Integer (Sparrow.Migrations.Version (Each)));
+                  Bind (Record_It, 1, Long (Sparrow.Migrations.Version (Each)));
                   Run (Record_It);
                end;
             end if;

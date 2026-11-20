@@ -1,14 +1,16 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Templates.Json_Data is
 
    use Sparrow.Json;
 
    --  The node Name names inside Within ("." is Within itself).
-   function Node_Of (This : Json_Source; Within : Scope; Name : UTF8_String) return Node_Count is
+   function Node_Of (This : Json_Source; Within : Scope; Name : Str_UTF8) return Node_Count is
      (if Within > Scope (Node_Count'Last) then No_Node
       elsif Name = "." then Node_Count (Within)
       else Member (This.Document.all, Node_Count (Within), Name));
 
-   overriding function Kind_Of (This : Json_Source; Within : Scope; Name : UTF8_String) return Value_Kind is
+   overriding function Kind_Of (This : Json_Source; Within : Scope; Name : Str_UTF8) return Value_Kind is
       Node : constant Node_Count := Node_Of (This, Within, Name);
    begin
       if Node = No_Node then
@@ -22,12 +24,12 @@ package body Sparrow.Templates.Json_Data is
                  when Object_Kind                => Object);
    end Kind_Of;
 
-   overriding procedure Append_Value (This : Json_Source; Within : Scope; Name : UTF8_String; To : in out Buffer)
+   overriding procedure Append_Value (This : Json_Source; Within : Scope; Name : Str_UTF8; To : in out Buffer)
    is begin
       Append_Text (To, Value (This.Document.all, Node_Of (This, Within, Name)));
    end Append_Value;
 
-   overriding function Item_Count (This : Json_Source; Within : Scope; Name : UTF8_String) return Natural is
+   overriding function Item_Count (This : Json_Source; Within : Scope; Name : Str_UTF8) return Natural is
       Node : constant Node_Count := Node_Of (This, Within, Name);
    begin
       return (case Kind_Of (This.Document.all, Node) is
@@ -36,7 +38,7 @@ package body Sparrow.Templates.Json_Data is
                  when others      => 0);
    end Item_Count;
 
-   overriding function Item (This : Json_Source; Within : Scope; Name : UTF8_String; Index : Positive) return Scope is
+   overriding function Item (This : Json_Source; Within : Scope; Name : Str_UTF8; Index : Positive) return Scope is
       Node  : constant Node_Count := Node_Of (This, Within, Name);
       Child : Node_Count;
    begin

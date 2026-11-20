@@ -6,10 +6,11 @@
 --  SPARK: Decode cannot raise or read outside what it is given on any input.
 with Sparrow.Encoding; use Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Chunked is
 
    --  A body's length: streamed bodies may pass 2 GiB.
-   subtype Body_Size is Long_Long_Integer range 0 .. 2 ** 62;
+   subtype Body_Size is Long range 0 .. 2 ** 62;
 
    type Decoder_State is
      (Size_Start, Size, Extension, Size_End, Data, Data_End, Data_End_Line, Trailer_Start, Trailer,
@@ -25,7 +26,7 @@ package Sparrow.Chunked is
       Too_Large     : Boolean := False;   --  when Failed: past a limit, not malformed
    end record;
 
-   Largest_Body : constant := Body_Size'Last - 16;
+   Largest_Body : constant := 2 ** 62 - 16;
 
    --  A decoder for a body of at most Max_Body_Length bytes, framed by at most Max_Framing more.
    function New_Decoder (Max_Body_Length : Body_Size; Max_Framing : Natural) return Decoder is
@@ -43,6 +44,6 @@ package Sparrow.Chunked is
 
    --  Consumed is how many bytes of Received were used, from its start; Content, when not empty, is body bytes
    --  among them.
-   procedure Decode (This : in out Decoder; Received : String; Consumed : out Natural; Content : out Span);
+   procedure Decode (This : in out Decoder; Received : Str; Consumed : out Natural; Content : out Span);
 
 end Sparrow.Chunked;

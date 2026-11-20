@@ -41,6 +41,8 @@ package Sparrow is
                Byte_248,  Byte_249,  Byte_250,  Byte_251,  Byte_252,  Byte_253,  Byte_254,  Byte_255);
   for Char'Size use 8;
 
+  type Long is range -2**63..2**63 - 1;
+
   type Str      is array (Positive range <>) of Char;
   type Str_UTF8 is new Str;
 

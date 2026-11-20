@@ -5,7 +5,8 @@ with Interfaces.C; use Interfaces.C;
 with Sparrow.IO.Socket_Storage;
 with System;
 
-private package Sparrow.IO.Platform is
+with Sparrow.Strings; use Sparrow.Strings;
+package Sparrow.IO.Platform is
 
    type Int_Access is access all int with Convention => C;
    function Errno_Location return Int_Access

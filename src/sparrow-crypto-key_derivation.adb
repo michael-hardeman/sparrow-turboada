@@ -3,6 +3,7 @@ with Interfaces.C; use Interfaces.C;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Crypto.Key_Derivation is
 
    function PKCS5_PBKDF2_HMAC
@@ -16,38 +17,38 @@ package body Sparrow.Crypto.Key_Derivation is
       with Import, Convention => C, External_Name => "EVP_PBE_scrypt";
 
    --  OSSL_PARAM entries
-   function Octets (Key : String; Value : String) return Parameter is
+   function Octets (Key : Str; Value : Str) return Parameter is
      ((Key => Key'Address, Data_Type => OSSL_PARAM_OCTET_STRING, Data => Start_Of (Value),
        Data_Size => Value'Length, others => <>));
-   function Number (Key : String; Value : aliased Unsigned_32) return Parameter is
+   function Number (Key : Str; Value : aliased Unsigned_32) return Parameter is
      ((Key => Key'Address, Data_Type => OSSL_PARAM_UNSIGNED_INTEGER, Data => Value'Address, Data_Size => 4,
        others => <>));
-   function Text (Key : String; Value : String) return Parameter is
+   function Text (Key : Str; Value : Str) return Parameter is
      ((Key => Key'Address, Data_Type => OSSL_PARAM_UTF8_STRING, Data => Value'Address,
        Data_Size => Value'Length - 1, others => <>));   --  without its NUL
    End_Of_List : constant Parameter := (others => <>);
 
-   Digest_Key   : aliased constant String := "digest" & ASCII.NUL;
-   Key_Key      : aliased constant String := "key" & ASCII.NUL;
-   Salt_Key     : aliased constant String := "salt" & ASCII.NUL;
-   Info_Key     : aliased constant String := "info" & ASCII.NUL;
-   Pass_Key     : aliased constant String := "pass" & ASCII.NUL;
-   Iter_Key     : aliased constant String := "iter" & ASCII.NUL;
-   Memcost_Key  : aliased constant String := "memcost" & ASCII.NUL;
-   Lanes_Key    : aliased constant String := "lanes" & ASCII.NUL;
+   Digest_Key   : aliased constant Str := "digest" & NUL;
+   Key_Key      : aliased constant Str := "key" & NUL;
+   Salt_Key     : aliased constant Str := "salt" & NUL;
+   Info_Key     : aliased constant Str := "info" & NUL;
+   Pass_Key     : aliased constant Str := "pass" & NUL;
+   Iter_Key     : aliased constant Str := "iter" & NUL;
+   Memcost_Key  : aliased constant Str := "memcost" & NUL;
+   Lanes_Key    : aliased constant Str := "lanes" & NUL;
 
-   Has_Argon2 : constant Boolean := Has_Kdf ("ARGON2ID" & ASCII.NUL);
+   Has_Argon2 : constant Boolean := Has_Kdf ("ARGON2ID" & NUL);
 
    function Argon2_Available return Boolean is (Has_Argon2);
 
    function Pbkdf2
      (Algorithm  : Digest_Algorithm;
-      Password   : String;
-      Salt       : String;
+      Password   : Str;
+      Salt       : Str;
       Iterations : Positive;
-      Length     : Positive) return String
+      Length     : Positive) return Str
    is
-      Result : aliased String (1 .. Length);
+      Result : aliased Str (1 .. Length);
    begin
       if PKCS5_PBKDF2_HMAC (Start_Of (Password), int (Password'Length), Start_Of (Salt), int (Salt'Length),
                             int (Iterations), Digest_Of (Algorithm), int (Length), Result'Address) /= 1
@@ -59,31 +60,31 @@ package body Sparrow.Crypto.Key_Derivation is
 
    function Hkdf
      (Algorithm : Digest_Algorithm;
-      Secret    : String;
-      Salt      : String;
-      Info      : String;
-      Length    : Positive) return String
+      Secret    : Str;
+      Salt      : Str;
+      Info      : Str;
+      Length    : Positive) return Str
    is
-      Name : aliased constant String := Name_Of (Algorithm);
+      Name : aliased constant Str := Name_Of (Algorithm);
    begin
-      return Derive ("HKDF" & ASCII.NUL,
+      return Derive ("HKDF" & NUL,
                      (Text (Digest_Key, Name), Octets (Key_Key, Secret), Octets (Salt_Key, Salt),
                       Octets (Info_Key, Info), End_Of_List),
                      Length);
    end Hkdf;
 
    function Scrypt
-     (Password    : String;
-      Salt        : String;
+     (Password    : Str;
+      Salt        : Str;
       Length      : Positive;
       Cost        : Scrypt_Cost := 15;
       Block_Size  : Positive := 8;
-      Parallelism : Positive := 1) return String
+      Parallelism : Positive := 1) return Str
    is
       N      : constant Unsigned_64 := 2 ** Cost;
       R      : constant Unsigned_64 := Unsigned_64 (Block_Size);
       P      : constant Unsigned_64 := Unsigned_64 (Parallelism);
-      Result : aliased String (1 .. Length);
+      Result : aliased Str (1 .. Length);
    begin
       --  The memory bound is what this call needs (OpenSSL's formula) plus slack; its default is only 32 MiB.
       if EVP_PBE_scrypt (Start_Of (Password), Password'Length, Start_Of (Salt), Salt'Length, N, R, P,
@@ -95,19 +96,19 @@ package body Sparrow.Crypto.Key_Derivation is
    end Scrypt;
 
    function Argon2id
-     (Password   : String;
-      Salt       : String;
+     (Password   : Str;
+      Salt       : Str;
       Length     : Positive;
       Memory     : Argon2_Memory;
       Iterations : Argon2_Iterations;
-      Lanes      : Argon2_Lanes := 1) return String
+      Lanes      : Argon2_Lanes := 1) return Str
    is
       Memory_Value     : aliased constant Unsigned_32 := Unsigned_32 (Memory);
       Iterations_Value : aliased constant Unsigned_32 := Unsigned_32 (Iterations);
       Lanes_Value      : aliased constant Unsigned_32 := Unsigned_32 (Lanes);
    begin
       --  One thread computes all lanes: more needs OSSL_set_max_threads, and the server has its own workers.
-      return Derive ("ARGON2ID" & ASCII.NUL,
+      return Derive ("ARGON2ID" & NUL,
                      (Octets (Pass_Key, Password), Octets (Salt_Key, Salt), Number (Iter_Key, Iterations_Value),
                       Number (Memcost_Key, Memory_Value), Number (Lanes_Key, Lanes_Value), End_Of_List),
                      Length);

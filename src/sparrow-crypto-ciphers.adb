@@ -2,6 +2,7 @@ with Interfaces.C; use Interfaces.C;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Crypto.Ciphers is
 
    function EVP_aes_256_gcm return Address with Import, Convention => C, External_Name => "EVP_aes_256_gcm";
@@ -30,7 +31,7 @@ package body Sparrow.Crypto.Ciphers is
 
    --  A context set up for one message: key, nonce (both ciphers default to 12 bytes) and associated data.
    function Start
-     (Algorithm : Aead_Algorithm; Key : Key_Bytes; Nonce : Nonce_Bytes; Associated : String; Encrypt : Boolean)
+     (Algorithm : Aead_Algorithm; Key : Key_Bytes; Nonce : Nonce_Bytes; Associated : Str; Encrypt : Boolean)
       return Address
    is
       Context : constant Address := EVP_CIPHER_CTX_new;
@@ -55,11 +56,11 @@ package body Sparrow.Crypto.Ciphers is
      (Algorithm  : Aead_Algorithm;
       Key        : Key_Bytes;
       Nonce      : Nonce_Bytes;
-      Plain      : String;
-      Associated : String := "") return String
+      Plain      : Str;
+      Associated : Str := "") return Str
    is
       Context : constant Address := Start (Algorithm, Key, Nonce, Associated, Encrypt => True);
-      Result  : aliased String (1 .. Plain'Length + Tag_Length) := (others => ASCII.NUL);
+      Result  : aliased Str (1 .. Plain'Length + Tag_Length) := (others => NUL);
       Written : aliased int := 0;
       Final   : aliased int := 0;
    begin
@@ -81,20 +82,20 @@ package body Sparrow.Crypto.Ciphers is
      (Algorithm  : Aead_Algorithm;
       Key        : Key_Bytes;
       Nonce      : Nonce_Bytes;
-      Sealed     : String;
-      Plain      : out String;
+      Sealed     : Str;
+      Plain      : out Str;
       Last       : out Natural;
       Valid      : out Boolean;
-      Associated : String := "")
+      Associated : Str := "")
    is
       Context : Address;
       Length  : constant Integer := Sealed'Length - Tag_Length;
-      Tag     : aliased String (1 .. Tag_Length);
+      Tag     : aliased Str (1 .. Tag_Length);
       Written : aliased int := 0;
       Final   : aliased int := 0;
-      Spare   : aliased String (1 .. 16);   --  where a final block would go; AEAD ciphers write none
+      Spare   : aliased Str (1 .. 16);   --  where a final block would go; AEAD ciphers write none
    begin
-      Plain := (others => ASCII.NUL);
+      Plain := (others => NUL);
       Last  := 0;
       Valid := False;
       if Length < 0 then
@@ -112,7 +113,7 @@ package body Sparrow.Crypto.Ciphers is
       if Valid then
          Last := Length;
       else
-         Plain := (others => ASCII.NUL);   --  nothing unauthenticated leaves
+         Plain := (others => NUL);   --  nothing unauthenticated leaves
          Clear_Errors;
       end if;
    end Open;

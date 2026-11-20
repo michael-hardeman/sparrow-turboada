@@ -21,16 +21,17 @@
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Compression is
 
    Minimum_Length : constant := 1024;   --  smaller bodies gain too little to be worth the time
 
    --  Whether an Accept-Encoding value takes gzip: gzip (or x-gzip) or "*" listed with a weight above zero, an
    --  explicit gzip;q=0 winning over "*".
-   function Accepts_Gzip (Accept_Encoding : String) return Boolean;
+   function Accepts_Gzip (Accept_Encoding : Str) return Boolean;
 
    --  Whether a Content-Type is one that compresses well.
-   function Compressible (Media_Type : String) return Boolean;
+   function Compressible (Media_Type : Str) return Boolean;
 
    --  Compress Response for Request if all of the above hold; otherwise leave it as it is.
    procedure Apply (Request : Requests.Request; Response : in out Responses.Response);

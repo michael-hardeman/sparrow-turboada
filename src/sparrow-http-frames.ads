@@ -2,6 +2,7 @@
 --  span frames (continuations, a message's total size, UTF-8 of text) are the server's.
 --
 --  SPARK: no input makes Read_Head or Unmasked raise or read outside the data.
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Frames is
 
    subtype Opcode is Natural range 0 .. 15;
@@ -37,9 +38,9 @@ package Sparrow.Http.Frames is
    --  The head of the frame at the start of Data. Refused: reserved bits set, an unmasked frame, a payload over
    --  Largest bytes (1009), a control frame that is fragmented or over 125 bytes. The payload need not have
    --  arrived: compare Total_Length with what has.
-   function Read_Head (Data : String; Largest : Natural) return Frame_Head;
+   function Read_Head (Data : Str; Largest : Natural) return Frame_Head;
 
    --  The frame's payload, unmasked.
-   function Unmasked (Data : String; Head : Frame_Head) return String;
+   function Unmasked (Data : Str; Head : Frame_Head) return Str;
 
 end Sparrow.Http.Frames;

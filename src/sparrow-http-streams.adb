@@ -1,9 +1,10 @@
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Http.Delivery; use Sparrow.Http.Delivery;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Streams is
 
-   procedure Post (Target : Connection_Id; Kind : Job_Kind; Data : String; Binary : Boolean) is
+   procedure Post (Target : Connection_Id; Kind : Job_Kind; Data : Str; Binary : Boolean) is
       Item : Job_Access;
    begin
       if not Is_Live (Target) then
@@ -23,11 +24,11 @@ package body Sparrow.Http.Streams is
       Delivery.Post (Item);
    end Post;
 
-   procedure Send (Target : Connection_Id; Text : UTF8_String) is begin
-      Post (Target, Push_Data, String (Text), Binary => False);
+   procedure Send (Target : Connection_Id; Text : Str_UTF8) is begin
+      Post (Target, Push_Data, Str (Text), Binary => False);
    end Send;
 
-   procedure Send_Bytes (Target : Connection_Id; Data : String) is begin
+   procedure Send_Bytes (Target : Connection_Id; Data : Str) is begin
       Post (Target, Push_Data, Data, Binary => True);
    end Send_Bytes;
 
@@ -98,14 +99,14 @@ package body Sparrow.Http.Streams is
    end Remove;
 
    --  Sent outside the list's lock, from a copy of it.
-   procedure Send (This : in out Group; Text : UTF8_String) is begin
+   procedure Send (This : in out Group; Text : Str_UTF8) is begin
       This.List.Prune;
       for Member of This.List.Members loop
          Send (Member, Text);
       end loop;
    end Send;
 
-   procedure Send_Bytes (This : in out Group; Data : String) is begin
+   procedure Send_Bytes (This : in out Group; Data : Str) is begin
       This.List.Prune;
       for Member of This.List.Members loop
          Send_Bytes (Member, Data);

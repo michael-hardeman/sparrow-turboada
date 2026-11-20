@@ -15,6 +15,7 @@
 --  Sparrow.Buffers.Buffer, and any engine that appends to one fits in the same place.
 with Sparrow.Buffers; use Sparrow.Buffers;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Templates is
 
    ---------------------------------------------------------------------------------------------------------------
@@ -38,16 +39,16 @@ package Sparrow.Templates is
    function Top (This : Data_Source) return Scope is abstract;
 
    --  What Name is inside Within. Name is a single name, never dotted; "." is Within itself.
-   function Kind_Of (This : Data_Source; Within : Scope; Name : UTF8_String) return Value_Kind is abstract;
+   function Kind_Of (This : Data_Source; Within : Scope; Name : Str_UTF8) return Value_Kind is abstract;
 
    --  Append a Scalar's text to To, unescaped (the engine escapes it); nothing for other kinds.
-   procedure Append_Value (This : Data_Source; Within : Scope; Name : UTF8_String; To : in out Buffer) is abstract;
+   procedure Append_Value (This : Data_Source; Within : Scope; Name : Str_UTF8; To : in out Buffer) is abstract;
 
    --  How many items a List has; 1 for an Object.
-   function Item_Count (This : Data_Source; Within : Scope; Name : UTF8_String) return Natural is abstract;
+   function Item_Count (This : Data_Source; Within : Scope; Name : Str_UTF8) return Natural is abstract;
 
    --  The scope of a List's Index-th item (from 1), or of an Object (Index = 1).
-   function Item (This : Data_Source; Within : Scope; Name : UTF8_String; Index : Positive) return Scope is abstract;
+   function Item (This : Data_Source; Within : Scope; Name : Str_UTF8; Index : Positive) return Scope is abstract;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Templates.
@@ -56,7 +57,7 @@ package Sparrow.Templates is
 
    --  Compile Source (bytes, as read from a file). Valid is False when it is not UTF-8, for an unclosed tag,
    --  and for a section closed under another name or never closed.
-   procedure Compile (This : in out Template; Source : String; Valid : out Boolean);
+   procedure Compile (This : in out Template; Source : Str; Valid : out Boolean);
 
    --  Where the first error is in the source last compiled (a character position; 0 when it compiled).
    function Error_Position (This : Template) return Natural;
@@ -74,25 +75,25 @@ package Sparrow.Templates is
    type Library is limited private;
 
    --  Compile Source under Name, replacing a template already there.
-   procedure Add (This : in out Library; Name : UTF8_String; Source : String; Valid : out Boolean);
+   procedure Add (This : in out Library; Name : Str_UTF8; Source : Str; Valid : out Boolean);
 
    --  Add every file of Directory ending in Extension, named by its file name without the extension
    --  ("layout.mustache" is "layout"). Loaded counts those that compiled, Failed those that did not or could
    --  not be read.
    procedure Load_Directory
      (This      : in out Library;
-      Directory : String;
+      Directory : Str;
       Loaded    : out Natural;
       Failed    : out Natural;
-      Extension : String := ".mustache");
+      Extension : Str := ".mustache");
 
-   function Contains (This : Library; Name : UTF8_String) return Boolean;
+   function Contains (This : Library; Name : Str_UTF8) return Boolean;
 
    --  Render the template Name; Found is False (and nothing is appended) when there is none. A partial that
    --  is missing renders as nothing; partials nested deeper than Max_Partial_Depth stop there.
    procedure Render
      (This  : Library;
-      Name  : String;
+      Name  : Str;
       Data  : Data_Source'Class;
       Into  : in out Buffer;
       Found : out Boolean);
@@ -104,7 +105,7 @@ package Sparrow.Templates is
    ---------------------------------------------------------------------------------------------------------------
    --  For HTML written by hand: Text with & < > " ' escaped.
 
-   procedure Append_Html_Escaped (To : in out Buffer; Text : UTF8_String);
+   procedure Append_Html_Escaped (To : in out Buffer; Text : Str_UTF8);
 
 private
 
@@ -128,7 +129,7 @@ private
    type Operation_List_Access is access Operation_List;
 
    type Template is limited record
-      Source          : String_Access;
+      Source          : Ptr_Str;
       Operations      : Operation_List_Access;
       Operation_Total : Natural := 0;
       Error_At        : Natural := 0;
@@ -137,7 +138,7 @@ private
    type Template_Access is access Template;
 
    type Named_Template is record
-      Name : String_Access;
+      Name : Ptr_Str;
       Item : Template_Access;
    end record;
 

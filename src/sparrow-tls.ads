@@ -8,7 +8,8 @@
 --  must not raise SIGPIPE).
 --
 --  SPARK spec, so proved code can call it; the bodies are outside SPARK. Nothing here raises.
-private with System;
+with Sparrow.Strings; use Sparrow.Strings;
+with System;
 
 --  Network: the sockets the library reads and writes, which other tasks and the system change.
 package Sparrow.Tls
@@ -31,8 +32,8 @@ is
    --  private key, both PEM. Offer_Http_2: let clients choose HTTP/2 ("h2") over HTTP/1.1 by ALPN.
    procedure Open_Server
      (This             : in out Context;
-      Certificate_File : String;
-      Key_File         : String;
+      Certificate_File : Str;
+      Key_File         : Str;
       Minimum_Version  : Protocol_Version := Tls_1_2;
       Offer_Http_2     : Boolean := True);
 
@@ -46,13 +47,13 @@ is
    procedure Open_Client
      (This            : in out Context;
       Verify          : Verification := Full;
-      Trust_File      : String := "";
+      Trust_File      : Str := "";
       Minimum_Version : Protocol_Version := Tls_1_2);
 
    procedure Close (This : in out Context);
 
    --  Why the last Open of This failed ("" when it did not), for the log.
-   function Last_Failure (This : Context) return String;
+   function Last_Failure (This : Context) return Str;
 
    ---------------------------------------------------------------------------------------------------------------
    --  A Session is one connection's TLS state. It belongs to one task at a time.
@@ -72,13 +73,13 @@ is
    --  means to reach: sent to it (SNI) and checked against its certificate under Full.
    procedure Start_Server (This : in out Session; Using : Context; Socket : Socket_Handle);
 
-   procedure Start_Client (This : in out Session; Using : Context; Socket : Socket_Handle; Host_Name : String);
+   procedure Start_Client (This : in out Session; Using : Context; Socket : Socket_Handle; Host_Name : Str);
 
    --  Carry the handshake on; call it until Done before the first Receive or Send.
    procedure Handshake (This : in out Session; Result : out Outcome);
 
    --  Decrypted bytes into Into (Into'First .. Into'First + Count - 1). Count is 0 unless Result is Done.
-   procedure Receive (This : in out Session; Into : in out String; Count : out Natural; Result : out Outcome);
+   procedure Receive (This : in out Session; Into : in out Str; Count : out Natural; Result : out Outcome);
 
    --  Whether decrypted bytes are waiting inside the session. The socket will not announce those: after an
    --  event, Receive until Want_Read, not merely until the socket runs dry.
@@ -86,7 +87,7 @@ is
 
    --  Encrypt and send a prefix of From: Count bytes. After Want_Read or Want_Write, call again with the
    --  same bytes.
-   procedure Send (This : in out Session; From : String; Count : out Natural; Result : out Outcome);
+   procedure Send (This : in out Session; From : Str; Count : out Natural; Result : out Outcome);
 
    --  Tell the peer the session is ending (close_notify).
    procedure Shut_Down (This : in out Session; Result : out Outcome);
@@ -97,14 +98,14 @@ is
    function Negotiated_Version (This : Session) return Protocol_Version;
 
    --  The application protocol the handshake chose by ALPN ("h2", "http/1.1"), "" when none.
-   function Negotiated_Protocol (This : Session) return String;
+   function Negotiated_Protocol (This : Session) return Str;
 
    --  Why the session Failed, for the log.
-   function Last_Failure (This : Session) return String;
+   function Last_Failure (This : Session) return Str;
 
 private
 
-   subtype Failure_Text is String (1 .. 200);
+   subtype Failure_Text is Str (1 .. 200);
 
    type Context is limited record
       Handle         : System.Address := System.Null_Address;   --  the library's own object

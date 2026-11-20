@@ -10,8 +10,8 @@
 --  When Valkey cannot be reached, requests are let through (a cache outage should not lock everyone out), and a
 --  warning is logged, at most every ten seconds.
 with Sparrow.Stores;
-private with Ada.Strings.Unbounded;
-private with Sparrow.Valkey.Pools;
+with Sparrow.Strings; use Sparrow.Strings;
+with Sparrow.Valkey.Pools;
 
 package Sparrow.Valkey.Limits is
 
@@ -20,15 +20,15 @@ package Sparrow.Valkey.Limits is
    --  Buckets on the server at Url (see Server_At), for Http.Limits.Per_Key and Per_Client. Name sets them
    --  apart from other limits' (give each limit its own); Prefix, from other applications'.
    function Buckets
-     (Url         : String;
-      Name        : String;
-      Prefix      : String := "sparrow:";
+     (Url         : Str;
+      Name        : Str;
+      Prefix      : Str := "sparrow:";
       Connections : Positive := 4;
-      Trust_File  : String := "") return Stores.Bucket_Store_Access;
+      Trust_File  : Str := "") return Stores.Bucket_Store_Access;
 
    overriding procedure Take
      (This        : in out Valkey_Buckets;
-      Key         : String;
+      Key         : Str;
       Rate        : Long_Float;
       Burst       : Positive;
       Allowed     : out Boolean;
@@ -38,7 +38,7 @@ private
 
    type Valkey_Buckets is limited new Stores.Bucket_Store with record
       Links  : Pools.Pool_Access;
-      Prefix : Ada.Strings.Unbounded.Unbounded_String;   --  "<prefix>limit:<name>:"
+      Prefix : Str_Unbound;   --  "<prefix>limit:<name>:"
    end record;
 
 end Sparrow.Valkey.Limits;

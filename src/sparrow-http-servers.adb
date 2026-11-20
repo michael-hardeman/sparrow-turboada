@@ -1,6 +1,5 @@
 --  Outside SPARK: tasks, protected queues, access-to-subprogram handlers and the exceptions they may raise.
 --  What can be proved lives in the parser, the requests and the responses this body is built on.
-with Ada.Characters.Handling;
 with Ada.Containers.Hashed_Maps;
 with Ada.Exceptions;
 with Ada.Real_Time;
@@ -23,6 +22,7 @@ with Sparrow.Encoding;
 with Sparrow.Logs;
 with Sparrow.Metrics;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Servers is
 
    use Sparrow.IO;
@@ -125,7 +125,7 @@ package body Sparrow.Http.Servers is
             Last  := Item;
             Count := Count + 1;
             Item  := null;
-            Metrics.Set (Queue_Depth, Long_Long_Integer (Count));
+            Metrics.Set (Queue_Depth, Long (Count));
          end if;
       end Push;
 
@@ -135,7 +135,7 @@ package body Sparrow.Http.Servers is
             First     := Item.Next;
             Item.Next := null;
             Count     := Count - 1;
-            Metrics.Set (Queue_Depth, Long_Long_Integer (Count));
+            Metrics.Set (Queue_Depth, Long (Count));
             if First = null then
                Last := null;
             end if;
@@ -181,7 +181,7 @@ package body Sparrow.Http.Servers is
 
    --  An exception that left application code (or the server's own), with the request it happened in.
    procedure Log_Failure
-     (Where      : String;
+     (Where      : Str;
       Occurrence : Ada.Exceptions.Exception_Occurrence;
       Trace      : Trace_Context := No_Trace;
       Details    : Logs.Fields := Logs.No_Fields)
@@ -324,9 +324,9 @@ package body Sparrow.Http.Servers is
       Pending_Log   : Boolean := False;      --  a request whose access-log line is not written yet
       Parsed        : Boolean := False;      --  it got as far as a method and a path
       Log_Verb      : Method := Get;
-      Log_Path      : String (1 .. 200) := (others => ' ');
+      Log_Path      : Str (1 .. 200) := (others => ' ');
       Path_Length   : Natural := 0;
-      Client        : String (1 .. 45) := (others => ' ');   --  the client's address (IPv6 when a proxy says so)
+      Client        : Str (1 .. 45) := (others => ' ');   --  the client's address (IPv6 when a proxy says so)
       Client_Length : Natural := 0;
       Started       : Ada.Real_Time.Time := Ada.Real_Time.Time_First;
       Route_Index   : Natural := 0;          --  the matched route; 0: none
@@ -477,27 +477,27 @@ package body Sparrow.Http.Servers is
    ---------------------------------------------------------------------------------------------------------------
    --  tracing and the access log
 
-   function Method_Name (Verb : Method) return String is
+   function Method_Name (Verb : Method) return Str is
      (case Verb is
          when Get => "GET", when Head => "HEAD", when Post => "POST", when Put => "PUT", when Patch => "PATCH",
          when Delete => "DELETE", when Options => "OPTIONS", when Other => "OTHER");
 
    --  The connection's name in debug lines: its reactor and its number there ("3-17").
-   function Link_Name (Reactor, Number : Natural) return String is
+   function Link_Name (Reactor, Number : Natural) return Str is
      (Reactor'Image (2 .. Reactor'Image'Last) & "-" & Number'Image (2 .. Number'Image'Last));
 
    --  Connections open now, of every kind, and those of them that are event streams.
-   function Total_Open return Long_Long_Integer is
+   function Total_Open return Long is
      (Metrics.Value (Open_Connections (Http_Mode)) + Metrics.Value (Open_Connections (Stream_Mode))
       + Metrics.Value (Open_Connections (Socket_Mode)) + Metrics.Value (Open_Connections (Http_2_Mode)));
 
-   procedure Set_Client (This : in out Exchange; Text : String) is begin
+   procedure Set_Client (This : in out Exchange; Text : Str) is begin
       This.Client_Length := Natural'Min (Text'Length, This.Client'Length);
       This.Client (1 .. This.Client_Length) := Text (Text'First .. Text'First + This.Client_Length - 1);
    end Set_Client;
 
    --  The address a proxy put last in X-Forwarded-For; "" when it does not look like one.
-   function Forwarded_Client (Header : String) return String is
+   function Forwarded_Client (Header : Str) return Str is
       First : Positive := Header'First;
       Last  : Natural := Header'Last;
    begin
@@ -517,7 +517,7 @@ package body Sparrow.Http.Servers is
          return "";
       end if;
       declare
-         Candidate : String renames Header (First .. Last);
+         Candidate : Str renames Header (First .. Last);
          Address   : IP_Address;
          Valid     : Boolean;
          Colon     : Natural := 0;
@@ -546,7 +546,7 @@ package body Sparrow.Http.Servers is
 
    --  A request has been read: give it its trace and note what the access log will say.
    procedure Begin_Request (This : in out Exchange; Peer : IP_Address; Request : Requests.Request) is
-      Path : constant String := Requests.Path (Request);
+      Path : constant Str := Requests.Path (Request);
    begin
       This.Trace := Log.Start_Trace (Requests.Header (Request, "X-Request-Id"),
                                      Requests.Header (Request, "traceparent"),
@@ -563,7 +563,7 @@ package body Sparrow.Http.Servers is
       Set_Client (This, Image (Peer));
       if Active_Settings.Behind_Proxy then
          declare
-            Forwarded : constant String := Forwarded_Client (Requests.Header (Request, "X-Forwarded-For"));
+            Forwarded : constant Str := Forwarded_Client (Requests.Header (Request, "X-Forwarded-For"));
          begin
             if Forwarded'Length > 0 then
                Set_Client (This, Forwarded);
@@ -595,10 +595,10 @@ package body Sparrow.Http.Servers is
       if This.Span_Started /= 0 then
          declare
             Item  : Spans.Finished_Span;
-            Route : constant String :=
+            Route : constant Str :=
               (if This.Route_Index > 0 and then Active_Routes /= null
                then Routers.Pattern (Active_Routes.all, This.Route_Index) else "");
-            Verb  : constant String := (if This.Parsed then Method_Name (This.Log_Verb) else "HTTP");
+            Verb  : constant Str := (if This.Parsed then Method_Name (This.Log_Verb) else "HTTP");
          begin
             Item.Trace   := This.Trace;
             Item.Kind    := Spans.Server;
@@ -616,7 +616,7 @@ package body Sparrow.Http.Servers is
       end if;
    end Record_Request;
 
-   procedure Access_Log (This : in out Exchange; Status : Status_Code; Bytes : Natural; Kind : String := "") is
+   procedure Access_Log (This : in out Exchange; Status : Status_Code; Bytes : Natural; Kind : Str := "") is
       use type Ada.Real_Time.Time;
       Elapsed : constant Duration := Ada.Real_Time.To_Duration (Ada.Real_Time.Clock - This.Started);
       Level   : constant Logs.Level := (if Status >= 500 and then Status /= 499 then Logs.Error else Logs.Info);
@@ -629,7 +629,7 @@ package body Sparrow.Http.Servers is
       --  Built in place: this runs for every request.
       declare
          Line       : Logs.Line_Builder (Capacity => 2048);
-         Request_Id : constant String := Log.Request_Id (This.Trace);
+         Request_Id : constant Str := Log.Request_Id (This.Trace);
       begin
          Logs.Start (Line, Level, "request");
          if Request_Id'Length > 0 then
@@ -640,8 +640,8 @@ package body Sparrow.Http.Servers is
          end if;
          Logs.Add (Line, "method", (if This.Parsed then Method_Name (This.Log_Verb) else "-"));
          Logs.Add (Line, "path", (if This.Parsed then This.Log_Path (1 .. This.Path_Length) else "-"));
-         Logs.Add (Line, "status", Long_Long_Integer (Status));
-         Logs.Add (Line, "bytes", Long_Long_Integer (Bytes));
+         Logs.Add (Line, "status", Long (Status));
+         Logs.Add (Line, "bytes", Long (Bytes));
          Logs.Add (Line, "ms", Elapsed);
          Logs.Add (Line, "client", This.Client (1 .. This.Client_Length));
          if Kind'Length > 0 then
@@ -649,7 +649,7 @@ package body Sparrow.Http.Servers is
          end if;
          if This.Link_Number > 0 and then Logs.Enabled (Logs.Debug) then
             Logs.Add (Line, "connection", Link_Name (This.Link_Reactor, This.Link_Number));
-            Logs.Add (Line, "nth", Long_Long_Integer (This.Requests_Seen));
+            Logs.Add (Line, "nth", Long (This.Requests_Seen));
          end if;
          Logs.Write (Line);
       end;
@@ -783,8 +783,8 @@ package body Sparrow.Http.Servers is
             Logs.Add (Line, "by", (if This.Peer_Done then "client"
                                    elsif Owner.Now - This.Last_Activity >= Active_Settings.Idle_Timeout then "idle"
                                    else "server"));
-            Logs.Add (Line, "requests", Long_Long_Integer (This.Current.Requests_Seen));
-            Logs.Add (Line, "open_ms", Long_Long_Integer (Owner.Now - This.Opened_At));
+            Logs.Add (Line, "requests", Long (This.Current.Requests_Seen));
+            Logs.Add (Line, "open_ms", Long (Owner.Now - This.Opened_At));
             Logs.Add (Line, "open", Total_Open);
             Logs.Add (Line, "streams", Metrics.Value (Open_Connections (Stream_Mode)));
             Logs.Write (Line);
@@ -824,7 +824,7 @@ package body Sparrow.Http.Servers is
       <<Refill>>
       while This.Open and then Output_Pending (This) loop
          declare
-            Rest : String renames This.Output.Data (This.Output_Sent + 1 .. This.Output.Length);
+            Rest : Str renames This.Output.Data (This.Output_Sent + 1 .. This.Output.Length);
          begin
             if Tls.Is_Active (This.Channel) then
                Tls.Send (This.Channel, Rest, Done, Result);
@@ -878,9 +878,9 @@ package body Sparrow.Http.Servers is
    ---------------------------------------------------------------------------------------------------------------
    --  framing for streams (chunked) and sockets (RFC 6455)
 
-   function Hex_Image (Value : Natural) return String is
-      Digits_Of : constant String := "0123456789abcdef";
-      Result    : String (1 .. 16);
+   function Hex_Image (Value : Natural) return Str is
+      Digits_Of : constant Str := "0123456789abcdef";
+      Result    : Str (1 .. 16);
       First     : Positive := Result'Last + 1;
       Rest      : Natural := Value;
    begin
@@ -893,7 +893,7 @@ package body Sparrow.Http.Servers is
       return Result (First .. Result'Last);
    end Hex_Image;
 
-   procedure Append_Chunk (Into : in out Buffer; Data : String) is begin
+   procedure Append_Chunk (Into : in out Buffer; Data : Str) is begin
       if Data'Length > 0 then   --  an empty chunk would end the stream
          Append (Into, Hex_Image (Data'Length) & CRLF);
          Append (Into, Data);
@@ -902,24 +902,24 @@ package body Sparrow.Http.Servers is
    end Append_Chunk;
 
    --  One whole, unmasked frame (servers never mask).
-   procedure Append_Frame (Into : in out Buffer; Opcode : Natural; Data : String) is
+   procedure Append_Frame (Into : in out Buffer; Opcode : Natural; Data : Str) is
       Length : constant Natural := Data'Length;
    begin
-      Append (Into, Character'Val (16#80# + Opcode));
+      Append (Into, Char'Val (16#80# + Opcode));
       if Length < 126 then
-         Append (Into, Character'Val (Length));
+         Append (Into, Char'Val (Length));
       elsif Length < 65_536 then
-         Append (Into, Character'Val (126));
+         Append (Into, Char'Val (126));
          Append_Big_Endian (Into, Unsigned_16 (Length));
       else
-         Append (Into, Character'Val (127));
+         Append (Into, Char'Val (127));
          Append_Big_Endian (Into, Unsigned_64 (Length));
       end if;
       Append (Into, Data);
    end Append_Frame;
 
-   function Close_Payload (Code : Natural) return String is
-     (Character'Val (Code / 256), Character'Val (Code mod 256));
+   function Close_Payload (Code : Natural) return Str is
+     (Char'Val (Code / 256), Char'Val (Code mod 256));
 
    --  Start closing a socket: the close frame, then the connection once it is out.
    procedure Close_Socket (Owner : in out Reactor_State; Slot : Positive; Code : Natural) is
@@ -990,7 +990,7 @@ package body Sparrow.Http.Servers is
       Now    : Times.Unix_Seconds;
       Status : Status_Code := Response.Status;
       Bytes  : Natural := (if Is_Head then 0 else Response.Content.Length);
-      Kind   : constant String :=
+      Kind   : constant Str :=
         (if Response.Mode = Stream and then not Is_Head then "stream"
          elsif Response.Mode = Upgrade and then Response.Status = 101 then "websocket" else "");
    begin
@@ -1158,7 +1158,7 @@ package body Sparrow.Http.Servers is
       Status    : Status_Code := Response.Status;
       Streaming : Boolean := Response.Mode = Stream and then not Lane.Is_Head;
       Lines     : Buffer;
-      Length    : Long_Long_Integer;
+      Length    : Long;
       Bytes     : Natural;
    begin
       if Lane.Log.Pending_Log and then Lane.Log.Trace.Id_Length > 0 and then Responses.Valid (Response) then
@@ -1182,7 +1182,7 @@ package body Sparrow.Http.Servers is
       Append (Lines, Content (Response.Headers));
       Bytes  := (if Lane.Is_Head then 0 else Response.Content.Length);
       Length := (if Streaming or else Status < 200 or else Status in No_Content | Not_Modified then -1
-                 else Long_Long_Integer (Response.Content.Length));
+                 else Long (Response.Content.Length));
       if Lane.Is_Head then
          Clear (Response.Content);
       end if;
@@ -1236,7 +1236,7 @@ package body Sparrow.Http.Servers is
       Taken : Natural;
    begin
       declare
-         Data : constant String := Http_2.Received (This.Link.Session, Place);
+         Data : constant Str := Http_2.Received (This.Link.Session, Place);
       begin
          if Data'Length > 0 then
             Pipe.Put (Data, Taken);
@@ -1507,7 +1507,7 @@ package body Sparrow.Http.Servers is
    begin
       while This.Open and then not This.Busy and then not This.Close_After and then This.Input.Length >= 2 loop
          declare
-            Data : String renames This.Input.Data (1 .. This.Input.Length);
+            Data : Str renames This.Input.Data (1 .. This.Input.Length);
             Head : constant Frames.Frame_Head := Frames.Read_Head (Data, Largest);
          begin
             case Head.Outcome is
@@ -1520,8 +1520,8 @@ package body Sparrow.Http.Servers is
                   null;
             end case;
             if This.Message_Open and then Head.Kind = Frames.Continuation
-              and then Long_Long_Integer (This.Message.Length) + Long_Long_Integer (Head.Payload_Length)
-                       > Long_Long_Integer (Largest)
+              and then Long (This.Message.Length) + Long (Head.Payload_Length)
+                       > Long (Largest)
             then
                Close_Socket (Owner, Slot, 1009);   --  the message so far is too big
                return;
@@ -1537,7 +1537,7 @@ package body Sparrow.Http.Servers is
                   exit;
                end if;
                declare
-                  Payload : constant String := Frames.Unmasked (Data, Head);
+                  Payload : constant Str := Frames.Unmasked (Data, Head);
                begin
                   Consume (This.Input, Total);
                   This.Last_Activity := Owner.Now;
@@ -1566,8 +1566,8 @@ package body Sparrow.Http.Servers is
                      when Frames.Close =>
                         --  Answer with the same code (or none), then close.
                         Close_Socket (Owner, Slot, (if Payload'Length >= 2
-                                                    then Character'Pos (Payload (1)) * 256
-                                                         + Character'Pos (Payload (2))
+                                                    then Char'Pos (Payload (1)) * 256
+                                                         + Char'Pos (Payload (2))
                                                     else 1000));
                         return;
                      when Frames.Ping =>
@@ -2009,7 +2009,7 @@ package body Sparrow.Http.Servers is
          exit when This.Input.Length >= Capacity (This.Input);
 
          declare
-            Into : String renames This.Input.Data (This.Input.Length + 1 .. Capacity (This.Input));
+            Into : Str renames This.Input.Data (This.Input.Length + 1 .. Capacity (This.Input));
          begin
             if Tls.Is_Active (This.Channel) then
                Tls.Receive (This.Channel, Into, Count, Result);
@@ -2327,7 +2327,7 @@ package body Sparrow.Http.Servers is
                         End_Stream (Owner, Slot);
                      elsif This.Heartbeat and then Owner.Now - This.Last_Output > Active_Settings.Idle_Timeout / 2
                      then
-                        Append_Chunk (This.Output, ":" & ASCII.LF & ASCII.LF);
+                        Append_Chunk (This.Output, ":" & LF & LF);
                         This.Last_Output := Owner.Now;
                         Flush_Output (Owner, Slot);
                      end if;
@@ -2350,7 +2350,7 @@ package body Sparrow.Http.Servers is
                               elsif Lane.Streaming and then Lane.Heartbeat
                                 and then Owner.Now - Lane.Last_Output > Active_Settings.Idle_Timeout / 2
                               then
-                                 Http_2.Push (Link.Session, Place, ":" & ASCII.LF & ASCII.LF);
+                                 Http_2.Push (Link.Session, Place, ":" & LF & LF);
                                  Lane.Last_Output := Owner.Now;
                               end if;
                            end;
@@ -2401,7 +2401,7 @@ package body Sparrow.Http.Servers is
 
       Open (Owner.Events, Failure);
       if not Succeeded (Failure) then
-         raise Program_Error with "cannot open a poller: " & Message (Failure);   --  logged below
+         raise Program_Error with To_String ("cannot open a poller: " & Message (Failure));   --  logged below
       end if;
       Watch (Owner.Events, Owner.Listener);
       Owner.Listening := True;
@@ -2493,7 +2493,7 @@ package body Sparrow.Http.Servers is
    --  The server's metrics, sparrow_http_*: declared on the first Run, found again on later ones.
    procedure Declare_Metrics (Routes : Routers.Router) is
       use Metrics;
-      Class_Names : constant array (Class_Counters'Range) of String (1 .. 3) := ("1xx", "2xx", "3xx", "4xx", "5xx");
+      Class_Names : constant array (Class_Counters'Range) of Str (1 .. 3) := ("1xx", "2xx", "3xx", "4xx", "5xx");
       Table       : constant Route_Metrics_Access := new Route_Metrics_Array (0 .. Routers.Route_Count (Routes));
    begin
       for Index in Table'Range loop
@@ -2630,7 +2630,7 @@ package body Sparrow.Http.Servers is
          Open (Item, Failure);
          if not Succeeded (Failure) then
             Release;
-            raise Start_Error with "cannot open a waker: " & Message (Failure);
+            raise Start_Error with To_String ("cannot open a waker: " & Message (Failure));
          end if;
       end loop;
       if Settings.Catch_Signals then
@@ -2654,13 +2654,13 @@ package body Sparrow.Http.Servers is
             --  buffers, from 4 KiB as data arrives) for each connection open at once at the busiest moment.
             Logs.Info ("server started",
                        Logs.Field ("address", Image (Settings.Address)),
-                       Logs.Field ("port", Long_Long_Integer (Settings.Port)),
-                       Logs.Field ("reactors", Long_Long_Integer (Reactor_Total)),
-                       Logs.Field ("workers", Long_Long_Integer (Settings.Workers)),
-                       Logs.Field ("max_connections", Long_Long_Integer (Reactor_Total * Settings.Max_Connections)),
-                       Logs.Field ("slot_tables_kb", Long_Long_Integer (Reactor_Total) * Long_Long_Integer
+                       Logs.Field ("port", Long (Settings.Port)),
+                       Logs.Field ("reactors", Long (Reactor_Total)),
+                       Logs.Field ("workers", Long (Settings.Workers)),
+                       Logs.Field ("max_connections", Long (Reactor_Total * Settings.Max_Connections)),
+                       Logs.Field ("slot_tables_kb", Long (Reactor_Total) * Long
                                      (Settings.Max_Connections) * Slot_Table_Bytes / 1024)
-                       & Logs.Field ("bytes_per_connection", Long_Long_Integer (Connection'Size / 8)));
+                       & Logs.Field ("bytes_per_connection", Long (Connection'Size / 8)));
             declare
                Reactor_Tasks : array (1 .. Reactor_Total) of Reactor;
             begin
@@ -2727,10 +2727,10 @@ package body Sparrow.Http.Servers is
    function From_Environment (Defaults : Configuration := (others => <>)) return Configuration is
       Result : Configuration := Defaults;
 
-      function Number (Name : String; Low, High : Long_Long_Integer; Default : Long_Long_Integer)
-                       return Long_Long_Integer
+      function Number (Name : Str; Low, High : Long; Default : Long)
+                       return Long
       is
-         Value : Long_Long_Integer;
+         Value : Long;
          Valid : Boolean;
       begin
          Encoding.Parse_Decimal (IO.Process.Environment (Name), Value, Valid);
@@ -2738,8 +2738,8 @@ package body Sparrow.Http.Servers is
       end Number;
 
       --  on, true, yes, 1 / off, false, no, 0; anything else keeps Default.
-      function Switch (Name : String; Default : Boolean) return Boolean is
-         Value : constant String := Ada.Characters.Handling.To_Lower (IO.Process.Environment (Name));
+      function Switch (Name : Str; Default : Boolean) return Boolean is
+         Value : constant Str := To_Lower (IO.Process.Environment (Name));
       begin
          return (if Value in "on" | "true" | "yes" | "1" then True
                  elsif Value in "off" | "false" | "no" | "0" then False
@@ -2753,10 +2753,10 @@ package body Sparrow.Http.Servers is
       if Valid then
          Result.Address := Address;
       end if;
-      Result.Port     := Port_Number (Number ("PORT", 1, 65_535, Long_Long_Integer (Defaults.Port)));
-      Result.Reactors := Natural (Number ("REACTORS", 0, 1024, Long_Long_Integer (Defaults.Reactors)));
-      Result.Workers  := Worker_Id (Number ("WORKERS", 1, Long_Long_Integer (Worker_Id'Last),
-                                            Long_Long_Integer (Defaults.Workers)));
+      Result.Port     := Port_Number (Number ("PORT", 1, 65_535, Long (Defaults.Port)));
+      Result.Reactors := Natural (Number ("REACTORS", 0, 1024, Long (Defaults.Reactors)));
+      Result.Workers  := Worker_Id (Number ("WORKERS", 1, Long (Worker_Id'Last),
+                                            Long (Defaults.Workers)));
       Result.Access_Log   := Switch ("ACCESS_LOG", Defaults.Access_Log);
       Result.Trust_Trace  := Switch ("TRUST_TRACE", Defaults.Trust_Trace);
       Result.Behind_Proxy := Switch ("BEHIND_PROXY", Defaults.Behind_Proxy);

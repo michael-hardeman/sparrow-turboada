@@ -6,6 +6,7 @@
 --  SPARK: the specs carry contracts SPARK callers can rely on; the bodies call C and are not proved. A call
 --  that libcrypto refuses for reasons outside the caller's control (no memory, a provider not loaded) raises
 --  Crypto_Error, as running out of memory raises Storage_Error.
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Crypto is
 
    Crypto_Error : exception;
@@ -18,7 +19,7 @@ package Sparrow.Crypto is
    --  the program actually loads fails this, the elaboration of this package writes the reason to standard
    --  error and ends the program with exit status 1: an old OpenSSL is a setup problem, reported before any
    --  work starts rather than as a failure on the first password hash.
-   function Version_Problem (Version : Long_Long_Integer; Name : String) return String is
+   function Version_Problem (Version : Long; Name : Str) return Str is
      (if Version >= Minimum_Version then ""
       else "Sparrow needs OpenSSL 3.0 or later, and this program loaded "
            & Name (Name'First .. Name'First - 1 + Integer'Min (Name'Length, 256))   --  OpenSSL's own name for it
@@ -37,9 +38,9 @@ package Sparrow.Crypto is
 
    --  Equality that takes the same time wherever the first difference is (CRYPTO_memcmp). Lengths are not
    --  treated as secret.
-   function Constant_Time_Equal (Left, Right : String) return Boolean;
+   function Constant_Time_Equal (Left, Right : Str) return Boolean;
 
    --  Lower-case hexadecimal, for logs, ETags and test vectors.
-   function To_Hex (Data : String) return String;
+   function To_Hex (Data : Str) return Str;
 
 end Sparrow.Crypto;

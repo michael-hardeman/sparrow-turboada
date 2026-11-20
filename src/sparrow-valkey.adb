@@ -1,6 +1,7 @@
 with Sparrow.Encoding;
 with Sparrow.Times;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Valkey is
 
    use Sparrow.Buffers;
@@ -16,14 +17,14 @@ package body Sparrow.Valkey is
    -- Server_At --
    ---------------
 
-   function Server_At (Url : String; Trust_File : String := ""; Timeout : Positive := 5_000) return Server is
-      Result : Server := (Trust_File => To_Unbounded_String (Trust_File), Timeout => Timeout, others => <>);
+   function Server_At (Url : Str; Trust_File : Str := ""; Timeout : Positive := 5_000) return Server is
+      Result : Server := (Trust_File => To_Str_Unbound (Trust_File), Timeout => Timeout, others => <>);
 
-      function Starts (Prefix : String) return Boolean is
+      function Starts (Prefix : Str) return Boolean is
         (Url'Length >= Prefix'Length and then Url (Url'First .. Url'First + Prefix'Length - 1) = Prefix);
 
-      function Decoded (Text : String) return String is
-         Into  : String (1 .. Text'Length);
+      function Decoded (Text : Str) return Str is
+         Into  : Str (1 .. Text'Length);
          Last  : Natural;
          Valid : Boolean;
       begin
@@ -34,7 +35,7 @@ package body Sparrow.Valkey is
          return Into (1 .. Last);
       end Decoded;
 
-      function Whole (Text : String; Limit : Natural) return Natural is
+      function Whole (Text : Str; Limit : Natural) return Natural is
          Value : Natural := 0;
       begin
          if Text'Length not in 1 .. 5 then
@@ -44,7 +45,7 @@ package body Sparrow.Valkey is
             if Digit not in '0' .. '9' then
                raise Constraint_Error with "a bad number in the server URL";
             end if;
-            Value := Value * 10 + Character'Pos (Digit) - Character'Pos ('0');
+            Value := Value * 10 + Char'Pos (Digit) - Char'Pos ('0');
          end loop;
          if Value > Limit then
             raise Constraint_Error with "a number out of range in the server URL";
@@ -77,7 +78,7 @@ package body Sparrow.Valkey is
       for Index in reverse First .. Last loop   --  the credentials, before the last '@'
          if Url (Index) = '@' then
             declare
-               Credentials : String renames Url (First .. Index - 1);
+               Credentials : Str renames Url (First .. Index - 1);
                Colon       : Natural := 0;
             begin
                for Position in Credentials'Range loop
@@ -87,10 +88,10 @@ package body Sparrow.Valkey is
                   end if;
                end loop;
                if Colon = 0 then
-                  Result.User := To_Unbounded_String (Decoded (Credentials));
+                  Result.User := To_Str_Unbound (Decoded (Credentials));
                else
-                  Result.User     := To_Unbounded_String (Decoded (Credentials (Credentials'First .. Colon - 1)));
-                  Result.Password := To_Unbounded_String (Decoded (Credentials (Colon + 1 .. Credentials'Last)));
+                  Result.User     := To_Str_Unbound (Decoded (Credentials (Credentials'First .. Colon - 1)));
+                  Result.Password := To_Str_Unbound (Decoded (Credentials (Colon + 1 .. Credentials'Last)));
                end if;
             end;
             First := Index + 1;
@@ -99,13 +100,13 @@ package body Sparrow.Valkey is
       end loop;
 
       declare
-         Host_Port : String renames Url (First .. Last);
+         Host_Port : Str renames Url (First .. Last);
          Port_From : Natural := 0;   --  the ':' before the port
       begin
          if Host_Port'Length > 0 and then Host_Port (Host_Port'First) = '[' then   --  [IPv6]
             for Index in Host_Port'Range loop
                if Host_Port (Index) = ']' then
-                  Result.Host := To_Unbounded_String (Host_Port (Host_Port'First + 1 .. Index - 1));
+                  Result.Host := To_Str_Unbound (Host_Port (Host_Port'First + 1 .. Index - 1));
                   if Index < Host_Port'Last then
                      if Host_Port (Index + 1) /= ':' then
                         raise Constraint_Error with "a bad host in the server URL";
@@ -125,7 +126,7 @@ package body Sparrow.Valkey is
                   exit;
                end if;
             end loop;
-            Result.Host := To_Unbounded_String
+            Result.Host := To_Str_Unbound
               (Host_Port (Host_Port'First .. (if Port_From = 0 then Host_Port'Last else Port_From - 1)));
          end if;
          if Port_From /= 0 then
@@ -139,12 +140,12 @@ package body Sparrow.Valkey is
       return Result;
    end Server_At;
 
-   --  Close This and raise Connection_Error with Message.
-   procedure Fail (This : in out Connection; Message : String) is
-      Name : constant String := To_String (This.Name);
+   --  Close This and raise Connection_Error with To_String (Message.
+   procedure Fail (This : in out Connection); Message : Str) is
+      Name : constant Str := To_String (This.Name);
    begin
       Close (This);
-      raise Connection_Error with "valkey " & Name & ": " & Message;
+      raise Connection_Error with To_String ("valkey " & Name & ": " & Message);
    end Fail;
 
    --  Send all of Output.
@@ -153,7 +154,7 @@ package body Sparrow.Valkey is
    begin
       while Sent_Bytes < This.Output.Length loop
          declare
-            Pending : String renames This.Output.Data (Sent_Bytes + 1 .. This.Output.Length);
+            Pending : Str renames This.Output.Data (Sent_Bytes + 1 .. This.Output.Length);
          begin
             if This.Use_Tls then
                declare
@@ -198,7 +199,7 @@ package body Sparrow.Valkey is
       end if;
       loop
          declare
-            Room : String renames This.Input.Data (This.Input.Length + 1 .. Capacity (This.Input));
+            Room : Str renames This.Input.Data (This.Input.Length + 1 .. Capacity (This.Input));
          begin
             if This.Use_Tls then
                declare
@@ -244,7 +245,7 @@ package body Sparrow.Valkey is
    -------------
 
    procedure Connect (This : in out Connection; Where : Server) is
-      Host      : constant String := To_String (Where.Host);
+      Host      : constant Str := To_String (Where.Host);
       Addresses : IO.Sockets.Address_List (1 .. 8);
       Found     : Natural;
       Failure   : IO.Error;
@@ -252,9 +253,9 @@ package body Sparrow.Valkey is
       if Is_Connected (This) then
          Close (This);
       end if;
-      This.Name := To_Unbounded_String
+      This.Name := To_Str_Unbound
         ((if (for some Symbol of Host => Symbol = ':') then "[" & Host & "]" else Host)
-         & ":" & Encoding.Decimal_Image (Long_Long_Integer (Where.Port)));
+         & ":" & Encoding.Decimal_Image (Long (Where.Port)));
 
       IO.Sockets.Resolve_All (Host, Addresses, Found);
       if Found = 0 then
@@ -298,7 +299,7 @@ package body Sparrow.Valkey is
       end if;
       if Where.Database /= 0 then
          Start (This, "SELECT");
-         Add (This, Long_Long_Integer (Where.Database));
+         Add (This, Long (Where.Database));
       end if;
       if Replies_Due (This) = 0 then   --  something to answer, so that a server that will not shows now
          Start (This, "PING");
@@ -369,14 +370,14 @@ package body Sparrow.Valkey is
       end if;
    end End_Command;
 
-   procedure Start (This : in out Connection; Name : String) is
+   procedure Start (This : in out Connection; Name : Str) is
    begin
       End_Command (This);
       This.Building := True;
       Add (This, Name);
    end Start;
 
-   procedure Add (This : in out Connection; Argument : String) is
+   procedure Add (This : in out Connection; Argument : Str) is
    begin
       if not This.Building then
          raise Program_Error with "Add before Start";
@@ -385,7 +386,7 @@ package body Sparrow.Valkey is
       This.Argument_Sum := This.Argument_Sum + 1;
    end Add;
 
-   procedure Add (This : in out Connection; Argument : Long_Long_Integer) is
+   procedure Add (This : in out Connection; Argument : Long) is
    begin
       Add (This, Encoding.Decimal_Image (Argument));
    end Add;
@@ -449,11 +450,11 @@ package body Sparrow.Valkey is
       end loop;
    end Read_Reply;
 
-   function Text (This : Connection; Answer : Reply) return String is
+   function Text (This : Connection; Answer : Reply) return Str is
      (Encoding.Slice (This.Input.Data (1 .. This.Input.Length), Answer.Item.Text));
 
    function Item (This : Connection; Answer : Reply; Index : Positive) return Reply is
-      Data     : String renames This.Input.Data (1 .. This.Input.Length);
+      Data     : Str renames This.Input.Data (1 .. This.Input.Length);
       Position : Positive := Answer.Item.Next;
    begin
       for Skipped in 1 .. Index - 1 loop
@@ -474,14 +475,14 @@ package body Sparrow.Valkey is
    begin
       Read_Reply (This, Answer);
       if Answer.Kind = Error then
-         raise Command_Error with Text (This, Answer);
+         raise Command_Error with To_String (Text (This, Answer));
       end if;
    end Run;
 
-   function Unexpected (This : Connection; Answer : Reply) return String is
+   function Unexpected (This : Connection; Answer : Reply) return Str is
      ("valkey " & To_String (This.Name) & ": an unexpected " & Reply_Kind'Image (Answer.Kind) & " reply");
 
-   function Get (This : in out Connection; Key : String; Default : String := "") return String is
+   function Get (This : in out Connection; Key : Str; Default : Str := "") return Str is
       Answer : Reply;
    begin
       Start (This, "GET");
@@ -490,11 +491,11 @@ package body Sparrow.Valkey is
       case Answer.Kind is
          when Text   => return Text (This, Answer);
          when Nil    => return Default;
-         when others => raise Command_Error with Unexpected (This, Answer);
+         when others => raise Command_Error with To_String (Unexpected (This, Answer));
       end case;
    end Get;
 
-   procedure Set (This : in out Connection; Key : String; Value : String; Lifetime : Natural := 0) is
+   procedure Set (This : in out Connection; Key : Str; Value : Str; Lifetime : Natural := 0) is
       Answer : Reply;
    begin
       Start (This, "SET");
@@ -502,12 +503,12 @@ package body Sparrow.Valkey is
       Add (This, Value);
       if Lifetime > 0 then
          Add (This, "EX");
-         Add (This, Long_Long_Integer (Lifetime));
+         Add (This, Long (Lifetime));
       end if;
       Run (This, Answer);
    end Set;
 
-   procedure Delete (This : in out Connection; Key : String) is
+   procedure Delete (This : in out Connection; Key : Str) is
       Answer : Reply;
    begin
       Start (This, "DEL");
@@ -516,24 +517,24 @@ package body Sparrow.Valkey is
    end Delete;
 
    --  The Number reply to the command just built.
-   function Number_Of (This : in out Connection) return Long_Long_Integer is
+   function Number_Of (This : in out Connection) return Long is
       Answer : Reply;
    begin
       Run (This, Answer);
       if Answer.Kind /= Number then
-         raise Command_Error with Unexpected (This, Answer);
+         raise Command_Error with To_String (Unexpected (This, Answer));
       end if;
       return Answer.Item.Number;
    end Number_Of;
 
-   function Exists (This : in out Connection; Key : String) return Boolean is
+   function Exists (This : in out Connection; Key : Str) return Boolean is
    begin
       Start (This, "EXISTS");
       Add (This, Key);
       return Number_Of (This) > 0;
    end Exists;
 
-   function Increment (This : in out Connection; Key : String; By : Long_Long_Integer := 1) return Long_Long_Integer is
+   function Increment (This : in out Connection; Key : Str; By : Long := 1) return Long is
    begin
       Start (This, "INCRBY");
       Add (This, Key);
@@ -542,52 +543,52 @@ package body Sparrow.Valkey is
    end Increment;
 
    function Increment
-     (This : in out Connection; Key : String; By : Long_Long_Integer := 1; Lifetime : Positive)
-      return Long_Long_Integer
+     (This : in out Connection; Key : Str; By : Long := 1; Lifetime : Positive)
+      return Long
    is
       Answer : Reply;
    begin
       Start (This, "MULTI");
       Start (This, "INCRBY"); Add (This, Key); Add (This, By);
-      Start (This, "EXPIRE"); Add (This, Key); Add (This, Long_Long_Integer (Lifetime)); Add (This, "NX");
+      Start (This, "EXPIRE"); Add (This, Key); Add (This, Long (Lifetime)); Add (This, "NX");
       Start (This, "EXEC");
       for Queued in 1 .. 3 loop   --  OK, then QUEUED twice
          Read_Reply (This, Answer);
       end loop;
       Run (This, Answer);
       if Answer.Kind /= List or else Count (Answer) /= 2 then
-         raise Command_Error with Unexpected (This, Answer);
+         raise Command_Error with To_String (Unexpected (This, Answer));
       end if;
       declare
          Sum : constant Reply := Item (This, Answer, 1);
       begin
          case Sum.Kind is
             when Number => return Sum.Item.Number;
-            when Error  => raise Command_Error with Text (This, Sum);
-            when others => raise Command_Error with Unexpected (This, Sum);
+            when Error  => raise Command_Error with To_String (Text (This, Sum));
+            when others => raise Command_Error with To_String (Unexpected (This, Sum));
          end case;
       end;
    end Increment;
 
    function Set_If_Absent
-     (This : in out Connection; Key : String; Value : String; Lifetime : Natural := 0) return Boolean
+     (This : in out Connection; Key : Str; Value : Str; Lifetime : Natural := 0) return Boolean
    is
       Answer : Reply;
    begin
       Start (This, "SET"); Add (This, Key); Add (This, Value); Add (This, "NX");
       if Lifetime > 0 then
          Add (This, "EX");
-         Add (This, Long_Long_Integer (Lifetime));
+         Add (This, Long (Lifetime));
       end if;
       Run (This, Answer);
       return Answer.Kind = Status;
    end Set_If_Absent;
 
-   function Expire (This : in out Connection; Key : String; Lifetime : Positive) return Boolean is
+   function Expire (This : in out Connection; Key : Str; Lifetime : Positive) return Boolean is
    begin
       Start (This, "EXPIRE");
       Add (This, Key);
-      Add (This, Long_Long_Integer (Lifetime));
+      Add (This, Long (Lifetime));
       return Number_Of (This) = 1;
    end Expire;
 

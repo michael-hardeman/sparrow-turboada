@@ -11,12 +11,13 @@
 --  as a section when written nullif(flag, 0) (SQLite) or nullif(flag, false) (Postgres). Rows are copied, so
 --  the statement can be reset or finalized before rendering. Name is bound to an empty list when there are
 --  no rows.
+with Sparrow.Strings; use Sparrow.Strings;
 generic
    type Rows (<>) is limited private;
    with function Next_Row (From : in out Rows) return Boolean is <>;
    with function Column_Count (From : Rows) return Natural is <>;
-   with function Column_Name (From : Rows; Column : Positive) return String is <>;
+   with function Column_Name (From : Rows; Column : Positive) return Str is <>;
    with function Is_Null (From : Rows; Column : Positive) return Boolean is <>;
-   with function Text (From : Rows; Column : Positive) return UTF8_String is <>;
+   with function Text (From : Rows; Column : Positive) return Str_UTF8 is <>;
 procedure Sparrow.Templates.Bindings.Add_Rows
-  (This : in out Binding_Set; Name : UTF8_String; From : in out Rows; Within : Scope := Top_Scope);
+  (This : in out Binding_Set; Name : Str_UTF8; From : in out Rows; Within : Scope := Top_Scope);

@@ -5,6 +5,7 @@ with Sparrow.Crypto;
 with Sparrow.Crypto.Random;
 with Sparrow.Http.Requests;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Spans is
 
    use type Ada.Calendar.Time;
@@ -28,7 +29,7 @@ package body Sparrow.Http.Spans is
    function Recording (Trace : Trace_Context) return Boolean is
      (Trace.Sampled and then Active_Exporter /= null);
 
-   function Sampled_By_Ratio (Trace_Id : String) return Boolean is
+   function Sampled_By_Ratio (Trace_Id : Str) return Boolean is
       Value : Unsigned_64 := 0;
    begin
       if Threshold = 0 or else Trace_Id'Length < 14 then
@@ -36,9 +37,9 @@ package body Sparrow.Http.Spans is
       end if;
       for Digit of Trace_Id (Trace_Id'Last - 13 .. Trace_Id'Last) loop
          Value := Value * 16 + (case Digit is
-                                   when '0' .. '9' => Character'Pos (Digit) - Character'Pos ('0'),
-                                   when 'a' .. 'f' => Character'Pos (Digit) - Character'Pos ('a') + 10,
-                                   when 'A' .. 'F' => Character'Pos (Digit) - Character'Pos ('A') + 10,
+                                   when '0' .. '9' => Char'Pos (Digit) - Char'Pos ('0'),
+                                   when 'a' .. 'f' => Char'Pos (Digit) - Char'Pos ('a') + 10,
+                                   when 'A' .. 'F' => Char'Pos (Digit) - Char'Pos ('A') + 10,
                                    when others     => 0);
       end loop;
       return Value < Threshold;
@@ -52,7 +53,7 @@ package body Sparrow.Http.Spans is
       end if;
    end Finish;
 
-   procedure Put (Into : out String; Length : out Natural; Text : String) is begin
+   procedure Put (Into : out Str; Length : out Natural; Text : Str) is begin
       Length := Natural'Min (Text'Length, Into'Length);
       Into := (others => ' ');
       Into (Into'First .. Into'First + Length - 1) := Text (Text'First .. Text'First + Length - 1);
@@ -60,13 +61,13 @@ package body Sparrow.Http.Spans is
 
    ---------------------------------------------------------------------------------------------------------------
 
-   function Start (Context : Handler_Context; Name : String) return Span is
+   function Start (Context : Handler_Context; Name : Str) return Span is
    begin
       return Result : Span do
          Result.Within := Context;
          if Recording (Context.Trace) then
             declare
-               Bytes : String (1 .. 8);
+               Bytes : Str (1 .. 8);
             begin
                Crypto.Random.Fill (Bytes);
                Result.Within.Trace.Parent_Id := Context.Trace.Span_Id;
@@ -81,7 +82,7 @@ package body Sparrow.Http.Spans is
       end return;
    end Start;
 
-   function Start (Request : Http_Request; Name : String) return Span is
+   function Start (Request : Http_Request; Name : Str) return Span is
      (Start (Requests.Context (Request), Name));
 
    procedure Fail (This : in out Span) is begin

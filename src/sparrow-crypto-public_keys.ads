@@ -3,8 +3,9 @@
 --
 --  A key is a reference to OpenSSL's: copying one is cheap, and a key may be used by several tasks at once.
 --  Building a key from bad parts gives an invalid key, not an exception: check Is_Valid.
-private with Ada.Finalization;
-private with System;
+with Sparrow.Strings; use Sparrow.Strings;
+with Ada.Finalization;
+with System;
 
 package Sparrow.Crypto.Public_Keys is
 
@@ -26,16 +27,16 @@ package Sparrow.Crypto.Public_Keys is
 
    --  From a JWK's parts, as bytes (big-endian numbers): RSA's n and e, P-256's x and y (32 bytes each),
    --  Ed25519's x (32 bytes).
-   function Rsa_Key (Modulus, Exponent : String) return Public_Key;
-   function Ec_P256_Key (X, Y : String) return Public_Key;
-   function Ed25519_Key (X : String) return Public_Key;
+   function Rsa_Key (Modulus, Exponent : Str) return Public_Key;
+   function Ec_P256_Key (X, Y : Str) return Public_Key;
+   function Ed25519_Key (X : Str) return Public_Key;
 
    --  From PEM: "-----BEGIN PUBLIC KEY-----" (SubjectPublicKeyInfo) of any of the kinds above.
-   function From_Pem (Text : String) return Public_Key;
+   function From_Pem (Text : Str) return Public_Key;
 
    --  Whether Signed is Key's signature of Message: RSA's as it is, P-256's as the 64 bytes r then s (as in a
    --  JWS, not DER), Ed25519's 64 bytes. False for an invalid key.
-   function Verify (Key : Public_Key; Message : String; Signed : String) return Boolean;
+   function Verify (Key : Public_Key; Message : Str; Signed : Str) return Boolean;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Signing, for tokens that others verify with the public key
@@ -46,15 +47,15 @@ package Sparrow.Crypto.Public_Keys is
    function Is_Valid (Key : Private_Key) return Boolean is (Kind (Key) /= None);
 
    --  From PEM: "-----BEGIN PRIVATE KEY-----" (PKCS #8, unencrypted) of any of the kinds above.
-   function Private_From_Pem (Text : String) return Private_Key;
+   function Private_From_Pem (Text : Str) return Private_Key;
 
    --  From an Ed25519 seed (32 bytes, as Sparrow.Crypto.Signatures takes).
-   function Ed25519_Private (Seed : String) return Private_Key;
+   function Ed25519_Private (Seed : Str) return Private_Key;
 
    function Public_Of (Key : Private_Key) return Public_Key;
 
    --  Key's signature of Message, in the form Verify takes. Crypto_Error when OpenSSL fails.
-   function Sign (Key : Private_Key; Message : String) return String;
+   function Sign (Key : Private_Key; Message : Str) return Str;
 
 private
 

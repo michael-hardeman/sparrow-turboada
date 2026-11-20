@@ -21,6 +21,7 @@
 --  reading the whole body may: the connection is closed after its response.
 with Sparrow.Http.Requests;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Bodies is
 
    --  The client left, sent a malformed chunked body, or passed Limits.Max_Streamed_Length; the message says
@@ -29,12 +30,12 @@ package Sparrow.Http.Bodies is
 
    --  The next bytes of the body into Into (Into'First .. Last), waiting for them if need be; Last < Into'First
    --  at the end of the body. Raises Body_Error, and Program_Error on a route whose body is not streamed.
-   procedure Read (Request : Requests.Request; Into : out String; Last : out Natural);
+   procedure Read (Request : Requests.Request; Into : out Str; Last : out Natural);
 
    --  The whole body as one string, for when it turns out small: Body_Error past Max_Length.
-   function Read_All (Request : Requests.Request; Max_Length : Positive) return String;
+   function Read_All (Request : Requests.Request; Max_Length : Positive) return Str;
 
    --  The Content-Length the client declared; -1 for a chunked body, whose length is known only at its end.
-   function Declared_Length (Request : Requests.Request) return Long_Long_Integer;
+   function Declared_Length (Request : Requests.Request) return Long;
 
 end Sparrow.Http.Bodies;

@@ -1,11 +1,12 @@
 with Interfaces; use Interfaces;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Http_2 is
 
 
    use type Hpack.Outcome;
 
-   CRLF : constant String := ASCII.CR & ASCII.LF;
+   CRLF : constant Str := CR & LF;
 
    --  Frame types (RFC 9113 6).
    Data_Frame          : constant := 0;
@@ -44,10 +45,10 @@ package body Sparrow.Http.Http_2 is
 
    type Byte is mod 256;
 
-   function Byte_At (Text : String; Position : Positive) return Byte is (Character'Pos (Text (Position)));
+   function Byte_At (Text : Str; Position : Positive) return Byte is (Char'Pos (Text (Position)));
 
    --  The 31-bit number at Text (Position .. Position + 3), the reserved bit dropped.
-   function Number_At (Text : String; Position : Positive) return Unsigned_32 is
+   function Number_At (Text : Str; Position : Positive) return Unsigned_32 is
      (Shift_Left (Unsigned_32 (Byte_At (Text, Position)) and 16#7F#, 24)
       or Shift_Left (Unsigned_32 (Byte_At (Text, Position + 1)), 16)
       or Shift_Left (Unsigned_32 (Byte_At (Text, Position + 2)), 8)
@@ -60,11 +61,11 @@ package body Sparrow.Http.Http_2 is
      (Output : in out Buffer; Length : Natural; Kind : Byte; Flags : Byte; Stream : Stream_Id)
    is
    begin
-      Append (Output, Character'Val (Length / 2 ** 16));
-      Append (Output, Character'Val (Length / 2 ** 8 mod 256));
-      Append (Output, Character'Val (Length mod 256));
-      Append (Output, Character'Val (Kind));
-      Append (Output, Character'Val (Flags));
+      Append (Output, Char'Val (Length / 2 ** 16));
+      Append (Output, Char'Val (Length / 2 ** 8 mod 256));
+      Append (Output, Char'Val (Length mod 256));
+      Append (Output, Char'Val (Kind));
+      Append (Output, Char'Val (Flags));
       Append_Big_Endian (Output, Unsigned_32 (Stream));
    end Append_Frame_Head;
 
@@ -194,9 +195,9 @@ package body Sparrow.Http.Http_2 is
       Item : Stream_Record renames This.Streams (Place);
    begin
       if Count > 0 and then Item.Receiving
-        and then Item.Receive_Window <= Largest_Window - Long_Long_Integer (Count)
+        and then Item.Receive_Window <= Largest_Window - Long (Count)
       then
-         Item.Receive_Window := Item.Receive_Window + Long_Long_Integer (Count);
+         Item.Receive_Window := Item.Receive_Window + Long (Count);
          Append_Window_Update (Output, Item.Id, Count);
       end if;
    end Credit_Stream;
@@ -230,26 +231,26 @@ package body Sparrow.Http.Http_2 is
    ---------------------------------------------------------------------------------------------------------------
    --  request heads
 
-   function Is_Name_Character (Item : Character) return Boolean is
+   function Is_Name_Character (Item : Char) return Boolean is
      (Item in 'a' .. 'z' | '0' .. '9' | '!' | '#' | '$' | '%' | '&' | ''' | '*' | '+' | '-' | '.' | '^' | '_'
             | '`' | '|' | '~');
 
-   function Is_Connection_Specific (Name : String) return Boolean is
+   function Is_Connection_Specific (Name : Str) return Boolean is
      (Name = "connection" or else Name = "keep-alive" or else Name = "proxy-connection"
       or else Name = "transfer-encoding" or else Name = "upgrade");
 
    --  RFC 9113 8.2.1: no line breaks or NUL, and no white space at either end.
-   function Is_Clean_Value (Value : String) return Boolean is
-     ((for all Item of Value => Item not in ASCII.NUL | ASCII.CR | ASCII.LF)
+   function Is_Clean_Value (Value : Str) return Boolean is
+     ((for all Item of Value => Item not in NUL | CR | LF)
       and then (Value'Length = 0
-                or else (Value (Value'First) not in ' ' | ASCII.HT and then Value (Value'Last) not in ' ' | ASCII.HT)));
+                or else (Value (Value'First) not in ' ' | HT and then Value (Value'Last) not in ' ' | HT)));
 
    --  Build the stream's request head from its decoded fields: Valid is False for a malformed request
    --  (RFC 9113 8.1.1). Too_Large: it passes the head limit.
    procedure Build_Head
      (This      : in out Session;
       Place     : Lane;
-      Text      : String;
+      Text      : Str;
       Fields    : Hpack.Field_Array;
       Count     : Natural;
       Valid     : out Boolean;
@@ -276,8 +277,8 @@ package body Sparrow.Http.Http_2 is
       Too_Large := False;
       for Index in 1 .. Count loop
          declare
-            Name  : constant String := Text (Fields (Index).Name_First .. Fields (Index).Name_Last);
-            Value : constant String := Text (Fields (Index).Value_First .. Fields (Index).Value_Last);
+            Name  : constant Str := Text (Fields (Index).Name_First .. Fields (Index).Name_Last);
+            Value : constant Str := Text (Fields (Index).Value_First .. Fields (Index).Value_Last);
          begin
             if Name'Length = 0 or else not Is_Clean_Value (Value) then
                Free (Lines);
@@ -338,7 +339,7 @@ package body Sparrow.Http.Http_2 is
                   Append (Cookies, Value);
                elsif Name = "content-length" then
                   declare
-                     Length : Long_Long_Integer := 0;
+                     Length : Long := 0;
                   begin
                      if Value'Length = 0 or else Value'Length > 18
                        or else not (for all Symbol of Value => Symbol in '0' .. '9')
@@ -349,7 +350,7 @@ package body Sparrow.Http.Http_2 is
                         return;
                      end if;
                      for Symbol of Value loop
-                        Length := Length * 10 + Long_Long_Integer (Character'Pos (Symbol) - Character'Pos ('0'));
+                        Length := Length * 10 + Long (Char'Pos (Symbol) - Char'Pos ('0'));
                         exit when Length >= 10 ** 17;
                      end loop;
                      Item.Declared_Length := Length;
@@ -400,7 +401,7 @@ package body Sparrow.Http.Http_2 is
       Stream  : constant Stream_Id := This.Block_Stream;
       Place   : constant Natural := Find (This, Stream);
       Room    : constant Positive := 2 * Positive'Min (This.Limits.Max_Head_Length, 2 ** 24);
-      Text    : String (1 .. Room);
+      Text    : Str (1 .. Room);
       Fields  : Hpack.Field_Array (1 .. 256);
       Count   : Natural;
       Last    : Natural;
@@ -414,7 +415,7 @@ package body Sparrow.Http.Http_2 is
       end if;
       declare
          Length : constant Natural := This.Block.Length;
-         Block  : constant String (1 .. Length) := Content (This.Block);
+         Block  : constant Str (1 .. Length) := Content (This.Block);
       begin
          Hpack.Decode (This.Decoder, Block, Text, Last, Fields, Count, Result);
       end;
@@ -478,11 +479,11 @@ package body Sparrow.Http.Http_2 is
    ---------------------------------------------------------------------------------------------------------------
    --  frames
 
-   procedure Add_To_Block (This : in out Session; Fragment : String; Output : in out Buffer)
+   procedure Add_To_Block (This : in out Session; Fragment : Str; Output : in out Buffer)
    is
    begin
-      if Long_Long_Integer (Fragment'Length)
-        > 2 * Long_Long_Integer (This.Limits.Max_Head_Length) - Long_Long_Integer (This.Block.Length)
+      if Long (Fragment'Length)
+        > 2 * Long (This.Limits.Max_Head_Length) - Long (This.Block.Length)
       then
          Fail (This, Enhance_Your_Calm, Output);   --  a header block past every limit (CVE-2024-27316)
          return;
@@ -491,7 +492,7 @@ package body Sparrow.Http.Http_2 is
    end Add_To_Block;
 
    procedure On_Headers
-     (This : in out Session; Stream : Stream_Id; Flags : Byte; Payload : String; Output : in out Buffer)
+     (This : in out Session; Stream : Stream_Id; Flags : Byte; Payload : Str; Output : in out Buffer)
    is
       First   : Natural := Payload'First;
       Last    : Natural := Payload'Last;
@@ -576,7 +577,7 @@ package body Sparrow.Http.Http_2 is
    end On_Headers;
 
    procedure On_Data
-     (This : in out Session; Stream : Stream_Id; Flags : Byte; Payload : String; Output : in out Buffer)
+     (This : in out Session; Stream : Stream_Id; Flags : Byte; Payload : Str; Output : in out Buffer)
    is
       First : Natural := Payload'First;
       Last  : Natural := Payload'Last;
@@ -594,11 +595,11 @@ package body Sparrow.Http.Http_2 is
       end if;
       This.Receive_Window := This.Receive_Window - Payload'Length;
       declare
-         Credit : constant Long_Long_Integer := This.Receive_Credit + Payload'Length;
+         Credit : constant Long := This.Receive_Credit + Payload'Length;
       begin
          if Credit >= Connection_Window / 2 then
             Append_Window_Update (Output, 0, Positive (Credit));
-            This.Receive_Window := Long_Long_Integer'Min (Largest_Window, This.Receive_Window + Credit);
+            This.Receive_Window := Long'Min (Largest_Window, This.Receive_Window + Credit);
             This.Receive_Credit := 0;
          else
             This.Receive_Credit := Credit;
@@ -641,7 +642,7 @@ package body Sparrow.Http.Http_2 is
             Reset_Stream (This, Stream, Protocol_Error, Output);   --  2 ** 62 bytes: never, but bounded
             return;
          end if;
-         Item.Received_Total := Item.Received_Total + Long_Long_Integer (Last - First + 1);
+         Item.Received_Total := Item.Received_Total + Long (Last - First + 1);
          if Item.Declared_Length >= 0 and then Item.Received_Total > Item.Declared_Length then
             Reset_Stream (This, Stream, Protocol_Error, Output);
             return;
@@ -650,7 +651,7 @@ package body Sparrow.Http.Http_2 is
          if not Item.Discarding then
             case Item.Handling is
                when Buffered =>
-                  if Item.Received_Total > Long_Long_Integer (This.Limits.Max_Body_Length) then
+                  if Item.Received_Total > Long (This.Limits.Max_Body_Length) then
                      Refuse (This, Place, Payload_Too_Large, Output);
                   else
                      Append (Item.Content, Payload (First .. Last));
@@ -673,7 +674,7 @@ package body Sparrow.Http.Http_2 is
       end if;
    end On_Data;
 
-   procedure On_Settings (This : in out Session; Flags : Byte; Payload : String; Output : in out Buffer)
+   procedure On_Settings (This : in out Session; Flags : Byte; Payload : Str; Output : in out Buffer)
    is
    begin
       if (Flags and Ack_Flag) /= 0 then
@@ -709,7 +710,7 @@ package body Sparrow.Http.Http_2 is
                      return;
                   end if;
                   declare
-                     Difference : constant Long_Long_Integer := Long_Long_Integer (Value) - This.Peer_Initial;
+                     Difference : constant Long := Long (Value) - This.Peer_Initial;
                   begin
                      for Place in Lane loop
                         if This.Streams (Place).Id /= 0 then
@@ -720,7 +721,7 @@ package body Sparrow.Http.Http_2 is
                            This.Streams (Place).Send_Window := This.Streams (Place).Send_Window + Difference;
                         end if;
                      end loop;
-                     This.Peer_Initial := Long_Long_Integer (Value);
+                     This.Peer_Initial := Long (Value);
                   end;
                when 5 =>   --  SETTINGS_MAX_FRAME_SIZE: the server keeps to the smallest anyway
                   if Value < 2 ** 14 or else Value > 2 ** 24 - 1 then
@@ -736,9 +737,9 @@ package body Sparrow.Http.Http_2 is
       Append_Frame_Head (Output, 0, Settings_Frame, Ack_Flag, 0);
    end On_Settings;
 
-   procedure On_Window_Update (This : in out Session; Stream : Stream_Id; Payload : String; Output : in out Buffer)
+   procedure On_Window_Update (This : in out Session; Stream : Stream_Id; Payload : Str; Output : in out Buffer)
    is
-      Increment : constant Long_Long_Integer := Long_Long_Integer (Number_At (Payload, Payload'First));
+      Increment : constant Long := Long (Number_At (Payload, Payload'First));
       Place     : Natural;
    begin
       if Stream = 0 then
@@ -802,17 +803,17 @@ package body Sparrow.Http.Http_2 is
       This.Decoder := Hpack.New_Decoder;
       --  SETTINGS: no push, at most Max_Streams streams, the stream window, the header list limit.
       Append_Frame_Head (Output, 24, Settings_Frame, 0, 0);
-      Append (Output, Character'Val (0));
-      Append (Output, Character'Val (2));
+      Append (Output, Char'Val (0));
+      Append (Output, Char'Val (2));
       Append_Big_Endian (Output, Unsigned_32'(0));
-      Append (Output, Character'Val (0));
-      Append (Output, Character'Val (3));
+      Append (Output, Char'Val (0));
+      Append (Output, Char'Val (3));
       Append_Big_Endian (Output, Unsigned_32'(Max_Streams));
-      Append (Output, Character'Val (0));
-      Append (Output, Character'Val (4));
+      Append (Output, Char'Val (0));
+      Append (Output, Char'Val (4));
       Append_Big_Endian (Output, Unsigned_32'(Stream_Window));
-      Append (Output, Character'Val (0));
-      Append (Output, Character'Val (6));
+      Append (Output, Char'Val (0));
+      Append (Output, Char'Val (6));
       Append_Big_Endian (Output, Unsigned_32 (Limits.Max_Head_Length));
       Append_Window_Update (Output, 0, Connection_Window - Default_Window);
       This.Receive_Window := Connection_Window;
@@ -820,7 +821,7 @@ package body Sparrow.Http.Http_2 is
 
    procedure Receive
      (This   : in out Session;
-      Input  : String;
+      Input  : Str;
       Now    : Times.Milliseconds;
       Used   : out Natural;
       Output : in out Buffer)
@@ -862,7 +863,7 @@ package body Sparrow.Http.Http_2 is
             declare
                First   : constant Positive := Position + 9;
                Last    : constant Natural := Position + 8 + Length;
-               Payload : String renames Input (First .. Last);
+               Payload : Str renames Input (First .. Last);
             begin
                if This.Block_Stream /= 0 and then (Kind /= Continuation_Frame or else Stream /= This.Block_Stream) then
                   Fail (This, Protocol_Error, Output);   --  a header block must not be interrupted
@@ -954,14 +955,14 @@ package body Sparrow.Http.Http_2 is
       This.Event_Count := This.Event_Count - 1;
    end Next_Event;
 
-   function Head (This : Session; Place : Lane) return String is (Content (This.Streams (Place).Head));
+   function Head (This : Session; Place : Lane) return Str is (Content (This.Streams (Place).Head));
 
    procedure Buffer_Body (This : in out Session; Place : Lane; Output : in out Buffer) is
       Item : Stream_Record renames This.Streams (Place);
    begin
       Item.Handling := Buffered;
-      if Item.Declared_Length > Long_Long_Integer (This.Limits.Max_Body_Length)
-        or else Item.Received_Total > Long_Long_Integer (This.Limits.Max_Body_Length)
+      if Item.Declared_Length > Long (This.Limits.Max_Body_Length)
+        or else Item.Received_Total > Long (This.Limits.Max_Body_Length)
       then
          Refuse (This, Place, Payload_Too_Large, Output);
          if not Item.Receiving and then not Item.Sending then
@@ -985,12 +986,12 @@ package body Sparrow.Http.Http_2 is
       Item : Stream_Record renames This.Streams (Place);
    begin
       Clear (Into);
-      Reserve (Into, Natural (Long_Long_Integer'Min (Max_Capacity, Long_Long_Integer (Item.Head.Length) + 40
-                                                                 + Long_Long_Integer (Item.Content.Length))));
+      Reserve (Into, Natural (Long'Min (Max_Capacity, Long (Item.Head.Length) + 40
+                                                                 + Long (Item.Content.Length))));
       Append (Into, Content (Item.Head));
       if Item.Content.Length > 0 or else Item.Declared_Length >= 0 then
          Append (Into, "Content-Length: ");
-         Append_Integer (Into, Long_Long_Integer (Item.Content.Length));
+         Append_Integer (Into, Long (Item.Content.Length));
          Append (Into, CRLF);
       end if;
       Append (Into, CRLF);
@@ -999,7 +1000,7 @@ package body Sparrow.Http.Http_2 is
       Free (Item.Head);
    end Take_Request;
 
-   function Received (This : Session; Place : Lane) return String is (Content (This.Streams (Place).Content));
+   function Received (This : Session; Place : Lane) return Str is (Content (This.Streams (Place).Content));
 
    procedure Take_Body (This : in out Session; Place : Lane; Count : Natural; Output : in out Buffer) is
    begin
@@ -1017,7 +1018,7 @@ package body Sparrow.Http.Http_2 is
    --  answers
 
    --  Header_Lines as HPACK fields into Into: lower-case names, connection-specific ones left out.
-   procedure Encode_Lines (Into : in out Buffer; Header_Lines : String)
+   procedure Encode_Lines (Into : in out Buffer; Header_Lines : Str)
    is
       Line_First : Positive := Header_Lines'First;
    begin
@@ -1026,7 +1027,7 @@ package body Sparrow.Http.Http_2 is
             Line_Last : Natural := Line_First;
             Colon     : Natural := 0;
          begin
-            while Line_Last <= Header_Lines'Last and then Header_Lines (Line_Last) /= ASCII.CR loop
+            while Line_Last <= Header_Lines'Last and then Header_Lines (Line_Last) /= CR loop
                if Colon = 0 and then Header_Lines (Line_Last) = ':' then
                   Colon := Line_Last;
                end if;
@@ -1037,12 +1038,12 @@ package body Sparrow.Http.Http_2 is
                declare
                   Name_First  : constant Positive := Line_First;
                   Name_Last   : constant Natural := Colon - 1;
-                  Name        : String (1 .. Name_Last - Name_First + 1) := Header_Lines (Name_First .. Name_Last);
+                  Name        : Str (1 .. Name_Last - Name_First + 1) := Header_Lines (Name_First .. Name_Last);
                   Value_First : Natural := Colon + 1;
                begin
                   for Symbol of Name loop
                      if Symbol in 'A' .. 'Z' then
-                        Symbol := Character'Val (Character'Pos (Symbol) + 32);
+                        Symbol := Char'Val (Char'Pos (Symbol) + 32);
                      end if;
                   end loop;
                   while Value_First < Line_Last and then Header_Lines (Value_First) = ' ' loop
@@ -1064,9 +1065,9 @@ package body Sparrow.Http.Http_2 is
      (This           : in out Session;
       Place          : Lane;
       Status         : Status_Code;
-      Header_Lines   : String;
+      Header_Lines   : Str;
       Content        : in out Buffer;
-      Content_Length : Long_Long_Integer;
+      Content_Length : Long;
       Finished       : Boolean;
       Output         : in out Buffer)
    is
@@ -1126,7 +1127,7 @@ package body Sparrow.Http.Http_2 is
       end if;
    end Respond;
 
-   procedure Push (This : in out Session; Place : Lane; Data : String) is
+   procedure Push (This : in out Session; Place : Lane; Data : Str) is
       Item : Stream_Record renames This.Streams (Place);
    begin
       if Item.Id /= 0 and then Item.Responded and then not Item.End_After then
@@ -1150,9 +1151,9 @@ package body Sparrow.Http.Http_2 is
    begin
       for Item of This.Streams loop
          if Item.Id /= 0 and then Item.Output.Length > Item.Output_Sent then
-            Total := Natural (Long_Long_Integer'Min (Long_Long_Integer (Total)
-                                                     + Long_Long_Integer (Item.Output.Length - Item.Output_Sent),
-                                                     Long_Long_Integer (Natural'Last / 2)));
+            Total := Natural (Long'Min (Long (Total)
+                                                     + Long (Item.Output.Length - Item.Output_Sent),
+                                                     Long (Natural'Last / 2)));
          end if;
       end loop;
       return Total;
@@ -1175,10 +1176,10 @@ package body Sparrow.Http.Http_2 is
                   declare
                      Waiting : constant Natural := Item.Output.Length - Item.Output_Sent;
                      Size    : constant Natural :=
-                       Natural (Long_Long_Integer'Min
-                                  (Long_Long_Integer (Natural'Min (Frame_Size, Waiting)),
-                                   Long_Long_Integer'Max
-                                     (0, Long_Long_Integer'Min (Item.Send_Window, This.Send_Window))));
+                       Natural (Long'Min
+                                  (Long (Natural'Min (Frame_Size, Waiting)),
+                                   Long'Max
+                                     (0, Long'Min (Item.Send_Window, This.Send_Window))));
                      Last    : constant Boolean := Item.End_After and then Size = Waiting;
                   begin
                      if Size > 0 or else Last then
@@ -1187,8 +1188,8 @@ package body Sparrow.Http.Http_2 is
                            Append (Output, Item.Output.Data (Item.Output_Sent + 1 .. Item.Output_Sent + Size));
                         end if;
                         Item.Output_Sent := Item.Output_Sent + Size;
-                        Item.Send_Window := Item.Send_Window - Long_Long_Integer (Size);
-                        This.Send_Window := This.Send_Window - Long_Long_Integer (Size);
+                        Item.Send_Window := Item.Send_Window - Long (Size);
+                        This.Send_Window := This.Send_Window - Long (Size);
                         Progress := True;
                         if Last then
                            Response_Done (This, Place, Output);

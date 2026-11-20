@@ -4,6 +4,7 @@
 with Interfaces; use Interfaces;
 with Sparrow.Deflate;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Gzip is
 
    --  Bytes a gzip member adds around its DEFLATE data, padding aside.
@@ -14,13 +15,13 @@ package Sparrow.Gzip is
    --  compressed response a worse guide to its content (a defense against BREACH-style guessing).
    procedure Compress
      (Work    : in out Deflate.State;
-      Input   : String;
-      Output  : in out String;
+      Input   : Str;
+      Output  : in out Str;
       Last    : out Natural;
       Fits    : out Boolean;
       Padding : Natural := 0);
 
    --  The CRC-32 of Data (ISO 3309, as gzip, zlib and PNG use it), continued from Previous.
-   function Crc_32 (Data : String; Previous : Unsigned_32 := 0) return Unsigned_32;
+   function Crc_32 (Data : Str; Previous : Unsigned_32 := 0) return Unsigned_32;
 
 end Sparrow.Gzip;

@@ -3,31 +3,32 @@ with Sparrow.Encoding;
 with Sparrow.Gzip;
 with Sparrow.Http.Compression.Pool; use Sparrow.Http.Compression.Pool;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Compression is
 
-   function Lower (Item : Character) return Character is
-     (if Item in 'A' .. 'Z' then Character'Val (Character'Pos (Item) + 32) else Item);
+   function Lower (Item : Char) return Char is
+     (if Item in 'A' .. 'Z' then Char'Val (Char'Pos (Item) + 32) else Item);
 
    --  Text (First .. Last) without blanks at either end, as bounds.
-   procedure Trim (Text : String; First : in out Positive; Last : in out Natural)
+   procedure Trim (Text : Str; First : in out Positive; Last : in out Natural)
    is
    begin
-      while First <= Last and then Text (First) in ' ' | ASCII.HT loop
+      while First <= Last and then Text (First) in ' ' | HT loop
          First := First + 1;
       end loop;
-      while Last >= First and then Text (Last) in ' ' | ASCII.HT loop
+      while Last >= First and then Text (Last) in ' ' | HT loop
          Last := Last - 1;
       end loop;
    end Trim;
 
    --  Whether a q value is zero: "0", "0.", "0.0", "0.00" or "0.000".
-   function Is_Zero (Text : String) return Boolean is
+   function Is_Zero (Text : Str) return Boolean is
      (Text'Length in 1 .. 5 and then Text'Last < Positive'Last and then Text (Text'First) = '0'
       and then (Text'Length = 1
                 or else (Text (Text'First + 1) = '.'
                          and then (for all Index in Text'First + 2 .. Text'Last => Text (Index) = '0'))));
 
-   function Accepts_Gzip (Accept_Encoding : String) return Boolean is
+   function Accepts_Gzip (Accept_Encoding : Str) return Boolean is
       Gzip_Weight : Integer := -1;   --  -1: not listed; 0: refused; 1: taken
       Any_Weight  : Integer := -1;
       Start       : Positive;
@@ -87,7 +88,7 @@ package body Sparrow.Http.Compression is
                end if;
                if Name_First <= Name_Last then
                   declare
-                     Name : constant String := Accept_Encoding (Name_First .. Name_Last);
+                     Name : constant Str := Accept_Encoding (Name_First .. Name_Last);
                   begin
                      if Encoding.Equal_Ignoring_Case (Name, "gzip")
                        or else Encoding.Equal_Ignoring_Case (Name, "x-gzip")
@@ -106,7 +107,7 @@ package body Sparrow.Http.Compression is
       return (if Gzip_Weight >= 0 then Gzip_Weight > 0 else Any_Weight > 0);
    end Accepts_Gzip;
 
-   function Compressible (Media_Type : String) return Boolean is
+   function Compressible (Media_Type : Str) return Boolean is
       First : Positive;
       Last  : Natural;
    begin
@@ -126,11 +127,11 @@ package body Sparrow.Http.Compression is
          return False;
       end if;
       declare
-         Kind : constant String := Media_Type (First .. Last);
+         Kind : constant Str := Media_Type (First .. Last);
 
-         function Named (Name : String) return Boolean is (Encoding.Equal_Ignoring_Case (Kind, Name));
+         function Named (Name : Str) return Boolean is (Encoding.Equal_Ignoring_Case (Kind, Name));
 
-         function Ends_With (Suffix : String) return Boolean is
+         function Ends_With (Suffix : Str) return Boolean is
            (Kind'Length > Suffix'Length and then Kind'Last < Positive'Last
             and then Encoding.Equal_Ignoring_Case (Kind (Kind'Last - Suffix'Length + 1 .. Kind'Last), Suffix));
       begin
@@ -144,7 +145,7 @@ package body Sparrow.Http.Compression is
       end;
    end Compressible;
 
-   function Contains_Folded (Text, Part : String) return Boolean is
+   function Contains_Folded (Text, Part : Str) return Boolean is
    begin
       for Start in Text'First .. Text'Last - Part'Length + 1 loop
          if Encoding.Equal_Ignoring_Case (Text (Start .. Start + Part'Length - 1), Part) then
@@ -168,7 +169,7 @@ package body Sparrow.Http.Compression is
       end if;
 
       declare
-         Vary : constant String := Responses.Header (Response, "Vary");
+         Vary : constant Str := Responses.Header (Response, "Vary");
       begin
          if Vary = "" then
             Responses.Set_Header (Response, "Vary", "Accept-Encoding");
@@ -190,7 +191,7 @@ package body Sparrow.Http.Compression is
          Take (Item);
          if Item.Output = null or else Item.Output'Length < Length then
             Free (Item.Output);
-            Item.Output := new String (1 .. Length);
+            Item.Output := new Str (1 .. Length);
          end if;
          --  Room for one byte less than the original: a result that is not smaller is not used.
          Draw_Padding (Item.all, Padding);
@@ -201,7 +202,7 @@ package body Sparrow.Http.Compression is
             Append (Response.Content, Item.Output (1 .. Last));
             Responses.Set_Header (Response, "Content-Encoding", "gzip");
             declare
-               Tag : constant String := Responses.Header (Response, "ETag");
+               Tag : constant Str := Responses.Header (Response, "ETag");
             begin
                if Tag'Length > 0 and then Tag (Tag'First) = '"' then
                   Responses.Remove_Header (Response, "ETag");

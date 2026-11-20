@@ -3,13 +3,14 @@ with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
 with System; use System;
 
-private package Sparrow.Crypto.Libcrypto is
+with Sparrow.Strings; use Sparrow.Strings;
+package Sparrow.Crypto.Libcrypto is
 
    --  Where Data starts; a valid pointer even for an empty string, which C code may not be given as null.
-   function Start_Of (Data : String) return Address;
+   function Start_Of (Data : Str) return Address;
 
    --  Raise Crypto_Error naming What and libcrypto's reason, and clear its error queue.
-   procedure Fail (What : String);
+   procedure Fail (What : Str);
 
    --  Forget the reasons an expected refusal (a bad tag, a bad signature) left queued, so that they are not
    --  reported later as the cause of an unrelated failure on this thread (Sparrow.Tls reads the same queue).
@@ -17,7 +18,7 @@ private package Sparrow.Crypto.Libcrypto is
 
    --  The EVP_MD of an algorithm, and its name as EVP_KDF parameters spell it.
    function Digest_Of (Algorithm : Digest_Algorithm) return Address;
-   function Name_Of (Algorithm : Digest_Algorithm) return String;   --  NUL-terminated
+   function Name_Of (Algorithm : Digest_Algorithm) return Str;   --  NUL-terminated
 
    --  OSSL_PARAM
    type Parameter is record
@@ -34,10 +35,10 @@ private package Sparrow.Crypto.Libcrypto is
    OSSL_PARAM_OCTET_STRING     : constant := 5;
 
    --  Whether the loaded providers have the EVP_KDF Name (NUL-terminated). Leaves the error queue empty.
-   function Has_Kdf (Name : String) return Boolean;
+   function Has_Kdf (Name : Str) return Boolean;
 
    --  Length bytes from the EVP_KDF Name (NUL-terminated) with Parameters (ending with a null key).
-   function Derive (Name : String; Parameters : Parameter_List; Length : Positive) return String;
+   function Derive (Name : Str; Parameters : Parameter_List; Length : Positive) return Str;
 
    function EVP_MD_CTX_new return Address with Import, Convention => C, External_Name => "EVP_MD_CTX_new";
    procedure EVP_MD_CTX_free (Context : Address)

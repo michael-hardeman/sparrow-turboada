@@ -8,6 +8,7 @@
 --  because the parser checked it.
 --
 --  Writing JSON is Sparrow.Json.Writers.
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Json is
 
    type Kind is (Null_Kind, True_Kind, False_Kind, Number_Kind, String_Kind, Array_Kind, Object_Kind);
@@ -30,7 +31,7 @@ package Sparrow.Json is
    --  Parse Source into This; on success the top-level value is node Root.
    procedure Parse
      (This    : in out Document;
-      Source  : String;
+      Source  : Str;
       Valid   : out Boolean;
       Options : Parse_Options := Default_Options);
 
@@ -43,7 +44,7 @@ package Sparrow.Json is
    function Kind_Of (This : Document; Item : Node_Count) return Kind;
 
    --  The member Name of an object node; No_Node when absent or when Object is not an object.
-   function Member (This : Document; Object : Node_Count; Name : UTF8_String) return Node_Count;
+   function Member (This : Document; Object : Node_Count; Name : Str_UTF8) return Node_Count;
 
    --  The children of an array or object, in source order.
    function First_Child (This : Document; Item : Node_Count) return Node_Count;
@@ -51,15 +52,15 @@ package Sparrow.Json is
    function Child_Count (This : Document; Item : Node_Count) return Natural;
 
    --  The member name of a child of an object; "" for other nodes.
-   function Name (This : Document; Item : Node_Count) return UTF8_String;
+   function Name (This : Document; Item : Node_Count) return Str_UTF8;
 
    --  A string's decoded text or a number's text as written; "" for other kinds.
-   function Value (This : Document; Item : Node_Count) return UTF8_String;
+   function Value (This : Document; Item : Node_Count) return Str_UTF8;
 
    function Boolean_Value (This : Document; Item : Node_Count) return Boolean;   --  True only for true
 
    --  A number with no fraction or exponent that fits; Valid is False (and Value 0) otherwise.
-   procedure Get_Integer (This : Document; Item : Node_Count; Value : out Long_Long_Integer; Valid : out Boolean);
+   procedure Get_Integer (This : Document; Item : Node_Count; Value : out Long; Valid : out Boolean);
 
    procedure Get_Float (This : Document; Item : Node_Count; Value : out Long_Float; Valid : out Boolean);
 
@@ -69,12 +70,12 @@ package Sparrow.Json is
    --  is reached with Member instead.
    --
    --     Title : constant UTF8_String := Json.Text (Doc, "title");
-   --     Count : constant Long_Long_Integer := Json.Integer_Value (Doc, "page.count", Default => 1);
+   --     Count : constant Long := Json.Integer_Value (Doc, "page.count", Default => 1);
 
    --  The node at Path; No_Node when a step is missing.
-   function Find (This : Document; Path : UTF8_String; From : Node_Count := Root) return Node_Count;
+   function Find (This : Document; Path : Str_UTF8; From : Node_Count := Root) return Node_Count;
 
-   function Has (This : Document; Path : UTF8_String; From : Node_Count := Root) return Boolean is
+   function Has (This : Document; Path : Str_UTF8; From : Node_Count := Root) return Boolean is
      (Find (This, Path, From) /= No_Node);
 
    --  The element at Position (from 0) of an array node; No_Node past its end or for other nodes.
@@ -83,19 +84,19 @@ package Sparrow.Json is
    --  The value at Path, or Default when it is missing or of another kind. Text is for strings only;
    --  Integer_Value for numbers without fraction or exponent that fit; Float_Value for any number.
    function Text
-     (This : Document; Path : UTF8_String; Default : UTF8_String := ""; From : Node_Count := Root)
-      return UTF8_String;
+     (This : Document; Path : Str_UTF8; Default : Str_UTF8 := ""; From : Node_Count := Root)
+      return Str_UTF8;
    function Integer_Value
-     (This : Document; Path : UTF8_String; Default : Long_Long_Integer := 0; From : Node_Count := Root)
-      return Long_Long_Integer;
+     (This : Document; Path : Str_UTF8; Default : Long := 0; From : Node_Count := Root)
+      return Long;
    function Float_Value
-     (This : Document; Path : UTF8_String; Default : Long_Float := 0.0; From : Node_Count := Root)
+     (This : Document; Path : Str_UTF8; Default : Long_Float := 0.0; From : Node_Count := Root)
       return Long_Float;
    function Boolean_Value
-     (This : Document; Path : UTF8_String; Default : Boolean := False; From : Node_Count := Root) return Boolean;
+     (This : Document; Path : Str_UTF8; Default : Boolean := False; From : Node_Count := Root) return Boolean;
 
    --  The number of elements or members of the array or object at Path; 0 for anything else.
-   function Length (This : Document; Path : UTF8_String := ""; From : Node_Count := Root) return Natural;
+   function Length (This : Document; Path : Str_UTF8 := ""; From : Node_Count := Root) return Natural;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Checking a request body in one call:
@@ -119,38 +120,38 @@ package Sparrow.Json is
    --  bytes; for arrays and objects, their number of elements or members. For integers, Least .. Most bounds
    --  the value. Bounds that do not apply to the shape are not used.
    function Required
-     (Path     : UTF8_String;
+     (Path     : Str_UTF8;
       Of_Shape : Shape;
       Shortest : Natural := 0;
       Longest  : Natural := Natural'Last;
-      Least    : Long_Long_Integer := Long_Long_Integer'First;
-      Most     : Long_Long_Integer := Long_Long_Integer'Last) return Rule;
+      Least    : Long := Long'First;
+      Most     : Long := Long'Last) return Rule;
 
    --  The same, when the value is there.
    function Optional
-     (Path     : UTF8_String;
+     (Path     : Str_UTF8;
       Of_Shape : Shape;
       Shortest : Natural := 0;
       Longest  : Natural := Natural'Last;
-      Least    : Long_Long_Integer := Long_Long_Integer'First;
-      Most     : Long_Long_Integer := Long_Long_Integer'Last) return Rule;
+      Least    : Long := Long'First;
+      Most     : Long := Long'Last) return Rule;
 
    --  "" when From is an object and every rule holds; otherwise the first problem, worded for the client:
    --  "title: required", "count: must be an integer", "title: must have 1 to 200 bytes",
    --  "count: must be from 1 to 100".
-   function Problem (This : Document; Rules : Rule_List; From : Node_Count := Root) return UTF8_String;
+   function Problem (This : Document; Rules : Rule_List; From : Node_Count := Root) return Str_UTF8;
 
 private
 
    type Rule is record
-      Path        : String (1 .. Max_Rule_Path) := (others => ' ');
+      Path        : Str (1 .. Max_Rule_Path) := (others => ' ');
       Path_Length : Natural range 0 .. Max_Rule_Path := 0;
       Needed      : Boolean := True;
       Of_Shape    : Shape := Any_Shape;
       Shortest    : Natural := 0;
       Longest     : Natural := Natural'Last;
-      Least       : Long_Long_Integer := Long_Long_Integer'First;
-      Most        : Long_Long_Integer := Long_Long_Integer'Last;
+      Least       : Long := Long'First;
+      Most        : Long := Long'Last;
    end record;
 
    --  A range of the document's text; First > Last when empty.
@@ -172,7 +173,7 @@ private
    type Document (Node_Capacity : Node_Index; Text_Capacity : Positive) is limited record
       Nodes       : Node_Array (1 .. Node_Capacity);
       Node_Total  : Node_Count := 0;
-      Text        : String (1 .. Text_Capacity) := (others => ' ');
+      Text        : Str (1 .. Text_Capacity) := (others => ' ');
       Text_Length : Natural := 0;
       Parsed      : Boolean := False;   --  the last Parse succeeded
    end record;

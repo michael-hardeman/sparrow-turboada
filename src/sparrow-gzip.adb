@@ -1,3 +1,5 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Gzip is
 
    type Crc_Table is array (Unsigned_8) of Unsigned_32;
@@ -21,11 +23,11 @@ package body Sparrow.Gzip is
 
    Table : constant Crc_Table := Make_Table;
 
-   function Crc_32 (Data : String; Previous : Unsigned_32 := 0) return Unsigned_32 is
+   function Crc_32 (Data : Str; Previous : Unsigned_32 := 0) return Unsigned_32 is
       Value : Unsigned_32 := not Previous;
    begin
       for Item of Data loop
-         Value := Table (Unsigned_8 (Value and 16#FF#) xor Unsigned_8 (Character'Pos (Item)))
+         Value := Table (Unsigned_8 (Value and 16#FF#) xor Unsigned_8 (Char'Pos (Item)))
                   xor Shift_Right (Value, 8);
       end loop;
       return not Value;
@@ -33,8 +35,8 @@ package body Sparrow.Gzip is
 
    procedure Compress
      (Work    : in out Deflate.State;
-      Input   : String;
-      Output  : in out String;
+      Input   : Str;
+      Output  : in out Str;
       Last    : out Natural;
       Fits    : out Boolean;
       Padding : Natural := 0)
@@ -52,13 +54,13 @@ package body Sparrow.Gzip is
          Tail : constant Positive := Output'Last - 7;   --  where the trailer may start at the latest
       begin
          Output (Head .. Head + 9) :=
-           Character'Val (16#1F#) & Character'Val (16#8B#) & Character'Val (8)
-           & Character'Val (if Padding > 0 then 8 else 0)              --  FNAME when padded
-           & Character'Val (0) & Character'Val (0) & Character'Val (0) & Character'Val (0)   --  no time
-           & Character'Val (0) & Character'Val (255);                  --  no flags; unknown system
+           Char'Val (16#1F#) & Char'Val (16#8B#) & Char'Val (8)
+           & Char'Val (if Padding > 0 then 8 else 0)              --  FNAME when padded
+           & Char'Val (0) & Char'Val (0) & Char'Val (0) & Char'Val (0)   --  no time
+           & Char'Val (0) & Char'Val (255);                  --  no flags; unknown system
          if Padding > 0 then
             Output (Head + 10 .. Head + 9 + Padding) := (others => 'x');
-            Output (Head + 10 + Padding) := Character'Val (0);
+            Output (Head + 10 + Padding) := Char'Val (0);
          end if;
          Deflate.Compress (Work, Input, Output (Head + Head_Length .. Tail - 1), Data_Last, Fits);
          if not Fits then
@@ -69,8 +71,8 @@ package body Sparrow.Gzip is
             Size  : constant Unsigned_32 := Unsigned_32 (Input'Length mod 2 ** 32);
          begin
             for Index in 0 .. 3 loop
-               Output (Data_Last + 1 + Index) := Character'Val (Shift_Right (Check, 8 * Index) and 16#FF#);
-               Output (Data_Last + 5 + Index) := Character'Val (Shift_Right (Size, 8 * Index) and 16#FF#);
+               Output (Data_Last + 1 + Index) := Char'Val (Shift_Right (Check, 8 * Index) and 16#FF#);
+               Output (Data_Last + 5 + Index) := Char'Val (Shift_Right (Size, 8 * Index) and 16#FF#);
             end loop;
             Last := Data_Last + 8;
          end;

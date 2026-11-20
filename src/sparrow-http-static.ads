@@ -18,14 +18,15 @@ with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.Http.Routers;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Static is
 
    --  "text/css; charset=utf-8" for "site.css"; application/octet-stream for an unknown extension.
-   function Media_Type_Of (File_Name : String) return String;
+   function Media_Type_Of (File_Name : Str) return Str;
 
    --  Whether Relative (decoded, '/'-separated) names something inside a folder: not absolute, no empty,
    --  "." or ".." segment, no hidden segment, no '\', ':', NUL or other control byte.
-   function Is_Safe_Path (Relative : String) return Boolean;
+   function Is_Safe_Path (Relative : Str) return Boolean;
 
    --  Answer with the file Root/Relative: 200 with its bytes (headers only for HEAD), 206 with part of them for a
    --  Range, 416 for a Range past its end, 304 when the client's copy is current, 404 when it is missing or
@@ -35,8 +36,8 @@ package Sparrow.Http.Static is
    procedure Serve_File
      (Request  : Requests.Request;
       Response : in out Responses.Response;
-      Root     : String;
-      Relative : String;
+      Root     : Str;
+      Relative : Str;
       Max_Age  : Natural := 0);
 
    --  Largest file served whole; past it, 404 (stream big files from a CDN or a front proxy). Larger files are
@@ -48,17 +49,17 @@ package Sparrow.Http.Static is
       type Folder_Route is new Routers.Route_Handler with private;
       overriding procedure Handle
         (This : Folder_Route; Request : Requests.Request; Response : in out Responses.Response);
-      function Make (Root : String; Capture : String; Max_Age : Natural) return Folder_Route;
+      function Make (Root : Str; Capture : Str; Max_Age : Natural) return Folder_Route;
    private
       type Folder_Route is new Routers.Route_Handler with record
-         Root    : Sparrow.Buffers.String_Access;
-         Capture : Sparrow.Buffers.String_Access;
+         Root    : Sparrow.Buffers.Ptr_Str;
+         Capture : Sparrow.Buffers.Ptr_Str;
          Max_Age : Natural := 0;
       end record;
    end Routes;
 
    --  Root: the folder, absolute or relative to the working directory. Capture: the name of the route's "*"
    --  capture.
-   function Folder (Root : String; Capture : String := "file"; Max_Age : Natural := 0) return Routes.Folder_Route;
+   function Folder (Root : Str; Capture : Str := "file"; Max_Age : Natural := 0) return Routes.Folder_Route;
 
 end Sparrow.Http.Static;

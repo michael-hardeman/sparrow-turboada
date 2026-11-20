@@ -1,42 +1,42 @@
-with Ada.Strings.Fixed;
 with Ada.Text_IO;
 with Sparrow.Encoding;
 with Sparrow.Times;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Postgres.Queries is
 
-   use Ada.Strings.Unbounded;
+   use Strings;
 
    --  A float as a person writes it: no exponent for ordinary sizes, no trailing zeros.
-   function Float_Image (Number : Long_Float) return String is
+   function Float_Image (Number : Long_Float) return Str is
       package Float_Text is new Ada.Text_IO.Float_IO (Long_Float);
-      Text : String (1 .. 64);
+      Text : Str (1 .. 64);
       Last : Natural;
    begin
       if Number = Long_Float'Truncation (Number) and then abs Number < 1.0E15 then
-         return Encoding.Decimal_Image (Long_Long_Integer (Number));
+         return Encoding.Decimal_Image (Long (Number));
       elsif abs Number >= 1.0E15 or else abs Number < 1.0E-6 then
          Float_Text.Put (Text, Number, Aft => 15, Exp => 3);
-         return Ada.Strings.Fixed.Trim (Text, Ada.Strings.Both);
+         return Trim (Text, Both);
       end if;
       Float_Text.Put (Text, Number, Aft => 15, Exp => 0);
       Last := Text'Last;
       while Text (Last) = '0' and then Text (Last - 1) /= '.' loop
          Last := Last - 1;
       end loop;
-      return Ada.Strings.Fixed.Trim (Text (1 .. Last), Ada.Strings.Both);
+      return Trim (Text (1 .. Last), Both);
    end Float_Image;
 
-   function "+" (Value : UTF8_String) return Parameter is
-     ((Kind => Text_Kind, Content => To_Unbounded_String (String (Value)), others => <>));
-   function "+" (Value : Long_Long_Integer) return Parameter is ((Kind => Integer_Kind, Whole => Value, others => <>));
-   function "+" (Value : Integer) return Parameter is (+Long_Long_Integer (Value));
+   function "+" (Value : Str_UTF8) return Parameter is
+     ((Kind => Text_Kind, Content => To_Str_Unbound (Str (Value)), others => <>));
+   function "+" (Value : Long) return Parameter is ((Kind => Integer_Kind, Whole => Value, others => <>));
+   function "+" (Value : Integer) return Parameter is (+Long (Value));
    function "+" (Value : Boolean) return Parameter is ((Kind => Boolean_Kind, Flag => Value, others => <>));
    function "+" (Value : Long_Float) return Parameter is ((Kind => Float_Kind, Real => Value, others => <>));
-   function Bytes (Value : String) return Parameter is
-     ((Kind => Bytes_Kind, Content => To_Unbounded_String (Value), others => <>));
+   function Bytes (Value : Str) return Parameter is
+     ((Kind => Bytes_Kind, Content => To_Str_Unbound (Value), others => <>));
    function Timestamp (Value : Unix_Microseconds) return Parameter is
-     ((Kind => Timestamp_Kind, Whole => Long_Long_Integer (Value), others => <>));
+     ((Kind => Timestamp_Kind, Whole => Long (Value), others => <>));
    function Null_Value return Parameter is ((Kind => Null_Kind, others => <>));
 
    procedure Query
@@ -45,7 +45,7 @@ package body Sparrow.Postgres.Queries is
       Bind (This, Prepared);
       for Each of Parameters loop
          case Each.Kind is
-            when Text_Kind      => Add_Parameter (This, UTF8_String (To_String (Each.Content)));
+            when Text_Kind      => Add_Parameter (This, Str_UTF8 (To_String (Each.Content)));
             when Integer_Kind   => Add_Parameter (This, Each.Whole);
             when Boolean_Kind   => Add_Parameter (This, Each.Flag);
             when Float_Kind     => Add_Parameter (This, Each.Real);
@@ -76,31 +76,31 @@ package body Sparrow.Postgres.Queries is
    function Field (This : Row; Column : Positive) return Postgres.Field is
      (Field_At (This.Db.all, This.Result, This.Position, Column));
 
-   function Field (This : Row; Column : String) return Postgres.Field is
+   function Field (This : Row; Column : Str) return Postgres.Field is
       Position : constant Natural := Column_Of (This.Db.all, This.Result, Column);
    begin
       if Position = 0 then
-         raise Constraint_Error with "the result has no column named """ & Column & """";
+         raise Constraint_Error with To_String ("the result has no column named """ & Column & """");
       end if;
       return Field (This, Position);
    end Field;
 
-   function Is_Null (This : Row; Column : String) return Boolean is (Is_Null (Field (This, Column)));
-   function Text (This : Row; Column : String) return UTF8_String is (Text (This.Db.all, Field (This, Column)));
-   function Bytes (This : Row; Column : String) return String is (Bytes (This.Db.all, Field (This, Column)));
-   function Integer_Value (This : Row; Column : String) return Long_Long_Integer is
+   function Is_Null (This : Row; Column : Str) return Boolean is (Is_Null (Field (This, Column)));
+   function Text (This : Row; Column : Str) return Str_UTF8 is (Text (This.Db.all, Field (This, Column)));
+   function Bytes (This : Row; Column : Str) return Str is (Bytes (This.Db.all, Field (This, Column)));
+   function Integer_Value (This : Row; Column : Str) return Long is
      (Integer_Value (This.Db.all, Field (This, Column)));
-   function Boolean_Value (This : Row; Column : String) return Boolean is
+   function Boolean_Value (This : Row; Column : Str) return Boolean is
      (Boolean_Value (This.Db.all, Field (This, Column)));
-   function Float_Value (This : Row; Column : String) return Long_Float is
+   function Float_Value (This : Row; Column : Str) return Long_Float is
      (Float_Value (This.Db.all, Field (This, Column)));
-   function Timestamp_Value (This : Row; Column : String) return Unix_Microseconds is
+   function Timestamp_Value (This : Row; Column : Str) return Unix_Microseconds is
      (Timestamp_Value (This.Db.all, Field (This, Column)));
 
    function Is_Null (This : Row; Column : Positive) return Boolean is (Is_Null (Field (This, Column)));
-   function Text (This : Row; Column : Positive) return UTF8_String is (Text (This.Db.all, Field (This, Column)));
-   function Bytes (This : Row; Column : Positive) return String is (Bytes (This.Db.all, Field (This, Column)));
-   function Integer_Value (This : Row; Column : Positive) return Long_Long_Integer is
+   function Text (This : Row; Column : Positive) return Str_UTF8 is (Text (This.Db.all, Field (This, Column)));
+   function Bytes (This : Row; Column : Positive) return Str is (Bytes (This.Db.all, Field (This, Column)));
+   function Integer_Value (This : Row; Column : Positive) return Long is
      (Integer_Value (This.Db.all, Field (This, Column)));
    function Boolean_Value (This : Row; Column : Positive) return Boolean is
      (Boolean_Value (This.Db.all, Field (This, Column)));
@@ -146,7 +146,7 @@ package body Sparrow.Postgres.Queries is
 
    function Column_Count (From : Result_Reader) return Natural is (From.Result.Column_Count);
 
-   function Column_Name (From : Result_Reader; Column : Positive) return String is
+   function Column_Name (From : Result_Reader; Column : Positive) return Str is
      (Column_Name (From.Db.all, From.Result, Column));
 
    function Current (From : Result_Reader; Column : Positive) return Postgres.Field is
@@ -156,7 +156,7 @@ package body Sparrow.Postgres.Queries is
      (From.Position = 0 or else Is_Null (Current (From, Column)));
 
    --  Binary results: decode the types a page shows, and fall back to the raw bytes.
-   function Text (From : Result_Reader; Column : Positive) return UTF8_String is
+   function Text (From : Result_Reader; Column : Positive) return Str_UTF8 is
       Item : constant Postgres.Field := Current (From, Column);
       Kind : constant Type_Oid := Column_Type (From.Db.all, From.Result, Column);
    begin
@@ -167,13 +167,13 @@ package body Sparrow.Postgres.Queries is
       end if;
       case Kind is
          when Int2_Oid | Int4_Oid | Int8_Oid =>
-            return UTF8_String (Encoding.Decimal_Image (Integer_Value (From.Db.all, Item)));
+            return Str_UTF8 (Encoding.Decimal_Image (Integer_Value (From.Db.all, Item)));
          when Bool_Oid =>
             return (if Boolean_Value (From.Db.all, Item) then "true" else "false");
          when Float4_Oid | Float8_Oid =>
-            return UTF8_String (Float_Image (Float_Value (From.Db.all, Item)));
+            return Str_UTF8 (Float_Image (Float_Value (From.Db.all, Item)));
          when Timestamptz_Oid =>
-            return UTF8_String (Times.Rfc3339 (Timestamp_Value (From.Db.all, Item)));
+            return Str_UTF8 (Times.Rfc3339 (Timestamp_Value (From.Db.all, Item)));
          when others =>
             return Postgres.Text (From.Db.all, Item);
       end case;

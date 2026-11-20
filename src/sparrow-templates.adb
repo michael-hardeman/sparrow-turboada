@@ -3,6 +3,7 @@ with Ada.Streams.Stream_IO;
 with Ada.Unchecked_Deallocation;
 with Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Templates is
 
    procedure Free is new Ada.Unchecked_Deallocation (Operation_List, Operation_List_Access);
@@ -32,9 +33,9 @@ package body Sparrow.Templates is
       This.Operations (This.Operation_Total) := Item;
    end Add_Operation;
 
-   function Is_Blank (Symbol : Character) return Boolean is (Symbol in ' ' | ASCII.HT);
+   function Is_Blank (Symbol : Char) return Boolean is (Symbol in ' ' | HT);
 
-   procedure Compile (This : in out Template; Source : String; Valid : out Boolean) is
+   procedure Compile (This : in out Template; Source : Str; Valid : out Boolean) is
       Open_Sections : array (1 .. Max_Section_Depth) of Positive;   --  their operations
       Open_Tags     : array (1 .. Max_Section_Depth) of Positive;   --  where their tags start
       Open_Total    : Natural := 0;
@@ -63,11 +64,11 @@ package body Sparrow.Templates is
          return;
       end if;
 
-      This.Source := new String (1 .. Source'Length);
+      This.Source := new Str (1 .. Source'Length);
       This.Source.all := Source;
 
       declare
-         S : String renames This.Source.all;
+         S : Str renames This.Source.all;
       begin
          Position      := 1;
          Literal_First := 1;
@@ -78,10 +79,10 @@ package body Sparrow.Templates is
                declare
                   Tag_First : constant Positive := Position;
                   Triple    : constant Boolean := Position + 2 <= S'Last and then S (Position + 2) = '{';
-                  Closing   : constant String := (if Triple then "}}}" else "}}");
+                  Closing   : constant Str := (if Triple then "}}}" else "}}");
                   Inner     : constant Positive := Position + (if Triple then 3 else 2);
                   Tag_Last  : Natural := 0;   --  the last character of the closing braces
-                  Sigil     : Character := ' ';
+                  Sigil     : Char := ' ';
                   Kind      : Operation_Kind;
                   Name_First : Positive;
                   Name_Last  : Natural;
@@ -142,12 +143,12 @@ package body Sparrow.Templates is
                      After := After + 1;
                   end loop;
                   Standalone := Sigil in '#' | '^' | '/' | '!' | '>'
-                    and then (Line_First = 1 or else S (Line_First - 1) = ASCII.LF)
-                    and then (After > S'Last or else S (After) = ASCII.LF
-                              or else (S (After) = ASCII.CR and then After < S'Last
-                                       and then S (After + 1) = ASCII.LF));
+                    and then (Line_First = 1 or else S (Line_First - 1) = LF)
+                    and then (After > S'Last or else S (After) = LF
+                              or else (S (After) = CR and then After < S'Last
+                                       and then S (After + 1) = LF));
                   if Standalone then
-                     After := (if After > S'Last then After elsif S (After) = ASCII.CR then After + 2 else After + 1);
+                     After := (if After > S'Last then After elsif S (After) = CR then After + 2 else After + 1);
                      Add_Literal (Literal_First, Line_First - 1);
                   else
                      After := Tag_Last + 1;
@@ -208,12 +209,12 @@ package body Sparrow.Templates is
    ---------------------------------------------------------------------------------------------------------------
    --  rendering
 
-   procedure Append_Html_Escaped (To : in out Buffer; Text : UTF8_String) is
+   procedure Append_Html_Escaped (To : in out Buffer; Text : Str_UTF8) is
       Run_First : Positive := Text'First;   --  characters that need no escape are appended in runs
    begin
       for Position in Text'Range loop
          declare
-            Replacement : constant String :=
+            Replacement : constant Str :=
               (case Text (Position) is
                   when '&'    => "&amp;",
                   when '<'    => "&lt;",
@@ -246,14 +247,14 @@ package body Sparrow.Templates is
    --  innermost scope that has it, every further part inside the object before it.
    function Resolve
      (Data   : Data_Source'Class;
-      Source : String;
+      Source : Str;
       First  : Positive;
       Last   : Natural;
       Stack  : Scope_Stack;
       Depth  : Positive) return Resolution
    is
       --  The template compiled from UTF-8 source, and names end at ASCII delimiters: a name is UTF-8 too.
-      function Name (From, To : Natural) return UTF8_String is (UTF8_String (Source (From .. To)));
+      function Name (From, To : Natural) return Str_UTF8 is (Str_UTF8 (Source (From .. To)));
 
       Dot      : Natural := 0;
       Result   : Resolution;
@@ -308,7 +309,7 @@ package body Sparrow.Templates is
       Into    : in out Buffer;
       Nesting : Natural);
 
-   function Find (This : Library; Name : String) return Template_Access is begin
+   function Find (This : Library; Name : Str) return Template_Access is begin
       for Index in 1 .. This.Total loop
          if This.Items (Index).Name.all = Name then
             return This.Items (Index).Item;
@@ -328,7 +329,7 @@ package body Sparrow.Templates is
       Into     : in out Buffer;
       Nesting  : Natural)
    is
-      S     : String renames This.Source.all;
+      S     : Str renames This.Source.all;
       Index : Natural := From;
    begin
       while Index <= To loop
@@ -348,11 +349,11 @@ package body Sparrow.Templates is
                      case Found.Kind is
                         when Scalar =>
                            if Item.Kind = Raw_Variable then
-                              Data.Append_Value (Found.Where, UTF8_String (S (Found.First .. Found.Last)), Into);
+                              Data.Append_Value (Found.Where, Str_UTF8 (S (Found.First .. Found.Last)), Into);
                            else
-                              Data.Append_Value (Found.Where, UTF8_String (S (Found.First .. Found.Last)), Value);
+                              Data.Append_Value (Found.Where, Str_UTF8 (S (Found.First .. Found.Last)), Value);
                               --  What a data source appends is text: Append_Value takes and gives UTF-8.
-                              Append_Html_Escaped (Into, UTF8_String (Content (Value)));
+                              Append_Html_Escaped (Into, Str_UTF8 (Content (Value)));
                               Free (Value);
                            end if;
                         when True_Value =>
@@ -366,7 +367,7 @@ package body Sparrow.Templates is
                when Section_Open | Inverted_Open =>
                   declare
                      Found : constant Resolution := Resolve (Data, S, Item.First, Item.Last, Stack, Depth);
-                     Name  : constant UTF8_String := UTF8_String (S (Found.First .. Found.Last));
+                     Name  : constant Str_UTF8 := Str_UTF8 (S (Found.First .. Found.Last));
                      Count : constant Natural :=
                        (if Found.Kind in List | Object then Data.Item_Count (Found.Where, Name) else 0);
                      Empty : constant Boolean :=
@@ -434,7 +435,7 @@ package body Sparrow.Templates is
    ---------------------------------------------------------------------------------------------------------------
    --  libraries
 
-   procedure Add (This : in out Library; Name : UTF8_String; Source : String; Valid : out Boolean) is
+   procedure Add (This : in out Library; Name : Str_UTF8; Source : Str; Valid : out Boolean) is
       Item : Template_Access := new Template;
    begin
       Compile (Item.all, Source, Valid);
@@ -445,7 +446,7 @@ package body Sparrow.Templates is
       end if;
 
       for Index in 1 .. This.Total loop
-         if This.Items (Index).Name.all = String (Name) then
+         if This.Items (Index).Name.all = Str (Name) then
             Free (This.Items (Index).Item.all);
             Free (This.Items (Index).Item);
             This.Items (Index).Item := Item;
@@ -466,11 +467,11 @@ package body Sparrow.Templates is
          end;
       end if;
       This.Total := This.Total + 1;
-      This.Items (This.Total) := (Name => new String'(String (Name)), Item => Item);
+      This.Items (This.Total) := (Name => new Str'(Str (Name)), Item => Item);
    end Add;
 
    --  The whole of a file, or Read False.
-   procedure Read_File (Path : String; Into : out String_Access; Read : out Boolean) is
+   procedure Read_File (Path : Str; Into : out Ptr_Str; Read : out Boolean) is
       use Ada.Streams.Stream_IO;
       use type Ada.Directories.File_Size;
       File : File_Type;
@@ -482,9 +483,9 @@ package body Sparrow.Templates is
       if Size > Ada.Directories.File_Size (Buffers.Max_Capacity) then
          return;
       end if;
-      Into := new String (1 .. Natural (Size));
+      Into := new Str (1 .. Natural (Size));
       Open (File, In_File, Path);
-      String'Read (Stream (File), Into.all);
+      Str'Read (Stream (File), Into.all);
       Close (File);
       Read := True;
    exception
@@ -498,10 +499,10 @@ package body Sparrow.Templates is
 
    procedure Load_Directory
      (This      : in out Library;
-      Directory : String;
+      Directory : Str;
       Loaded    : out Natural;
       Failed    : out Natural;
-      Extension : String := ".mustache")
+      Extension : Str := ".mustache")
    is
       use Ada.Directories;
       Search : Search_Type;
@@ -513,9 +514,9 @@ package body Sparrow.Templates is
       while More_Entries (Search) loop
          Get_Next_Entry (Search, Found);
          declare
-            File_Name : constant String := Simple_Name (Found);
-            Name      : constant String := File_Name (File_Name'First .. File_Name'Last - Extension'Length);
-            Source    : String_Access;
+            File_Name : constant Str := Simple_Name (Found);
+            Name      : constant Str := File_Name (File_Name'First .. File_Name'Last - Extension'Length);
+            Source    : Ptr_Str;
             Read      : Boolean;
             Valid     : Boolean := False;
          begin
@@ -537,11 +538,11 @@ package body Sparrow.Templates is
          Failed := Failed + 1;   --  no such directory
    end Load_Directory;
 
-   function Contains (This : Library; Name : UTF8_String) return Boolean is (Find (This, String (Name)) /= null);
+   function Contains (This : Library; Name : Str_UTF8) return Boolean is (Find (This, Str (Name)) /= null);
 
    procedure Render
      (This  : Library;
-      Name  : String;
+      Name  : Str;
       Data  : Data_Source'Class;
       Into  : in out Buffer;
       Found : out Boolean)

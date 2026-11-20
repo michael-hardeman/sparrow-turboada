@@ -1,8 +1,8 @@
-with Ada.Strings.Fixed;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.Metrics;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Limits is
 
    use type Stores.Bucket_Store_Access;
@@ -15,7 +15,7 @@ package body Sparrow.Http.Limits is
    protected body Shard is
 
       procedure Take
-        (Key         : String;
+        (Key         : Str;
          Rate        : Long_Float;
          Burst       : Positive;
          Max_Keys    : Natural;
@@ -78,11 +78,11 @@ package body Sparrow.Http.Limits is
 
    end Shard;
 
-   function Client_Key (Request : Http_Request) return String is (Requests.Client_Address (Request));
+   function Client_Key (Request : Http_Request) return Str is (Requests.Client_Address (Request));
 
    overriding procedure Take
      (This        : in out Memory_Buckets;
-      Key         : String;
+      Key         : Str;
       Rate        : Long_Float;
       Burst       : Positive;
       Allowed     : out Boolean;
@@ -90,7 +90,7 @@ package body Sparrow.Http.Limits is
    is
       use type Ada.Containers.Hash_Type;
    begin
-      This.Shards (Natural (Ada.Strings.Hash (Key) mod Shard_Count)).Take
+      This.Shards (Natural (Hash (Key) mod Shard_Count)).Take
         (Key, Rate, Burst, (This.Max_Keys + Shard_Count - 1) / Shard_Count, Allowed, Retry_After);
    end Take;
 
@@ -114,7 +114,7 @@ package body Sparrow.Http.Limits is
    is
      (Per_Key (Rate, Burst, Client_Key'Access, Max_Keys, Store));
 
-   procedure Take (This : Limit; Key : String; Allowed : out Boolean; Retry_After : out Natural) is
+   procedure Take (This : Limit; Key : Str; Allowed : out Boolean; Retry_After : out Natural) is
    begin
       if This.Store = null then
          raise Program_Error with "a limit made without Per_Key or Per_Client";
@@ -124,7 +124,7 @@ package body Sparrow.Http.Limits is
 
    procedure Check (This : Limit; Request : Http_Request; Response : in out Http_Response; Allowed : out Boolean)
    is
-      Key         : constant String := This.Key (Request);
+      Key         : constant Str := This.Key (Request);
       Retry_After : Natural;
    begin
       if Key = "" then
@@ -134,7 +134,7 @@ package body Sparrow.Http.Limits is
       Take (This, Key, Allowed, Retry_After);
       if not Allowed then
          Metrics.Add (Refused);
-         Responses.Set_Header (Response, "Retry-After", Ada.Strings.Fixed.Trim (Retry_After'Image, Ada.Strings.Left));
+         Responses.Set_Header (Response, "Retry-After", Trim (Retry_After'Image, Left));
          Responses.Send (Response, Too_Many_Requests, "too many requests: try again later");
       end if;
    end Check;

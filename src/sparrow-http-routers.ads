@@ -11,6 +11,7 @@ with Sparrow.Buffers;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Routers is
 
    --  Short names for a handler's parameter types, so a handler package needs only "use Sparrow.Http.Routers":
@@ -57,7 +58,7 @@ package Sparrow.Http.Routers is
    procedure Add
      (This    : in out Router;
       Verb    : Method;
-      Pattern : String;
+      Pattern : Str;
       Action    : not null Handler;
       Run       : Placement := On_Worker;
       Body_Mode : Body_Handling := Buffered);
@@ -66,7 +67,7 @@ package Sparrow.Http.Routers is
    procedure Add
      (This    : in out Router;
       Verb    : Method;
-      Pattern : String;
+      Pattern : Str;
       Action    : Route_Handler'Class;
       Run       : Placement := On_Worker;
       Body_Mode : Body_Handling := Buffered);
@@ -93,7 +94,7 @@ package Sparrow.Http.Routers is
    --  The routes added, for the server's metrics and traces.
    function Route_Count (This : Router) return Natural;
    function Has_Streamed_Body (This : Router) return Boolean;
-   function Pattern (This : Router; Index : Positive) return String;
+   function Pattern (This : Router; Index : Positive) return Str;
    function Verb (This : Router; Index : Positive) return Method;
 
    procedure Free (This : in out Router);
@@ -108,7 +109,7 @@ private
 
    type Route is record
       Verb    : Method := Get;
-      Pattern : Sparrow.Buffers.String_Access;
+      Pattern : Sparrow.Buffers.Ptr_Str;
       Action  : Route_Handler_Access;
       Run     : Placement := On_Worker;
       Mode    : Body_Handling := Buffered;

@@ -1,4 +1,3 @@
-with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Sparrow.Chunked;
 with Sparrow.Encoding; use Sparrow.Encoding;
 with Sparrow.IO; use Sparrow.IO;
@@ -7,6 +6,7 @@ with Sparrow.IO.Sockets;
 with Sparrow.Times; use Sparrow.Times;
 with Sparrow.Tls;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Client is
 
    use Sparrow.Buffers;
@@ -39,29 +39,29 @@ package body Sparrow.Client is
    ---------------------------------------------------------------------------------------------------------------
    --  the request
 
-   function Is_Token (Symbol : Character) return Boolean is
+   function Is_Token (Symbol : Char) return Boolean is
      (Symbol in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9'
               | '!' | '#' | '$' | '%' | '&' | ''' | '*' | '+' | '-' | '.' | '^' | '_' | '`' | '|' | '~');
 
-   function Is_Field_Text (Text : String) return Boolean is
-     (for all Symbol of Text => (Symbol >= ' ' or else Symbol = ASCII.HT) and then Symbol /= Character'Val (127));
+   function Is_Field_Text (Text : Str) return Boolean is
+     (for all Symbol of Text => (Symbol >= ' ' or else Symbol = HT) and then Symbol /= Char'Val (127));
 
    --  The caller's header lines, each checked and ended by CRLF.
-   function Checked_Headers (Headers : String) return String is
-      Result : Unbounded_String;
+   function Checked_Headers (Headers : Str) return Str is
+      Result : Str_Unbound;
       Start  : Positive := Headers'First;
    begin
       for Index in Headers'First .. Headers'Last + 1 loop
-         if Index > Headers'Last or else Headers (Index) = ASCII.LF then
+         if Index > Headers'Last or else Headers (Index) = LF then
             declare
                Last : Natural := Index - 1;
             begin
-               if Last >= Start and then Headers (Last) = ASCII.CR then
+               if Last >= Start and then Headers (Last) = CR then
                   Last := Last - 1;
                end if;
                if Last >= Start then
                   declare
-                     Line  : String renames Headers (Start .. Last);
+                     Line  : Str renames Headers (Start .. Last);
                      Colon : Natural := 0;
                   begin
                      for Position in Line'Range loop
@@ -74,19 +74,19 @@ package body Sparrow.Client is
                        or else (for some Symbol of Line (Line'First .. Colon - 1) => not Is_Token (Symbol))
                        or else not Is_Field_Text (Line (Colon + 1 .. Line'Last))
                      then
-                        raise Request_Error with "a malformed header line: " & Line;
+                        raise Request_Error with To_String ("a malformed header line: " & Line);
                      end if;
                      declare
-                        Name : constant String := Line (Line'First .. Colon - 1);
+                        Name : constant Str := Line (Line'First .. Colon - 1);
                      begin
                         if Equal_Ignoring_Case (Name, "host") or else Equal_Ignoring_Case (Name, "content-length")
                           or else Equal_Ignoring_Case (Name, "transfer-encoding")
                           or else Equal_Ignoring_Case (Name, "connection")
                         then
-                           raise Request_Error with "the client writes the " & Name & " header itself";
+                           raise Request_Error with To_String ("the client writes the " & Name & " header itself");
                         end if;
                      end;
-                     Append (Result, Line & ASCII.CR & ASCII.LF);
+                     Append (Result, Line & CR & LF);
                   end;
                end if;
                Start := Index + 1;
@@ -96,11 +96,11 @@ package body Sparrow.Client is
       return To_String (Result);
    end Checked_Headers;
 
-   function Has_Header (Lines : String; Name : String) return Boolean is
+   function Has_Header (Lines : Str; Name : Str) return Boolean is
       Start : Positive := Lines'First;
    begin
       for Index in Lines'Range loop
-         if Lines (Index) = ASCII.LF then
+         if Lines (Index) = LF then
             if Index - Start > Name'Length and then Lines (Start + Name'Length) = ':'
               and then Equal_Ignoring_Case (Lines (Start .. Start + Name'Length - 1), Name)
             then
@@ -112,8 +112,8 @@ package body Sparrow.Client is
       return False;
    end Has_Header;
 
-   function Image (Port : Client_Wire.Port_Number) return String is
-      Text : constant String := Port'Image;
+   function Image (Port : Client_Wire.Port_Number) return Str is
+      Text : constant Str := Port'Image;
    begin
       return Text (Text'First + 1 .. Text'Last);
    end Image;
@@ -121,47 +121,47 @@ package body Sparrow.Client is
    --  Where a request goes.
    type Destination is record
       Secure : Boolean;
-      Host   : Unbounded_String;   --  without brackets
+      Host   : Str_Unbound;   --  without brackets
       Port   : Client_Wire.Port_Number;
-      Target : Unbounded_String;   --  from its '/'
-      Origin : Unbounded_String;   --  "https://host:port", to compare redirects with
-      Header : Unbounded_String;   --  the value of Host
+      Target : Str_Unbound;   --  from its '/'
+      Origin : Str_Unbound;   --  "https://host:port", to compare redirects with
+      Header : Str_Unbound;   --  the value of Host
    end record;
 
-   function Destination_Of (Url : String) return Destination is
-      Text  : constant String (1 .. Url'Length) := Url;
+   function Destination_Of (Url : Str) return Destination is
+      Text  : constant Str (1 .. Url'Length) := Url;
       Parts : constant Client_Wire.Url_Parts :=
         (if Text'Last < Positive'Last then Client_Wire.Split_Url (Text) else (Valid => False));
    begin
       if not Parts.Valid then
-         raise Request_Error with "not an http or https URL: " & Url;
+         raise Request_Error with To_String ("not an http or https URL: " & Url);
       end if;
       declare
-         Host        : constant String := Slice (Text, Parts.Host);
-         Target      : constant String := Slice (Text, Parts.Target);
+         Host        : constant Str := Slice (Text, Parts.Host);
+         Target      : constant Str := Slice (Text, Parts.Target);
          Default     : constant Client_Wire.Port_Number := (if Parts.Secure then 443 else 80);
-         Shown_Host  : constant String := (if Parts.Bracketed then "[" & Host & "]" else Host);
-         Host_Header : constant String :=
+         Shown_Host  : constant Str := (if Parts.Bracketed then "[" & Host & "]" else Host);
+         Host_Header : constant Str :=
            Shown_Host & (if Parts.Port = Default then "" else ":" & Image (Parts.Port));
       begin
          return (Secure => Parts.Secure,
-                 Host   => To_Unbounded_String (Host),
+                 Host   => To_Str_Unbound (Host),
                  Port   => Parts.Port,
-                 Target => To_Unbounded_String
+                 Target => To_Str_Unbound
                              (if Target'Length = 0 then "/" elsif Target (Target'First) = '/' then Target
                               else "/" & Target),
-                 Origin => To_Unbounded_String
+                 Origin => To_Str_Unbound
                              ((if Parts.Secure then "https://" else "http://") & Shown_Host & ":"
                               & Image (Parts.Port)),
-                 Header => To_Unbounded_String (Host_Header));
+                 Header => To_Str_Unbound (Host_Header));
       end;
    end Destination_Of;
 
    --  A redirect's Location, against the URL it answered. Dot segments are left to the server.
-   function Resolve (Location : String; Base : Destination) return String is
-      Scheme    : constant String := (if Base.Secure then "https:" else "http:");
-      Origin    : constant String := Scheme & "//" & To_String (Base.Header);
-      Target    : constant String := To_String (Base.Target);
+   function Resolve (Location : Str; Base : Destination) return Str is
+      Scheme    : constant Str := (if Base.Secure then "https:" else "http:");
+      Origin    : constant Str := Scheme & "//" & To_String (Base.Header);
+      Target    : constant Str := To_String (Base.Target);
       Path_Last : Natural := Target'Last;   --  before the query
       Slash     : Natural := Target'First;  --  the path's last '/'
       Colon     : Natural := 0;             --  the end of Location's scheme, if it has one
@@ -218,12 +218,12 @@ package body Sparrow.Client is
    end Close;
 
    --  The time left before Deadline, at least 1 ms; Request_Error when it has passed.
-   function Time_Left (Deadline : Milliseconds; What : String) return Milliseconds is
+   function Time_Left (Deadline : Milliseconds; What : Str) return Milliseconds is
       Now : Milliseconds;
    begin
       IO.Process.Read_Monotonic (Now);
       if Now >= Deadline then
-         raise Request_Error with What & ": the time ran out";
+         raise Request_Error with To_String (What & ": the time ran out");
       end if;
       return Milliseconds'Min (Deadline - Now, 3_600_000);
    end Time_Left;
@@ -235,7 +235,7 @@ package body Sparrow.Client is
       Using    : Settings;
       Deadline : Milliseconds)
    is
-      Host      : constant String := To_String (Where.Host);
+      Host      : constant Str := To_String (Where.Host);
       Addresses : IO.Sockets.Address_List (1 .. Max_Addresses);
       Found     : Natural;
       Failure   : Error := No_Error;
@@ -250,7 +250,7 @@ package body Sparrow.Client is
       end if;
       IO.Sockets.Resolve_All (Host, Addresses, Found);
       if Found = 0 then
-         raise Request_Error with Host & ": the host name does not resolve";
+         raise Request_Error with To_String (Host & ": the host name does not resolve");
       end if;
       for Address of Addresses (1 .. Found) loop
          IO.Sockets.Connect (Address, IO.Sockets.Port_Number (Where.Port), This.Socket, Failure, Timeout => Limit);
@@ -276,12 +276,12 @@ package body Sparrow.Client is
       IO.Sockets.Set_Timeout (This.Socket, Time_Left (Deadline, Host));
    end Open;
 
-   procedure Write (This : in out Connection; Data : String; Deadline : Milliseconds) is
+   procedure Write (This : in out Connection; Data : Str; Deadline : Milliseconds) is
       Sent : Natural := 0;
    begin
       while Sent < Data'Length loop
          declare
-            Rest : String renames Data (Data'First + Sent .. Data'Last);
+            Rest : Str renames Data (Data'First + Sent .. Data'Last);
          begin
             if This.Secure then
                declare
@@ -291,8 +291,8 @@ package body Sparrow.Client is
                   Tls.Send (This.Session, Rest, Count, Result);
                   if Result /= Tls.Done then
                      raise Request_Error with
-                       (if Result in Tls.Want_Read | Tls.Want_Write then "sending timed out"
-                        else "sending failed: " & Tls.Last_Failure (This.Session));
+                       To_String ((if Result in Tls.Want_Read | Tls.Want_Write then "sending timed out"
+                        else "sending failed: " & Tls.Last_Failure (This.Session)));
                   end if;
                   Sent := Sent + Count;
                end;
@@ -304,8 +304,8 @@ package body Sparrow.Client is
                   IO.Sockets.Send (This.Socket, Rest, Count, Failure);
                   if Count < 0 and then Failure.Kind /= Interrupted then
                      raise Request_Error with
-                       (if Failure.Kind in Would_Block | Timed_Out then "sending timed out"
-                        else "sending failed: " & Message (Failure));
+                       To_String ((if Failure.Kind in Would_Block | Timed_Out then "sending timed out"
+                        else "sending failed: " & Message (Failure)));
                   end if;
                   Sent := Sent + Integer'Max (Count, 0);
                end;
@@ -327,7 +327,7 @@ package body Sparrow.Client is
       end if;
       loop
          declare
-            Room : String renames Input.Data (Input.Length + 1 .. Capacity (Input));
+            Room : Str renames Input.Data (Input.Length + 1 .. Capacity (Input));
          begin
             if This.Secure then
                declare
@@ -344,7 +344,7 @@ package body Sparrow.Client is
                      when Tls.Want_Read | Tls.Want_Write =>
                         raise Request_Error with "the time ran out waiting for the answer";
                      when Tls.Failed =>
-                        raise Request_Error with "receiving failed: " & Tls.Last_Failure (This.Session);
+                        raise Request_Error with To_String ("receiving failed: " & Tls.Last_Failure (This.Session));
                   end case;
                end;
             else
@@ -360,8 +360,8 @@ package body Sparrow.Client is
                      return False;
                   elsif Failure.Kind /= Interrupted then
                      raise Request_Error with
-                       (if Failure.Kind in Would_Block | Timed_Out then "the time ran out waiting for the answer"
-                        else "receiving failed: " & Message (Failure));
+                       To_String ((if Failure.Kind in Would_Block | Timed_Out then "the time ran out waiting for the answer"
+                        else "receiving failed: " & Message (Failure)));
                   end if;
                end;
             end if;
@@ -373,9 +373,9 @@ package body Sparrow.Client is
    --  one exchange
 
    procedure Exchange
-     (Method   : String;
+     (Method   : Str;
       Where    : Destination;
-      Request  : String;
+      Request  : Str;
       Answer   : in out Response;
       Trust    : Tls.Context;
       Using    : Settings;
@@ -401,8 +401,8 @@ package body Sparrow.Client is
             when Client_Wire.Incomplete =>
                if not Read_More (Link, Input, Deadline) then
                   raise Request_Error with
-                    (if Input.Length = 0 then "the server closed the connection without answering"
-                     else "the answer's head is cut short");
+                    To_String ((if Input.Length = 0 then "the server closed the connection without answering"
+                     else "the answer's head is cut short"));
                end if;
             when Client_Wire.Complete =>
                if Head.Status = 101 then
@@ -451,8 +451,8 @@ package body Sparrow.Client is
             declare
                --  Framing bounds the work, not the memory: even chunks of one byte stay under it.
                Framing  : constant Natural :=
-                 Natural (Long_Long_Integer'Min (8 * Long_Long_Integer (Using.Max_Response) + 65_536,
-                                                 Long_Long_Integer (Natural'Last)));
+                 Natural (Long'Min (8 * Long (Using.Max_Response) + 65_536,
+                                                 Long (Natural'Last)));
                Chunks   : Chunked.Decoder := Chunked.New_Decoder (Chunked.Body_Size (Using.Max_Response), Framing);
                Consumed : Natural;
                Part     : Span;
@@ -493,17 +493,17 @@ package body Sparrow.Client is
 
    function Status (This : Response) return Natural is (This.Status);
    function Version (This : Response) return Natural is (This.Version);
-   function Content (This : Response) return String is (Buffers.Content (This.Content));
+   function Content (This : Response) return Str is (Buffers.Content (This.Content));
 
-   function Header (This : Response; Name : String) return String is
+   function Header (This : Response; Name : Str) return Str is
    begin
       if This.Parsed.Outcome /= Client_Wire.Complete then
          return "";
       end if;
       declare
-         Head  : constant String := Buffers.Content (This.Head);
+         Head  : constant Str := Buffers.Content (This.Head);
          Value : constant Span := Client_Wire.Header_Value (Head, This.Parsed, Name);
-         Found : constant String (1 .. Length (Value)) := Slice (Head, Value);
+         Found : constant Str (1 .. Length (Value)) := Slice (Head, Value);
       begin
          return Found;
       end;
@@ -515,39 +515,39 @@ package body Sparrow.Client is
    end Finalize;
 
    procedure Send
-     (Method     : String;
-      Url        : String;
+     (Method     : Str;
+      Url        : Str;
       Answer     : out Response;
-      Content    : String := "";
-      Media_Type : String := "application/json";
-      Headers    : String := "";
+      Content    : Str := "";
+      Media_Type : Str := "application/json";
+      Headers    : Str := "";
       Using      : Settings := Default_Settings)
    is
       Started     : Milliseconds;
       Deadline    : Milliseconds;
       Own_Trust   : Tls.Context;
-      Lines       : constant String := Checked_Headers (Headers);
-      Verb        : Unbounded_String := To_Unbounded_String (Method);
-      Payload     : Unbounded_String := To_Unbounded_String (Content);
+      Lines       : constant Str := Checked_Headers (Headers);
+      Verb        : Str_Unbound := To_Str_Unbound (Method);
+      Payload     : Str_Unbound := To_Str_Unbound (Content);
       Where       : Destination := Destination_Of (Url);
       First_Where : constant Destination := Where;
 
-      function Request return String is
-         Verb_Text    : constant String := To_String (Verb);
-         Content_Text : constant String := To_String (Payload);
+      function Request return Str is
+         Verb_Text    : constant Str := To_String (Verb);
+         Content_Text : constant Str := To_String (Payload);
          Same_Origin  : constant Boolean := Where.Origin = First_Where.Origin;
-         Own_Lines    : constant String := (if Same_Origin then Lines else "");
+         Own_Lines    : constant Str := (if Same_Origin then Lines else "");
       begin
-         return Verb_Text & " " & To_String (Where.Target) & " HTTP/1.1" & ASCII.CR & ASCII.LF
-           & "Host: " & To_String (Where.Header) & ASCII.CR & ASCII.LF
-           & (if Has_Header (Own_Lines, "user-agent") then "" else "User-Agent: Sparrow" & ASCII.CR & ASCII.LF)
-           & (if Has_Header (Own_Lines, "accept") then "" else "Accept: */*" & ASCII.CR & ASCII.LF)
-           & (if Content_Text'Length > 0 then "Content-Type: " & Media_Type & ASCII.CR & ASCII.LF else "")
+         return Verb_Text & " " & To_String (Where.Target) & " HTTP/1.1" & CR & LF
+           & "Host: " & To_String (Where.Header) & CR & LF
+           & (if Has_Header (Own_Lines, "user-agent") then "" else "User-Agent: Sparrow" & CR & LF)
+           & (if Has_Header (Own_Lines, "accept") then "" else "Accept: */*" & CR & LF)
+           & (if Content_Text'Length > 0 then "Content-Type: " & Media_Type & CR & LF else "")
            & (if Content_Text'Length > 0 or else Verb_Text in "POST" | "PUT" | "PATCH"
-              then "Content-Length:" & Content_Text'Length'Image & ASCII.CR & ASCII.LF else "")
-           & "Connection: close" & ASCII.CR & ASCII.LF
+              then "Content-Length:" & Content_Text'Length'Image & CR & LF else "")
+           & "Connection: close" & CR & LF
            & Own_Lines
-           & ASCII.CR & ASCII.LF
+           & CR & LF
            & Content_Text;
       end Request;
 
@@ -563,7 +563,7 @@ package body Sparrow.Client is
       Answer.Version := 0;
       Answer.Parsed  := (Outcome => Client_Wire.Incomplete);
       if Method'Length = 0 or else (for some Symbol of Method => not Is_Token (Symbol)) then
-         raise Request_Error with "not a method: " & Method;
+         raise Request_Error with To_String ("not a method: " & Method);
       elsif not Is_Field_Text (Media_Type) then
          raise Request_Error with "a malformed media type";
       end if;
@@ -572,7 +572,7 @@ package body Sparrow.Client is
       if Using.Trust_File /= null then
          Tls.Open_Client (Own_Trust, Trust_File => Using.Trust_File.all);
          if not Tls.Is_Open (Own_Trust) then
-            raise Request_Error with "TLS: " & Tls.Last_Failure (Own_Trust);
+            raise Request_Error with To_String ("TLS: " & Tls.Last_Failure (Own_Trust));
          end if;
       end if;
 
@@ -583,7 +583,7 @@ package body Sparrow.Client is
             begin
                Trust_Opening.Open (Opened);
                if not Opened then
-                  raise Request_Error with "TLS: " & Tls.Last_Failure (System_Trust);
+                  raise Request_Error with To_String ("TLS: " & Tls.Last_Failure (System_Trust));
                end if;
             end;
          end if;
@@ -595,13 +595,13 @@ package body Sparrow.Client is
          end if;
          exit when not Using.Follow_Redirects or else Answer.Status not in 301 | 302 | 303 | 307 | 308;
          declare
-            Location : constant String := Header (Answer, "Location");
+            Location : constant Str := Header (Answer, "Location");
          begin
             exit when Location = "" or else Hop = Max_Redirects;
             Where := Destination_Of (Resolve (Location, Where));
             if Answer.Status in 301 | 302 | 303 and then To_String (Verb) /= "HEAD" then
-               Verb    := To_Unbounded_String ("GET");
-               Payload := Null_Unbounded_String;
+               Verb    := To_Str_Unbound ("GET");
+               Payload := Null_Str_Unbound;
             end if;
          end;
       end loop;
@@ -613,28 +613,28 @@ package body Sparrow.Client is
    end Send;
 
    procedure Get
-     (Url      : String;
+     (Url      : Str;
       Answer   : out Response;
-      Headers  : String := "";
+      Headers  : Str := "";
       Using    : Settings := Default_Settings)
    is begin
       Send ("GET", Url, Answer, Headers => Headers, Using => Using);
    end Get;
 
    procedure Post
-     (Url        : String;
-      Content    : String;
+     (Url        : Str;
+      Content    : Str;
       Answer     : out Response;
-      Media_Type : String := "application/json";
-      Headers    : String := "";
+      Media_Type : Str := "application/json";
+      Headers    : Str := "";
       Using      : Settings := Default_Settings)
    is begin
       Send ("POST", Url, Answer, Content, Media_Type, Headers, Using);
    end Post;
 
-   function Url_Encode (Text : String) return String is
-      Hex    : constant String := "0123456789ABCDEF";
-      Result : String (1 .. Text'Length * 3);
+   function Url_Encode (Text : Str) return Str is
+      Hex    : constant Str := "0123456789ABCDEF";
+      Result : Str (1 .. Text'Length * 3);
       Last   : Natural := 0;
    begin
       for Symbol of Text loop
@@ -643,7 +643,7 @@ package body Sparrow.Client is
             Result (Last) := Symbol;
          else
             Result (Last + 1 .. Last + 3) :=
-              ('%', Hex (Character'Pos (Symbol) / 16 + 1), Hex (Character'Pos (Symbol) mod 16 + 1));
+              ('%', Hex (Char'Pos (Symbol) / 16 + 1), Hex (Char'Pos (Symbol) mod 16 + 1));
             Last := Last + 3;
          end if;
       end loop;

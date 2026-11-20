@@ -1,6 +1,7 @@
 --  A few connections to one server, lent to one task at a time: for the tables and stores that every worker
 --  shares (Sessions, Limits). Connections open as first needed.
-private package Sparrow.Valkey.Pools is
+with Sparrow.Strings; use Sparrow.Strings;
+package Sparrow.Valkey.Pools is
 
    type Pool (Size : Positive) is limited private;
    type Pool_Access is access Pool;

@@ -9,8 +9,8 @@
 --  Requests are signed with AWS Signature Version 4 (Sparrow.S3.Signatures) and made with sparrow_client, so
 --  every call blocks: run handlers that use a bucket on workers.
 with Sparrow.Client;
-private with Ada.Strings.Unbounded;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.S3 is
 
    --  The store refused a request: the message is its error code and message ("NoSuchKey: The specified key
@@ -23,55 +23,55 @@ package Sparrow.S3 is
    --  amazonaws.com the bucket goes in the host name (virtual-hosted style); elsewhere in the path, as other
    --  stores expect. Session_Token: for temporary credentials, "" otherwise.
    function Bucket_At
-     (Endpoint      : String;
-      Region        : String;
-      Name          : String;
-      Access_Key    : String;
-      Secret_Key    : String;
-      Session_Token : String := "";
+     (Endpoint      : Str;
+      Region        : Str;
+      Name          : Str;
+      Access_Key    : Str;
+      Secret_Key    : Str;
+      Session_Token : Str := "";
       Using         : Client.Settings := Client.Default_Settings) return Bucket;
 
    --  The same from AWS's variables: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, AWS_REGION
    --  (else us-east-1), and AWS_ENDPOINT_URL_S3 or AWS_ENDPOINT_URL (else AWS in that region).
    --  Constraint_Error when the keys are missing.
-   function Bucket_From_Environment (Name : String) return Bucket;
+   function Bucket_From_Environment (Name : Str) return Bucket;
 
    --  Store Content under Key, replacing what was there.
    procedure Put
      (Where      : Bucket;
-      Key        : String;
-      Content    : String;
-      Media_Type : String := "application/octet-stream");
+      Key        : Str;
+      Content    : Str;
+      Media_Type : Str := "application/octet-stream");
 
    --  The object under Key: S3_Error ("NoSuchKey: ...") when there is none.
-   function Get (Where : Bucket; Key : String) return String;
+   function Get (Where : Bucket; Key : Str) return Str;
 
-   function Exists (Where : Bucket; Key : String) return Boolean;
+   function Exists (Where : Bucket; Key : Str) return Boolean;
 
    --  The size in bytes of the object under Key, or -1 when there is none (one HEAD request, as Exists).
-   function Size (Where : Bucket; Key : String) return Long_Long_Integer;
+   function Size (Where : Bucket; Key : Str) return Long;
 
    --  Delete Key; deleting what is not there is not an error.
-   procedure Delete (Where : Bucket; Key : String);
+   procedure Delete (Where : Bucket; Key : Str);
 
    --  A URL that lets whoever holds it GET Key, or PUT it, for Lifetime seconds (at most a week), without the
    --  keys. For a PUT URL, the uploader must send exactly Media_Type as Content-Type.
-   function Presigned_Get (Where : Bucket; Key : String; Lifetime : Positive := 900) return String;
+   function Presigned_Get (Where : Bucket; Key : Str; Lifetime : Positive := 900) return Str;
    function Presigned_Put
-     (Where : Bucket; Key : String; Media_Type : String := ""; Lifetime : Positive := 900) return String;
+     (Where : Bucket; Key : Str; Media_Type : Str := ""; Lifetime : Positive := 900) return Str;
 
 private
 
-   use Ada.Strings.Unbounded;
+   use Strings;
 
    type Bucket is record
-      Scheme        : Unbounded_String;   --  "https://"
-      Host          : Unbounded_String;   --  with the port when it is not the scheme's, and the bucket when virtual
-      Base_Path     : Unbounded_String;   --  "/bucket" in path style, "" otherwise
-      Region        : Unbounded_String;
-      Access_Key    : Unbounded_String;
-      Secret_Key    : Unbounded_String;
-      Session_Token : Unbounded_String;
+      Scheme        : Str_Unbound;   --  "https://"
+      Host          : Str_Unbound;   --  with the port when it is not the scheme's, and the bucket when virtual
+      Base_Path     : Str_Unbound;   --  "/bucket" in path style, "" otherwise
+      Region        : Str_Unbound;
+      Access_Key    : Str_Unbound;
+      Secret_Key    : Str_Unbound;
+      Session_Token : Str_Unbound;
       Using         : Client.Settings;
    end record;
 

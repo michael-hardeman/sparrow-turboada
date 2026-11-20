@@ -1,12 +1,12 @@
-with Ada.Environment_Variables;
-with GNAT.OS_Lib;
+with Ada.Unchecked_Conversion;
 with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
 with Sparrow.IO.Platform; use Sparrow.IO.Platform;
 with Sparrow.IO.Posix; use Sparrow.IO.Posix;
-with System.Multiprocessors;
-with System.Storage_Elements;
+with Sparrow.OS;
+with System;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.IO.Process is
 
    type Time_Spec is record
@@ -26,6 +26,9 @@ package body Sparrow.IO.Process is
    function C_Setrlimit (Resource : int; Limit : access Resource_Limit) return int
       with Import, Convention => C, External_Name => "setrlimit";
    SIG_IGN : constant := 1;
+
+   type Address_Word is mod 2 ** 64;
+   function To_Address is new Ada.Unchecked_Conversion (Address_Word, System.Address);
 
    function Read (Clock : int) return Time_Spec is
       Time : aliased Time_Spec := (0, 0);
@@ -80,31 +83,29 @@ package body Sparrow.IO.Process is
    -- Environment --
    -----------------
 
-   function Environment (Name : String) return Environment_Text is
+   function Environment (Name : Str) return Environment_Text is
      (Environment (Name, Default => ""));
 
    --  Text, at most 64 KiB of it, indexed from 1.
-   function Normalized (Text : String) return Environment_Text is
+   function Normalized (Text : Str) return Environment_Text is
       Kept : constant Natural := Natural'Min (Text'Length, 65_536);
-      Copy : constant String (1 .. Kept) := Text (Text'First .. Text'First + Kept - 1);
+      Copy : constant Str (1 .. Kept) := Text (Text'First .. Text'First + Kept - 1);
    begin
       return Copy;
    end Normalized;
 
-   function Environment (Name : String; Default : String) return Environment_Text is begin
-      if Name'Length = 0 or else not Ada.Environment_Variables.Exists (Name)
-        or else Ada.Environment_Variables.Value (Name)'Length = 0
-      then
+   function Environment (Name : Str; Default : Str) return Environment_Text is begin
+      if Name'Length = 0 or else OS.Variable (Name)'Length = 0 then
          return Normalized (Default);
       end if;
-      return Normalized (Ada.Environment_Variables.Value (Name));
+      return Normalized (OS.Variable (Name));
    end Environment;
 
    ---------------------
    -- Processor_Count --
    ---------------------
 
-   function Processor_Count return Positive is (Positive (System.Multiprocessors.Number_Of_CPUs));
+   function Processor_Count return Positive is (OS.Processor_Count);
 
    ------------------------
    -- Prepare_Networking --
@@ -113,7 +114,7 @@ package body Sparrow.IO.Process is
    procedure Prepare_Networking (Ready : out Boolean) is
       Previous : System.Address;
    begin
-      Previous := C_Signal (SIGPIPE, System.Storage_Elements.To_Address (SIG_IGN));
+      Previous := C_Signal (SIGPIPE, To_Address (SIG_IGN));
       Ready := True;
    end Prepare_Networking;
 
@@ -143,14 +144,14 @@ package body Sparrow.IO.Process is
    -- Log --
    ---------
 
-   procedure Log (Message : String) is
-      Line    : constant String := Message & ASCII.LF;
+   procedure Log (Message : Str) is
+      Line    : constant Str := Message & LF;
       Written : long;
    begin
       Written := C_Write (2, Line (Line'First)'Address, size_t (Line'Length));   --  one write: the line stays whole
    end Log;
 
-   procedure Write_Error (Data : String) is
+   procedure Write_Error (Data : Str) is
       Next    : Natural := Data'First;
       Written : long;
    begin
@@ -171,7 +172,7 @@ package body Sparrow.IO.Process is
    ----------
 
    procedure Stop (Code : Integer) is begin
-      GNAT.OS_Lib.OS_Exit (Code);
+      OS.Quit (Code);
    end Stop;
 
 end Sparrow.IO.Process;

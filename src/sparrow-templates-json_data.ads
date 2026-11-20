@@ -5,6 +5,7 @@
 --     Render (Pages, "article", Data, Response.Content, Found);
 with Sparrow.Json;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Templates.Json_Data is
 
    type Json_Source (Document : not null access constant Json.Document) is limited new Data_Source with record
@@ -12,9 +13,9 @@ package Sparrow.Templates.Json_Data is
    end record;
 
    overriding function Top (This : Json_Source) return Scope is (Scope (This.Start));
-   overriding function Kind_Of (This : Json_Source; Within : Scope; Name : UTF8_String) return Value_Kind;
-   overriding procedure Append_Value (This : Json_Source; Within : Scope; Name : UTF8_String; To : in out Buffer);
-   overriding function Item_Count (This : Json_Source; Within : Scope; Name : UTF8_String) return Natural;
-   overriding function Item (This : Json_Source; Within : Scope; Name : UTF8_String; Index : Positive) return Scope;
+   overriding function Kind_Of (This : Json_Source; Within : Scope; Name : Str_UTF8) return Value_Kind;
+   overriding procedure Append_Value (This : Json_Source; Within : Scope; Name : Str_UTF8; To : in out Buffer);
+   overriding function Item_Count (This : Json_Source; Within : Scope; Name : Str_UTF8) return Natural;
+   overriding function Item (This : Json_Source; Within : Scope; Name : Str_UTF8; Index : Positive) return Scope;
 
 end Sparrow.Templates.Json_Data;

@@ -4,11 +4,12 @@ with Interfaces; use Interfaces;
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Deflate;
 
-private package Sparrow.Http.Compression.Pool is
+with Sparrow.Strings; use Sparrow.Strings;
+package Sparrow.Http.Compression.Pool is
 
    type Compressor is record
       Work   : Deflate.State;
-      Output : String_Access;     --  grown to the largest response compressed with it
+      Output : Ptr_Str;     --  grown to the largest response compressed with it
       Seed   : Unsigned_64 := 0;  --  xorshift state for the padding, seeded from the system's random source
    end record;
 

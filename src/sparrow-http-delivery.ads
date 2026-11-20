@@ -10,7 +10,8 @@ with Sparrow.Http.Responses;
 with Sparrow.Http.Routers;
 with Sparrow.IO.Events;
 
-private package Sparrow.Http.Delivery is
+with Sparrow.Strings; use Sparrow.Strings;
+package Sparrow.Http.Delivery is
 
    subtype Reactor_Index is Positive;
 
@@ -85,7 +86,7 @@ private package Sparrow.Http.Delivery is
    procedure On_Message
      (This    : Endpoint_Handlers;
       Socket  : Connection_Id;
-      Message : String;
+      Message : Str;
       Binary  : Boolean;
       Context : Call_Context) is abstract;
    procedure On_Close (This : Endpoint_Handlers; Socket : Connection_Id) is abstract;
@@ -121,7 +122,7 @@ private package Sparrow.Http.Delivery is
       --  HTTP/2).
       procedure Open (Generation : Natural; Stream : Natural := 0);
       --  As much of Data as fits; when not all, the next Take that makes room says so (Wanted_More).
-      procedure Put (Data : String; Taken : out Natural);
+      procedure Put (Data : Str; Taken : out Natural);
       procedure Finish;                      --  the body is complete: Take reports the end once it is drained
       procedure Break (Status : Status_Code);   --  the client left (Client_Closed) or sent a bad or too long body
 
@@ -130,13 +131,13 @@ private package Sparrow.Http.Delivery is
       entry Take
         (Generation  : Natural;
          Stream      : Natural;
-         Into        : out String;
+         Into        : out Str;
          Last        : out Natural;
          State       : out Pipe_State;
          Status      : out Status_Code;
          Wanted_More : out Boolean);
    private
-      Data        : String (1 .. Pipe_Capacity);
+      Data        : Str (1 .. Pipe_Capacity);
       First       : Positive := 1;   --  the oldest byte; the bytes wrap round
       Length      : Natural := 0;
       Current     : Pipe_State := Broken;

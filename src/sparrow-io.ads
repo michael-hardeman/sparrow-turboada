@@ -8,6 +8,7 @@
 --  never reports more bytes than the buffer holds), and the system's state is one external abstract state,
 --  synchronized (every task may use it: the kernel serializes what it must). The bodies are thin system calls
 --  outside SPARK. Nothing here raises: failures come back as values.
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.IO
 is
 
@@ -40,7 +41,7 @@ is
    function Succeeded (Result : Error) return Boolean is (Result.Kind = None);
 
    --  The system's description of Result, for the log.
-   function Message (Result : Error) return String;
+   function Message (Result : Error) return Str;
 
    procedure Close (Item : Descriptor);
 

@@ -1,6 +1,4 @@
 with Ada.Exceptions;
-with Ada.Strings.Fixed;
-with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Unchecked_Deallocation;
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Client;
@@ -12,6 +10,7 @@ with Sparrow.Json.Builders; use Sparrow.Json.Builders;
 with Sparrow.Logs;
 with Sparrow.Metrics;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Open_Telemetry is
 
    Exported : constant Metrics.Counter :=
@@ -24,9 +23,9 @@ package body Sparrow.Open_Telemetry is
                           Metrics.Label ("reason", "send_failed"));
 
    --  What Start was given; read by the sender task, written only while none runs.
-   Service_Name : Unbounded_String;
-   Url          : Unbounded_String;
-   Header_Lines : Unbounded_String;
+   Service_Name : Str_Unbound;
+   Url          : Str_Unbound;
+   Header_Lines : Str_Unbound;
 
    type Span_Array is array (Positive range <>) of Finished_Span;
    type Span_Array_Access is access Span_Array;
@@ -131,45 +130,45 @@ package body Sparrow.Open_Telemetry is
    ---------------------------------------------------------------------------------------------------------------
    --  OTLP/JSON (opentelemetry-proto, trace/v1): ids in hex, times and integers as decimal strings
 
-   function Image (Value : Long_Long_Integer) return String is
-      Text : constant String := Value'Image;
+   function Image (Value : Long) return Str is
+      Text : constant Str := Value'Image;
    begin
       return Text (Text'First + 1 .. Text'Last);
    end Image;
 
-   procedure Attribute (Json : in out Builder; Name : String; Text : String) is begin
+   procedure Attribute (Json : in out Builder; Name : Str; Text : Str) is begin
       Json.Begin_Object;
-      Json.Member ("key", UTF8_String (Name));
+      Json.Member ("key", Str_UTF8 (Name));
       Json.Key ("value");
       Json.Begin_Object;
-      Json.Member ("stringValue", UTF8_String (Text));
+      Json.Member ("stringValue", Str_UTF8 (Text));
       Json.End_Object;
       Json.End_Object;
    end Attribute;
 
-   procedure Attribute (Json : in out Builder; Name : String; Number : Long_Long_Integer) is begin
+   procedure Attribute (Json : in out Builder; Name : Str; Number : Long) is begin
       Json.Begin_Object;
-      Json.Member ("key", UTF8_String (Name));
+      Json.Member ("key", Str_UTF8 (Name));
       Json.Key ("value");
       Json.Begin_Object;
-      Json.Member ("intValue", UTF8_String (Image (Number)));
+      Json.Member ("intValue", Str_UTF8 (Image (Number)));
       Json.End_Object;
       Json.End_Object;
    end Attribute;
 
    procedure Write_Span (Json : in out Builder; Item : Finished_Span) is
-      Parent : constant String := Http.Log.Parent_Id (Item.Trace);
+      Parent : constant Str := Http.Log.Parent_Id (Item.Trace);
    begin
       Json.Begin_Object;
-      Json.Member ("traceId", UTF8_String (Http.Log.Trace_Id (Item.Trace)));
-      Json.Member ("spanId", UTF8_String (Http.Log.Span_Id (Item.Trace)));
+      Json.Member ("traceId", Str_UTF8 (Http.Log.Trace_Id (Item.Trace)));
+      Json.Member ("spanId", Str_UTF8 (Http.Log.Span_Id (Item.Trace)));
       if Parent /= (Parent'Range => '0') then
-         Json.Member ("parentSpanId", UTF8_String (Parent));
+         Json.Member ("parentSpanId", Str_UTF8 (Parent));
       end if;
-      Json.Member ("name", UTF8_String (Item.Name (1 .. Item.Name_Length)));
-      Json.Member ("kind", Long_Long_Integer (if Item.Kind = Server then 2 else 1));   --  SERVER, INTERNAL
-      Json.Member ("startTimeUnixNano", UTF8_String (Image (Long_Long_Integer (Item.Started))));
-      Json.Member ("endTimeUnixNano", UTF8_String (Image (Long_Long_Integer (Item.Ended))));
+      Json.Member ("name", Str_UTF8 (Item.Name (1 .. Item.Name_Length)));
+      Json.Member ("kind", Long (if Item.Kind = Server then 2 else 1));   --  SERVER, INTERNAL
+      Json.Member ("startTimeUnixNano", Str_UTF8 (Image (Long (Item.Started))));
+      Json.Member ("endTimeUnixNano", Str_UTF8 (Image (Long (Item.Ended))));
       Json.Key ("attributes");
       Json.Begin_Array;
       if Item.Kind = Server then
@@ -178,13 +177,13 @@ package body Sparrow.Open_Telemetry is
             Attribute (Json, "http.route", Item.Route (1 .. Item.Route_Length));
          end if;
          Attribute (Json, "url.path", Item.Path (1 .. Item.Path_Length));
-         Attribute (Json, "http.response.status_code", Long_Long_Integer (Item.Status));
+         Attribute (Json, "http.response.status_code", Long (Item.Status));
       end if;
       Json.End_Array;
       if Item.Failed then
          Json.Key ("status");
          Json.Begin_Object;
-         Json.Member ("code", Long_Long_Integer'(2));   --  STATUS_CODE_ERROR
+         Json.Member ("code", Long'(2));   --  STATUS_CODE_ERROR
          Json.End_Object;
       end if;
       Json.End_Object;
@@ -234,17 +233,17 @@ package body Sparrow.Open_Telemetry is
    procedure Send (Items : Span_Array) is
       Text    : aliased Buffer;
       Answer  : Client.Response;
-      Problem : Unbounded_String;
+      Problem : Str_Unbound;
    begin
       Write_Request (Text, Items);
       begin
          Client.Post (To_String (Url), Content (Text), Answer, Headers => To_String (Header_Lines));
          if Client.Status (Answer) not in 200 .. 299 then
-            Problem := To_Unbounded_String ("the collector answered" & Client.Status (Answer)'Image);
+            Problem := To_Str_Unbound ("the collector answered" & Client.Status (Answer)'Image);
          end if;
       exception
          when Occurrence : others =>
-            Problem := To_Unbounded_String (Ada.Exceptions.Exception_Message (Occurrence));
+            Problem := To_Str_Unbound (Ada.Exceptions.Exception_Message (Occurrence));
       end;
       Free (Text);
 
@@ -304,47 +303,47 @@ package body Sparrow.Open_Telemetry is
    ---------------------------------------------------------------------------------------------------------------
 
    procedure Start
-     (Service      : String;
-      Endpoint     : String := Default_Endpoint;
+     (Service      : Str;
+      Endpoint     : Str := Default_Endpoint;
       Sample_Ratio : Long_Float := 1.0;
-      Headers      : String := "";
+      Headers      : Str := "";
       Queue_Limit  : Positive := 4096;
       Batch_Size   : Positive := 512)
    is begin
       Stop;
-      Service_Name := To_Unbounded_String (Service);
-      Url          := To_Unbounded_String (Endpoint);
-      Header_Lines := To_Unbounded_String (Headers);
+      Service_Name := To_Str_Unbound (Service);
+      Url          := To_Str_Unbound (Endpoint);
+      Header_Lines := To_Str_Unbound (Headers);
       Batch_Length := Batch_Size;
       Queue.Open (Queue_Limit, Batch_Size);
       Running := new Sender;
       Http.Spans.Set_Exporter (Enqueue'Access, Sample_Ratio);
    end Start;
 
-   function Header_Lines_Of (Setting : String) return String is
-      Result : Unbounded_String;
+   function Header_Lines_Of (Setting : Str) return Str is
+      Result : Str_Unbound;
       First  : Positive := Setting'First;
    begin
       while First <= Setting'Last loop
          declare
-            Comma : constant Natural := Ada.Strings.Fixed.Index (Setting (First .. Setting'Last), ",");
+            Comma : constant Natural := Index (Setting (First .. Setting'Last), ",");
             Last  : constant Natural := (if Comma = 0 then Setting'Last else Comma - 1);
-            Pair  : String renames Setting (First .. Last);
-            Equal : constant Natural := Ada.Strings.Fixed.Index (Pair, "=");
+            Pair  : Str renames Setting (First .. Last);
+            Equal : constant Natural := Index (Pair, "=");
          begin
             if Equal > 0 then
                declare
-                  use Ada.Strings;
-                  Name    : constant String := Fixed.Trim (Pair (Pair'First .. Equal - 1), Both);
-                  Encoded : constant String := Fixed.Trim (Pair (Equal + 1 .. Pair'Last), Both);
-                  Value   : String (1 .. Encoded'Length + 1);
+                  use Strings;
+                  Name    : constant Str := Fixed.Trim (Pair (Pair'First .. Equal - 1), Both);
+                  Encoded : constant Str := Fixed.Trim (Pair (Equal + 1 .. Pair'Last), Both);
+                  Value   : Str (1 .. Encoded'Length + 1);
                   Final   : Natural;
                   Valid   : Boolean;
                begin
                   Encoding.Percent_Decode (Encoded, Value, Final, Valid);
                   if Valid and then Name'Length > 0 then
                      if Length (Result) > 0 then
-                        Append (Result, ASCII.LF);
+                        Append (Result, LF);
                      end if;
                      Append (Result, Name & ": " & Value (1 .. Final));
                   end if;
@@ -356,14 +355,14 @@ package body Sparrow.Open_Telemetry is
       return To_String (Result);
    end Header_Lines_Of;
 
-   procedure Start_From_Environment (Default_Service : String; Started : out Boolean) is
-      Traces_Endpoint : constant String := IO.Process.Environment ("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT");
-      Base_Endpoint   : constant String := IO.Process.Environment ("OTEL_EXPORTER_OTLP_ENDPOINT");
-      Service         : constant String := IO.Process.Environment ("OTEL_SERVICE_NAME");
-      Ratio_Text      : constant String := IO.Process.Environment ("OTEL_TRACES_SAMPLER_ARG");
+   procedure Start_From_Environment (Default_Service : Str; Started : out Boolean) is
+      Traces_Endpoint : constant Str := IO.Process.Environment ("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT");
+      Base_Endpoint   : constant Str := IO.Process.Environment ("OTEL_EXPORTER_OTLP_ENDPOINT");
+      Service         : constant Str := IO.Process.Environment ("OTEL_SERVICE_NAME");
+      Ratio_Text      : constant Str := IO.Process.Environment ("OTEL_TRACES_SAMPLER_ARG");
       Ratio           : Long_Float := 1.0;
 
-      function Without_Slash (Text : String) return String is
+      function Without_Slash (Text : Str) return Str is
         (if Text'Length > 0 and then Text (Text'Last) = '/' then Text (Text'First .. Text'Last - 1) else Text);
    begin
       Started := Traces_Endpoint'Length > 0 or else Base_Endpoint'Length > 0;

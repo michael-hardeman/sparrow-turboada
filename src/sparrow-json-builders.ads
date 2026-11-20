@@ -15,7 +15,8 @@
 --  The same rules as Sparrow.Json.Writers, which it wraps: a call that does not fit the structure writes
 --  nothing and clears Well_Formed. Writers stays for proved code; this is a thin layer over it.
 with Sparrow.Buffers; use Sparrow.Buffers;
-private with Sparrow.Json.Writers;
+with Sparrow.Strings; use Sparrow.Strings;
+with Sparrow.Json.Writers;
 
 package Sparrow.Json.Builders is
 
@@ -29,23 +30,23 @@ package Sparrow.Json.Builders is
    procedure Begin_Array (This : in out Builder);
    procedure End_Array (This : in out Builder);
 
-   procedure Key (This : in out Builder; Name : UTF8_String);
+   procedure Key (This : in out Builder; Name : Str_UTF8);
 
-   procedure Value (This : in out Builder; Text : UTF8_String);
-   procedure Value (This : in out Builder; Number : Long_Long_Integer);
+   procedure Value (This : in out Builder; Text : Str_UTF8);
+   procedure Value (This : in out Builder; Number : Long);
    procedure Value (This : in out Builder; Number : Long_Float);   --  null when not finite
    procedure Value (This : in out Builder; Flag : Boolean);
    procedure Null_Value (This : in out Builder);
 
    --  Already-encoded JSON, written as it is (for example a stored document).
-   procedure Raw_Value (This : in out Builder; Fragment : UTF8_String);
+   procedure Raw_Value (This : in out Builder; Fragment : Str_UTF8);
 
    --  Key then Value, inside an object.
-   procedure Member (This : in out Builder; Name : UTF8_String; Text : UTF8_String);
-   procedure Member (This : in out Builder; Name : UTF8_String; Number : Long_Long_Integer);
-   procedure Member (This : in out Builder; Name : UTF8_String; Number : Long_Float);
-   procedure Member (This : in out Builder; Name : UTF8_String; Flag : Boolean);
-   procedure Null_Member (This : in out Builder; Name : UTF8_String);
+   procedure Member (This : in out Builder; Name : Str_UTF8; Text : Str_UTF8);
+   procedure Member (This : in out Builder; Name : Str_UTF8; Number : Long);
+   procedure Member (This : in out Builder; Name : Str_UTF8; Number : Long_Float);
+   procedure Member (This : in out Builder; Name : Str_UTF8; Flag : Boolean);
+   procedure Null_Member (This : in out Builder; Name : Str_UTF8);
 
 private
 

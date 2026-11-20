@@ -7,6 +7,7 @@ with Sparrow.IO.Posix; use Sparrow.IO.Posix;
 with Sparrow.IO.Socket_Storage;
 with System;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.IO.Sockets is
 
    AF_UNSPEC    : constant := 0;
@@ -38,7 +39,7 @@ package body Sparrow.IO.Sockets is
       with Import, Convention => C, External_Name => "writev";
 
    function C_Getaddrinfo
-     (Node : char_array; Service : System.Address; Hints : System.Address; Result : access Address_Info_Access)
+     (Node : Str; Service : System.Address; Hints : System.Address; Result : access Address_Info_Access)
       return int
       with Import, Convention => C, External_Name => "getaddrinfo";
    procedure C_Freeaddrinfo (Result : Address_Info_Access)
@@ -92,7 +93,7 @@ package body Sparrow.IO.Sockets is
    -- Resolve --
    -------------
 
-   procedure Resolve_All (Host : String; Addresses : out Address_List; Count : out Natural) is
+   procedure Resolve_All (Host : Str; Addresses : out Address_List; Count : out Natural) is
       use type System.Address;
       Hints     : aliased Address_Info := (Family => AF_UNSPEC, Socket_Type => SOCK_STREAM, others => <>);
       Result    : aliased Address_Info_Access;
@@ -105,7 +106,7 @@ package body Sparrow.IO.Sockets is
       if Found then
          Count := 1;
          return;
-      elsif Host'Length = 0 or else (for some Symbol of Host => Symbol = ASCII.NUL) then
+      elsif Host'Length = 0 or else (for some Symbol of Host => Symbol = NUL) then
          return;
       end if;
 
@@ -141,7 +142,7 @@ package body Sparrow.IO.Sockets is
       C_Freeaddrinfo (Result);
    end Resolve_All;
 
-   procedure Resolve (Host : String; Address : out IP_Address; Found : out Boolean) is
+   procedure Resolve (Host : Str; Address : out IP_Address; Found : out Boolean) is
       First : Address_List (1 .. 1);
       Count : Natural;
    begin
@@ -225,11 +226,12 @@ package body Sparrow.IO.Sockets is
          Socket  := Descriptor (Accepted);
          Failure := No_Error;
          declare
-            Port  : Unsigned_16;
-            Known : Boolean;
+            Port    : Unsigned_16;
+            Known   : Boolean;
+            Decoded : IP_Address;
          begin
-            Socket_Storage.Decode (Where.Bytes, Storage_Layout, Peer, Port, Known);
-            Peer := (if Known then Unmapped (Peer) else Any_IPv4);
+            Socket_Storage.Decode (Where.Bytes, Storage_Layout, Decoded, Port, Known);
+            Peer := (if Known then Unmapped (Decoded) else Any_IPv4);
          end;
       end if;
    end Accept_Client;
@@ -311,16 +313,16 @@ package body Sparrow.IO.Sockets is
       end if;
    end Report;
 
-   procedure Receive (Socket : Descriptor; Into : in out String; Count : out Integer; Failure : out Error) is begin
+   procedure Receive (Socket : Descriptor; Into : in out Str; Count : out Integer; Failure : out Error) is begin
       Report (C_Read (int (Socket), Into (Into'First)'Address, size_t (Into'Length)), Into'Length, Count, Failure);
    end Receive;
 
-   procedure Send (Socket : Descriptor; From : String; Count : out Integer; Failure : out Error) is begin
+   procedure Send (Socket : Descriptor; From : Str; Count : out Integer; Failure : out Error) is begin
       --  write, not send: SIGPIPE is ignored (Prepare_Networking), so no flag is needed to keep it away.
       Report (C_Write (int (Socket), From (From'First)'Address, size_t (From'Length)), From'Length, Count, Failure);
    end Send;
 
-   procedure Send_Pair (Socket : Descriptor; Head, Content : String; Count : out Integer; Failure : out Error) is
+   procedure Send_Pair (Socket : Descriptor; Head, Content : Str; Count : out Integer; Failure : out Error) is
       Vectors : aliased array (1 .. 2) of IO_Vector :=
         ((Head (Head'First)'Address, size_t (Head'Length)),
          ((if Content'Length = 0 then System.Null_Address else Content (Content'First)'Address),

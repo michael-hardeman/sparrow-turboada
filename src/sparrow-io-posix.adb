@@ -1,5 +1,6 @@
 with Sparrow.IO.Platform; use Sparrow.IO.Platform;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.IO.Posix is
 
    F_SETFD    : constant := 2;

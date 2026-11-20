@@ -4,14 +4,15 @@ with Sparrow.Crypto.Random;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Spans;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Log is
 
-   function Request_Id (Trace : Trace_Context) return String is (Trace.Id (1 .. Trace.Id_Length));
-   function Request_Id (Context : Handler_Context) return String is (Request_Id (Context.Trace));
-   function Request_Id (Request : Http_Request) return String is (Request_Id (Requests.Trace (Request)));
-   function Trace_Id (Trace : Trace_Context) return String is (Trace.Trace_Id);
-   function Span_Id (Trace : Trace_Context) return String is (Trace.Span_Id);
-   function Parent_Id (Trace : Trace_Context) return String is (Trace.Parent_Id);
+   function Request_Id (Trace : Trace_Context) return Str is (Trace.Id (1 .. Trace.Id_Length));
+   function Request_Id (Context : Handler_Context) return Str is (Request_Id (Context.Trace));
+   function Request_Id (Request : Http_Request) return Str is (Request_Id (Requests.Trace (Request)));
+   function Trace_Id (Trace : Trace_Context) return Str is (Trace.Trace_Id);
+   function Span_Id (Trace : Trace_Context) return Str is (Trace.Span_Id);
+   function Parent_Id (Trace : Trace_Context) return Str is (Trace.Parent_Id);
 
    function Trace_Fields (Trace : Trace_Context) return Fields is
      (if Trace.Id_Length = 0 then No_Fields
@@ -20,7 +21,7 @@ package body Sparrow.Http.Log is
 
    procedure Debug
      (Context : Handler_Context;
-      Message : String;
+      Message : Str;
       First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields)
    is begin
       if Logs.Enabled (Logs.Debug) then
@@ -31,7 +32,7 @@ package body Sparrow.Http.Log is
 
    procedure Info
      (Context : Handler_Context;
-      Message : String;
+      Message : Str;
       First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields)
    is begin
       if Logs.Enabled (Logs.Info) then
@@ -42,7 +43,7 @@ package body Sparrow.Http.Log is
 
    procedure Warning
      (Context : Handler_Context;
-      Message : String;
+      Message : Str;
       First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields)
    is begin
       if Logs.Enabled (Logs.Warning) then
@@ -53,7 +54,7 @@ package body Sparrow.Http.Log is
 
    procedure Error
      (Context : Handler_Context;
-      Message : String;
+      Message : Str;
       First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields)
    is begin
       if Logs.Enabled (Logs.Error) then
@@ -64,7 +65,7 @@ package body Sparrow.Http.Log is
 
    procedure Debug
      (Request : Http_Request;
-      Message : String;
+      Message : Str;
       First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields)
    is begin
       Debug (Requests.Context (Request), Message, First, Second, Third, Fourth, Fifth, Sixth);
@@ -72,7 +73,7 @@ package body Sparrow.Http.Log is
 
    procedure Info
      (Request : Http_Request;
-      Message : String;
+      Message : Str;
       First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields)
    is begin
       Info (Requests.Context (Request), Message, First, Second, Third, Fourth, Fifth, Sixth);
@@ -80,7 +81,7 @@ package body Sparrow.Http.Log is
 
    procedure Warning
      (Request : Http_Request;
-      Message : String;
+      Message : Str;
       First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields)
    is begin
       Warning (Requests.Context (Request), Message, First, Second, Third, Fourth, Fifth, Sixth);
@@ -88,17 +89,17 @@ package body Sparrow.Http.Log is
 
    procedure Error
      (Request : Http_Request;
-      Message : String;
+      Message : Str;
       First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields)
    is begin
       Error (Requests.Context (Request), Message, First, Second, Third, Fourth, Fifth, Sixth);
    end Error;
 
-   function Is_Hex (Text : String) return Boolean is (for all Symbol of Text => Symbol in '0' .. '9' | 'a' .. 'f');
-   function All_Zeros (Text : String) return Boolean is (for all Symbol of Text => Symbol = '0');
+   function Is_Hex (Text : Str) return Boolean is (for all Symbol of Text => Symbol in '0' .. '9' | 'a' .. 'f');
+   function All_Zeros (Text : Str) return Boolean is (for all Symbol of Text => Symbol = '0');
 
    --  version "00": 00-<trace-id: 32 hex>-<parent-id: 16 hex>-<flags: 2 hex>, neither id all zeros.
-   function Valid_Traceparent (Text : String) return Boolean is
+   function Valid_Traceparent (Text : Str) return Boolean is
      (Text'Length = 55
       and then Text (Text'First .. Text'First + 2) = "00-"
       and then Text (Text'First + 35) = '-' and then Text (Text'First + 52) = '-'
@@ -108,19 +109,19 @@ package body Sparrow.Http.Log is
       and then not All_Zeros (Text (Text'First + 3 .. Text'First + 34))
       and then not All_Zeros (Text (Text'First + 36 .. Text'First + 51)));
 
-   function Valid_Request_Id (Text : String) return Boolean is
+   function Valid_Request_Id (Text : Str) return Boolean is
      (Text'Length in 1 .. Request_Id_Text'Length
       and then (for all Symbol of Text =>
                   Symbol in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' | '_' | '.' | ':' | '@' | '/'));
 
-   function Random_Hex (Byte_Count : Positive) return String is
-      Bytes : String (1 .. Byte_Count);
+   function Random_Hex (Byte_Count : Positive) return Str is
+      Bytes : Str (1 .. Byte_Count);
    begin
       Crypto.Random.Fill (Bytes);
       return Crypto.To_Hex (Bytes);
    end Random_Hex;
 
-   function Start_Trace (Request_Id_Header, Traceparent_Header : String; Trust_Callers : Boolean := True)
+   function Start_Trace (Request_Id_Header, Traceparent_Header : Str; Trust_Callers : Boolean := True)
      return Trace_Context
    is
       Result : Trace_Context;
@@ -128,7 +129,7 @@ package body Sparrow.Http.Log is
       Result.Span_Id := Random_Hex (8);
       if Trust_Callers and then Valid_Traceparent (Traceparent_Header) then
          declare
-            Header : String renames Traceparent_Header;
+            Header : Str renames Traceparent_Header;
             First  : constant Positive := Header'First;
          begin
             Result.Trace_Id  := Header (First + 3 .. First + 34);
@@ -149,16 +150,16 @@ package body Sparrow.Http.Log is
       return Result;
    end Start_Trace;
 
-   function Trace_Headers (Request : Http_Request) return String is (Trace_Headers (Requests.Context (Request)));
+   function Trace_Headers (Request : Http_Request) return Str is (Trace_Headers (Requests.Context (Request)));
 
-   function Trace_Headers (Context : Handler_Context) return String is
+   function Trace_Headers (Context : Handler_Context) return Str is
       Trace : Trace_Context renames Context.Trace;
    begin
       if Trace.Id_Length = 0 then
          return "";
       end if;
       return "traceparent: 00-" & Trace.Trace_Id & "-" & Trace.Span_Id & "-" & (if Trace.Sampled then "01" else "00")
-             & ASCII.LF & "X-Request-Id: " & Request_Id (Trace);
+             & LF & "X-Request-Id: " & Request_Id (Trace);
    end Trace_Headers;
 
 end Sparrow.Http.Log;

@@ -3,16 +3,17 @@ with Sparrow.Base64;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Crypto.Random is
 
    function RAND_bytes (Into : System.Address; Count : int) return int
       with Import, Convention => C, External_Name => "RAND_bytes";
 
-   procedure Fill (Into : out String) is
+   procedure Fill (Into : out Str) is
       Chunk : constant := 2 ** 20;
       First : Integer := Into'First;
    begin
-      Into := (others => ASCII.NUL);
+      Into := (others => NUL);
       while First <= Into'Last loop
          declare
             Count : constant Natural := Natural'Min (Chunk, Into'Last - First + 1);
@@ -26,13 +27,13 @@ package body Sparrow.Crypto.Random is
       end loop;
    end Fill;
 
-   procedure Token (Byte_Count : Positive; Into : out String; Last : out Natural) is
-      Bytes : String (1 .. Byte_Count);
+   procedure Token (Byte_Count : Positive; Into : out Str; Last : out Natural) is
+      Bytes : Str (1 .. Byte_Count);
    begin
       Fill (Bytes);
       Into := (others => ' ');
       declare
-         Text : constant String := Base64.Encode (Bytes, Base64.Url_Safe);
+         Text : constant Str := Base64.Encode (Bytes, Base64.Url_Safe);
       begin
          Last := 0;
          for Symbol of Text loop

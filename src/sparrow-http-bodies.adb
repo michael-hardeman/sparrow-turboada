@@ -1,9 +1,10 @@
 with Sparrow.Buffers;
 with Sparrow.Http.Delivery; use Sparrow.Http.Delivery;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Bodies is
 
-   procedure Read (Request : Requests.Request; Into : out String; Last : out Natural) is
+   procedure Read (Request : Requests.Request; Into : out Str; Last : out Natural) is
       Id          : constant Connection_Id := Requests.Connection (Request);
       Pipe        : Pipe_Access;
       State       : Pipe_State;
@@ -45,17 +46,17 @@ package body Sparrow.Http.Bodies is
       end if;
       if State = Broken then
          raise Body_Error with
-           (case Status is
+           To_String ((case Status is
                when Bad_Request       => "the client sent a malformed chunked body",
                when Payload_Too_Large => "the body is longer than Limits.Max_Streamed_Length",
-               when others            => "the client left before sending the whole body");
+               when others            => "the client left before sending the whole body"));
       end if;
    end Read;
 
-   function Read_All (Request : Requests.Request; Max_Length : Positive) return String is
+   function Read_All (Request : Requests.Request; Max_Length : Positive) return Str is
       use Sparrow.Buffers;
       Whole : Buffer;
-      Part  : String (1 .. 16_384);
+      Part  : Str (1 .. 16_384);
       Last  : Natural;
    begin
       loop
@@ -67,7 +68,7 @@ package body Sparrow.Http.Bodies is
          end if;
          Append (Whole, Part (1 .. Last));
       end loop;
-      return Result : constant String := Content (Whole) do
+      return Result : constant Str := Content (Whole) do
          Free (Whole);
       end return;
    exception
@@ -76,13 +77,13 @@ package body Sparrow.Http.Bodies is
          raise;
    end Read_All;
 
-   function Declared_Length (Request : Requests.Request) return Long_Long_Integer is
-      Text : constant String := Requests.Header (Request, "Content-Length");
+   function Declared_Length (Request : Requests.Request) return Long is
+      Text : constant Str := Requests.Header (Request, "Content-Length");
    begin
       if Requests.Header (Request, "Transfer-Encoding") /= "" or else Text = "" then
          return (if Requests.Header (Request, "Transfer-Encoding") /= "" then -1 else 0);
       end if;
-      return Long_Long_Integer'Value (Text);   --  digits only: the parser checked them
+      return Long'Value (Text);   --  digits only: the parser checked them
    end Declared_Length;
 
 end Sparrow.Http.Bodies;

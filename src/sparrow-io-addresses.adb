@@ -1,3 +1,5 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.IO.Addresses is
 
    subtype Four_Bytes is Byte_Array (1 .. 4);
@@ -30,18 +32,18 @@ package body Sparrow.IO.Addresses is
    ---------------------------------------------------------------------------------------------------------------
    --  reading
 
-   function Is_Hex (Symbol : Character) return Boolean is (Symbol in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F');
+   function Is_Hex (Symbol : Char) return Boolean is (Symbol in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F');
 
-   function Hex_Value (Symbol : Character) return Unsigned_16 is
+   function Hex_Value (Symbol : Char) return Unsigned_16 is
      (case Symbol is
-         when '0' .. '9' => Character'Pos (Symbol) - Character'Pos ('0'),
-         when 'a' .. 'f' => Character'Pos (Symbol) - Character'Pos ('a') + 10,
-         when 'A' .. 'F' => Character'Pos (Symbol) - Character'Pos ('A') + 10,
+         when '0' .. '9' => Char'Pos (Symbol) - Char'Pos ('0'),
+         when 'a' .. 'f' => Char'Pos (Symbol) - Char'Pos ('a') + 10,
+         when 'A' .. 'F' => Char'Pos (Symbol) - Char'Pos ('A') + 10,
          when others     => 0);
 
    --  Four decimal numbers 0 .. 255 joined by dots. A number with a leading zero ("010") is refused: some
    --  parsers read it as octal, and an address must mean the same thing to every program that reads it.
-   procedure Parse_Quad (Text : String; Into : out Four_Bytes; Valid : out Boolean) is
+   procedure Parse_Quad (Text : Str; Into : out Four_Bytes; Valid : out Boolean) is
       Part        : Natural := 0;
       Digits_Seen : Natural := 0;
       Index       : Positive := 1;
@@ -53,7 +55,7 @@ package body Sparrow.IO.Addresses is
             if Digits_Seen = 3 or else (Digits_Seen > 0 and then Part = 0) then
                return;
             end if;
-            Part := Part * 10 + (Character'Pos (Symbol) - Character'Pos ('0'));
+            Part := Part * 10 + (Char'Pos (Symbol) - Char'Pos ('0'));
             if Part > 255 then
                return;
             end if;
@@ -76,7 +78,7 @@ package body Sparrow.IO.Addresses is
 
    --  Eight groups of one to four hex digits joined by colons; "::" once in place of one or more zero groups;
    --  the last two groups may be written as a dotted quad.
-   procedure Parse_Six (Text : String; Into : out Sixteen_Bytes; Valid : out Boolean)
+   procedure Parse_Six (Text : Str; Into : out Sixteen_Bytes; Valid : out Boolean)
    is
       Groups  : Group_Array := (others => 0);
       Count   : Natural := 0;
@@ -177,7 +179,7 @@ package body Sparrow.IO.Addresses is
       Valid := True;
    end Parse_Six;
 
-   procedure Parse_Address (Text : String; Address : out IP_Address; Valid : out Boolean) is
+   procedure Parse_Address (Text : Str; Address : out IP_Address; Valid : out Boolean) is
       Raw  : Sixteen_Bytes;
       Quad : Four_Bytes;
    begin
@@ -209,12 +211,12 @@ package body Sparrow.IO.Addresses is
    ---------------------------------------------------------------------------------------------------------------
    --  writing
 
-   Hex_Digits : constant String (1 .. 16) := "0123456789abcdef";
+   Hex_Digits : constant Str (1 .. 16) := "0123456789abcdef";
 
    --  A group in hex without leading zeros.
-   function Group_Image (Value : Unsigned_16) return String
+   function Group_Image (Value : Unsigned_16) return Str
    is
-      Result : String (1 .. 4) := "0000";
+      Result : Str (1 .. 4) := "0000";
       Last   : Natural := 0;
    begin
       for Position in reverse 0 .. 3 loop   --  the hex digit's place, most significant first
@@ -230,9 +232,9 @@ package body Sparrow.IO.Addresses is
       return Result (1 .. Last);
    end Group_Image;
 
-   function Decimal_Image (Value : Unsigned_8) return String
+   function Decimal_Image (Value : Unsigned_8) return Str
    is
-      Digit : constant array (Unsigned_8 range 0 .. 9) of Character := "0123456789";
+      Digit : constant array (Unsigned_8 range 0 .. 9) of Char := "0123456789";
    begin
       if Value >= 100 then
          return (Digit (Value / 100), Digit (Value / 10 mod 10), Digit (Value mod 10));
@@ -243,22 +245,22 @@ package body Sparrow.IO.Addresses is
       end if;
    end Decimal_Image;
 
-   function Quad_Image (Raw : Four_Bytes) return String is
+   function Quad_Image (Raw : Four_Bytes) return Str is
      (Decimal_Image (Raw (1)) & "." & Decimal_Image (Raw (2)) & "." & Decimal_Image (Raw (3)) & "."
       & Decimal_Image (Raw (4)));
 
    --  Eight groups in the RFC 5952 form.
-   function Six_Image (Groups : Group_Array) return String
+   function Six_Image (Groups : Group_Array) return Str
    is
       Best_Start     : Positive := 1;
       Best_Length    : Natural := 0;
       Current_Start  : Positive := 1;
       Current_Length : Natural := 0;
-      Result         : String (1 .. 39) := (others => ' ');
+      Result         : Str (1 .. 39) := (others => ' ');
       Last           : Natural := 0;
       Index          : Positive := 1;
 
-      procedure Put (Part : String)
+      procedure Put (Part : Str)
       is begin
          Result (Last + 1 .. Last + Part'Length) := Part;
          Last := Last + Part'Length;
@@ -297,19 +299,19 @@ package body Sparrow.IO.Addresses is
       return Result (1 .. Last);
    end Six_Image;
 
-   function Image (Address : IP_Address) return String is
+   function Image (Address : IP_Address) return Str is
    begin
       if Address.Family = Version_4 then
          declare
-            Text : constant String := Quad_Image (Address.Raw (1 .. 4));
+            Text : constant Str := Quad_Image (Address.Raw (1 .. 4));
          begin
-            return Result : constant String (1 .. Text'Length) := Text;
+            return Result : constant Str (1 .. Text'Length) := Text;
          end;
       elsif Is_Mapped (Address) then
          declare
-            Text : constant String := "::ffff:" & Quad_Image (Address.Raw (13 .. 16));
+            Text : constant Str := "::ffff:" & Quad_Image (Address.Raw (13 .. 16));
          begin
-            return Result : constant String (1 .. Text'Length) := Text;
+            return Result : constant Str (1 .. Text'Length) := Text;
          end;
       end if;
 

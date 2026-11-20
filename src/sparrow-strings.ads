@@ -1,4 +1,5 @@
 with Ada.Containers;
+with System;
 
 -- The operations on Str that Ada.Strings.Fixed, Ada.Strings.Unbounded and Ada.Characters.Handling give String,
 -- and the conversions between Str and the String the predefined units take: Image, Value, Text_IO, exceptions.
@@ -15,9 +16,15 @@ package Sparrow.Strings is
   function To_Str    (Item : String) return Str;
   function To_String (Item : Str)    return String; -- A byte past ASCII becomes '?'
 
-  function Image (Item : Long_Long_Integer) return Str; -- With no leading space
+  function Image (Item : Long) return Str; -- With no leading space
   function Image (Item : Integer)           return Str;
-  function Value (Item : Str)               return Long_Long_Integer; -- Constraint_Error when not a number
+  function Value (Item : Str)               return Long; -- Constraint_Error when not a number
+
+  -- C strings: To_C gives Item and a NUL, for a C parameter declared as Str; From_C reads the bytes at Item up to
+  -- the first NUL, or Length of them, and is "" for a null address.
+  function To_C   (Item : Str)                                return Str;
+  function From_C (Item : System.Address)                     return Str;
+  function From_C (Item : System.Address; Length : Natural)   return Str;
 
   ----------------
   -- Characters --

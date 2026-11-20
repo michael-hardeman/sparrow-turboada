@@ -1,21 +1,22 @@
 with Ada.Text_IO;
 with Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Json.Writers is
 
-   Hex_Digits : constant String (1 .. 16) := "0123456789abcdef";
+   Hex_Digits : constant Str (1 .. 16) := "0123456789abcdef";
 
    -------------------
    -- Append_String --
    -------------------
 
-   procedure Append_String (To : in out Buffer; Text : UTF8_String) is
+   procedure Append_String (To : in out Buffer; Text : Str_UTF8) is
       Start : Integer := Text'First;   --  of the run of characters that need no escape
 
       procedure Flush (Before : Integer)
       is begin
          if Before > Start then
-            Append (To, String (Text (Start .. Before - 1)));
+            Append (To, Str (Text (Start .. Before - 1)));
          end if;
       end Flush;
    begin
@@ -29,21 +30,21 @@ package body Sparrow.Json.Writers is
 
       for Index in Text'Range loop
          declare
-            Symbol : constant Character := Text (Index);
+            Symbol : constant Char := Text (Index);
          begin
-            if Symbol in '"' | '\' | ASCII.NUL .. ASCII.US then
+            if Symbol in '"' | '\' | NUL .. US then
                Flush (Index);
                Start := Index + 1;
                case Symbol is
                   when '"'      => Append (To, "\""");
                   when '\'      => Append (To, "\\");
-                  when ASCII.LF => Append (To, "\n");
-                  when ASCII.CR => Append (To, "\r");
-                  when ASCII.HT => Append (To, "\t");
+                  when LF => Append (To, "\n");
+                  when CR => Append (To, "\r");
+                  when HT => Append (To, "\t");
                   when others   =>
                      Append (To, "\u00");
-                     Append (To, Hex_Digits (Character'Pos (Symbol) / 16 + 1));
-                     Append (To, Hex_Digits (Character'Pos (Symbol) mod 16 + 1));
+                     Append (To, Hex_Digits (Char'Pos (Symbol) / 16 + 1));
+                     Append (To, Hex_Digits (Char'Pos (Symbol) mod 16 + 1));
                end case;
             end if;
          end;
@@ -103,7 +104,7 @@ package body Sparrow.Json.Writers is
    -- Open --
    ----------
 
-   procedure Open (This : in out Writer; Into : in out Buffer; Bracket : Character; In_Object : Boolean)
+   procedure Open (This : in out Writer; Into : in out Buffer; Bracket : Char; In_Object : Boolean)
    is
       Fits : Boolean;
    begin
@@ -124,7 +125,7 @@ package body Sparrow.Json.Writers is
    -- Close --
    -----------
 
-   procedure Close (This : in out Writer; Into : in out Buffer; Bracket : Character; In_Object : Boolean)
+   procedure Close (This : in out Writer; Into : in out Buffer; Bracket : Char; In_Object : Boolean)
    is begin
       if not This.Sound
         or else This.Current = 0
@@ -160,7 +161,7 @@ package body Sparrow.Json.Writers is
    -- Key --
    ---------
 
-   procedure Key (This : in out Writer; Into : in out Buffer; Name : UTF8_String) is begin
+   procedure Key (This : in out Writer; Into : in out Buffer; Name : Str_UTF8) is begin
       if not This.Sound
         or else This.Current = 0
         or else not This.Levels (This.Current).In_Object
@@ -184,7 +185,7 @@ package body Sparrow.Json.Writers is
    -- Value --
    -----------
 
-   procedure Value (This : in out Writer; Into : in out Buffer; Text : UTF8_String) is
+   procedure Value (This : in out Writer; Into : in out Buffer; Text : Str_UTF8) is
       Fits : Boolean;
    begin
       Begin_Value (This, Into, Fits);
@@ -196,7 +197,7 @@ package body Sparrow.Json.Writers is
       end if;
    end Value;
 
-   procedure Value (This : in out Writer; Into : in out Buffer; Number : Long_Long_Integer) is
+   procedure Value (This : in out Writer; Into : in out Buffer; Number : Long) is
       Fits : Boolean;
    begin
       Begin_Value (This, Into, Fits);
@@ -208,14 +209,14 @@ package body Sparrow.Json.Writers is
 
    --  The shortest of 15, 16 or 17 significant digits that reads back as Number, in JSON's number syntax.
    --  Outside SPARK: text conversions of a floating-point type.
-   function Float_Image (Number : Long_Float) return String;
+   function Float_Image (Number : Long_Float) return Str;
 
-   function Float_Image (Number : Long_Float) return String is
+   function Float_Image (Number : Long_Float) return Str is
       package Float_Text is new Ada.Text_IO.Float_IO (Long_Float);
 
       --  "  -d.dddE+nn" the way JavaScript writes numbers: plain decimals for exponents from -6 to 20,
       --  otherwise d.ddde[-]nn; no trailing zeros.
-      function As_Json (Image : String) return String is
+      function As_Json (Image : Str) return Str is
          E        : Natural := Image'First;
          First    : Natural := Image'First;
          Stop     : Natural;
@@ -235,10 +236,10 @@ package body Sparrow.Json.Writers is
          end loop;
 
          declare
-            Sign   : constant String := (if Image (First) = '-' then "-" else "");
+            Sign   : constant Str := (if Image (First) = '-' then "-" else "");
             Start  : constant Natural := First + Sign'Length;                   --  the digit before the point
-            Rest   : constant String := Image (Start + 2 .. Stop);              --  the digits after it
-            Figures : constant String := Image (Start) & Rest;
+            Rest   : constant Str := Image (Start + 2 .. Stop);              --  the digits after it
+            Figures : constant Str := Image (Start) & Rest;
          begin
             if Exponent in 0 .. 20 then
                if Rest'Length <= Exponent then
@@ -251,18 +252,18 @@ package body Sparrow.Json.Writers is
                return Sign & "0." & (1 .. -Exponent - 1 => '0') & Figures;
             else
                return Sign & Image (Start) & (if Rest'Length > 0 then "." & Rest else "")
-                 & "e" & Sparrow.Encoding.Decimal_Image (Long_Long_Integer (Exponent));
+                 & "e" & Sparrow.Encoding.Decimal_Image (Long (Exponent));
             end if;
          end;
       end As_Json;
    begin
       if Number = Long_Float'Truncation (Number) and then abs Number < 1.0E15 then
-         return Sparrow.Encoding.Decimal_Image (Long_Long_Integer (Number));
+         return Sparrow.Encoding.Decimal_Image (Long (Number));
       end if;
 
       for Fraction_Digits in 14 .. 16 loop
          declare
-            Image : String (1 .. 32);
+            Image : Str (1 .. 32);
          begin
             Float_Text.Put (Image, Number, Aft => Fraction_Digits, Exp => 4);
             if Fraction_Digits = 16 or else Long_Float'Value (Image) = Number then
@@ -319,7 +320,7 @@ package body Sparrow.Json.Writers is
    -- Raw_Value --
    ---------------
 
-   procedure Raw_Value (This : in out Writer; Into : in out Buffer; Fragment : UTF8_String) is
+   procedure Raw_Value (This : in out Writer; Into : in out Buffer; Fragment : Str_UTF8) is
       Fits : Boolean;
    begin
       Begin_Value (This, Into, Fits);
@@ -333,18 +334,18 @@ package body Sparrow.Json.Writers is
    -- Member --
    ------------
 
-   procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Text : UTF8_String) is begin
+   procedure Member (This : in out Writer; Into : in out Buffer; Name : Str_UTF8; Text : Str_UTF8) is begin
       Key (This, Into, Name);
       Value (This, Into, Text);
    end Member;
 
-   procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Number : Long_Long_Integer) is
+   procedure Member (This : in out Writer; Into : in out Buffer; Name : Str_UTF8; Number : Long) is
    begin
       Key (This, Into, Name);
       Value (This, Into, Number);
    end Member;
 
-   procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Flag : Boolean) is begin
+   procedure Member (This : in out Writer; Into : in out Buffer; Name : Str_UTF8; Flag : Boolean) is begin
       Key (This, Into, Name);
       Value (This, Into, Flag);
    end Member;

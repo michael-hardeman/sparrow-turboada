@@ -1,12 +1,13 @@
 --  The constant tables of HPACK (RFC 7541): the static table (Appendix A) and the Huffman code (Appendix B).
 --  Taken from the RFC's text; tests/src/http_2_tests.adb checks them against the RFC's examples (Appendix C).
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Hpack_Tables is
 
    ---------------------------------------------------------------------------------------------------------------
    --  The static table: entry Index's name is Static_Text (Name_First .. Name_Last), its value
    --  Static_Text (Value_First .. Value_Last) ("" when Value_Last < Value_First).
 
-   Static_Text : constant String :=
+   Static_Text : constant Str :=
      ":authority:methodGET:methodPOST:path/:path/index.html:schemehttp:schemehttps:status200:sta"
      & "tus204:status206:status304:status400:status404:status500accept-charsetaccept-encodinggzip,"
      & " deflateaccept-languageaccept-rangesacceptaccess-control-allow-originageallowauthorization"

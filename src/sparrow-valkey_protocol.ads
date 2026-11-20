@@ -5,6 +5,7 @@
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Encoding; use Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Valkey_Protocol is
 
    Max_Elements    : constant := 1_000_000;          --  in one reply, nested arrays' included
@@ -23,12 +24,12 @@ package Sparrow.Valkey_Protocol is
    type Element is record
       Kind   : Element_Kind := Incomplete;
       Text   : Span;                        --  Simple_Text, Error_Text, Bulk_Text
-      Number : Long_Long_Integer := 0;      --  Whole_Number; the element count of a List
+      Number : Long := 0;      --  Whole_Number; the element count of a List
       Next   : Positive := 1;               --  where the next element starts (a List's first element)
    end record;
 
    --  The element at Position: its kind and where it ends. Complete elements end inside Data.
-   function Element_At (Data : String; Position : Positive) return Element;
+   function Element_At (Data : Str; Position : Positive) return Element;
 
    type Scan_Outcome is (Complete, Waiting, Refused);
 
@@ -40,10 +41,10 @@ package Sparrow.Valkey_Protocol is
    end record;
 
    --  Whether Data starts with a whole reply (nested arrays and all), and how long it is.
-   function Scan (Data : String) return Scan_Result;
+   function Scan (Data : Str) return Scan_Result;
 
    --  A command: Header (the argument count), then each argument.
-   function Header (Count : Positive) return String;
-   procedure Append_Argument (To : in out Buffer; Argument : String);
+   function Header (Count : Positive) return Str;
+   procedure Append_Argument (To : in out Buffer; Argument : Str);
 
 end Sparrow.Valkey_Protocol;

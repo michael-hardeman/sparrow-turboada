@@ -1,8 +1,10 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Http.Session_Envelope is
 
    procedure Read_Head
-     (Text   : String;
-      Issued : out Long_Long_Integer;
+     (Text   : Str;
+      Issued : out Long;
       Token  : out Span;
       Next   : out Positive;
       Valid  : out Boolean)
@@ -14,7 +16,7 @@ package body Sparrow.Http.Session_Envelope is
       Next   := Text'First;
       Valid  := False;
       for Index in Text'Range loop
-         if Text (Index) = ASCII.LF then
+         if Text (Index) = LF then
             Line_End := Index;
             exit;
          end if;
@@ -32,21 +34,21 @@ package body Sparrow.Http.Session_Envelope is
       Next  := Line_End + Token_Length + 1;
    end Read_Head;
 
-   procedure Read_Field (Text : String; Position : in out Positive; Field : out Span; Valid : out Boolean) is
+   procedure Read_Field (Text : Str; Position : in out Positive; Field : out Span; Valid : out Boolean) is
       Place  : Positive := Position;
-      Length : Long_Long_Integer := 0;
+      Length : Long := 0;
    begin
       Field := Empty;
       Valid := False;
       while Place <= Text'Last and then Text (Place) in '0' .. '9' loop
-         Length := Length * 10 + Long_Long_Integer (Character'Pos (Text (Place)) - Character'Pos ('0'));
-         if Length > Long_Long_Integer (Text'Length) then
+         Length := Length * 10 + Long (Char'Pos (Text (Place)) - Char'Pos ('0'));
+         if Length > Long (Text'Length) then
             return;
          end if;
          Place := Place + 1;
       end loop;
       if Place = Position or else Place > Text'Last or else Text (Place) /= ':'
-        or else Length > Long_Long_Integer (Text'Last - Place)
+        or else Length > Long (Text'Last - Place)
       then
          return;
       end if;

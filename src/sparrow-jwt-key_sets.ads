@@ -10,8 +10,8 @@
 --  token cannot choose a weaker check than its key (the "algorithm confusion" attacks). The time claims are
 --  then checked as Sparrow.Jwt.Verify checks them.
 with Sparrow.Crypto.Public_Keys; use Sparrow.Crypto.Public_Keys;
-private with Ada.Containers.Vectors;
-private with Ada.Strings.Unbounded;
+with Sparrow.Strings; use Sparrow.Strings;
+with Ada.Containers.Vectors;
 
 package Sparrow.Jwt.Key_Sets is
 
@@ -24,23 +24,23 @@ package Sparrow.Jwt.Key_Sets is
    --  The keys of a JWKS that sign: RSA (2048 bits or more), EC P-256 and OKP Ed25519 keys, unless marked
    --  "use": "enc". Others (encryption keys, shared secrets, unknown kinds, weak or malformed keys) are left out,
    --  and an unreadable document gives Empty_Set.
-   function Parse_Jwks (Text : String) return Key_Set;
+   function Parse_Jwks (Text : Str) return Key_Set;
 
    --  Add Key under Key_Id ("" for a key that tokens do not name: then it must be the set's only key).
-   procedure Add (Set : in out Key_Set; Key_Id : String; Key : Public_Key);
+   procedure Add (Set : in out Key_Set; Key_Id : Str; Key : Public_Key);
 
    function Count (Set : Key_Set) return Natural;
-   function Has_Key (Set : Key_Set; Key_Id : String) return Boolean;
+   function Has_Key (Set : Key_Set; Key_Id : Str) return Boolean;
 
    --  The kid of Token's header, before anything is checked ("" when it has none): to tell a key the set does
    --  not have yet (fetch the JWKS again) from a bad token.
-   function Key_Id_Of (Token : String) return String;
+   function Key_Id_Of (Token : Str) return Str;
 
    --  Valid when Token is signed by its key in Keys with that key's algorithm, exp (required unless
    --  Require_Expiry is False) is after Now and nbf, if any, is not after Now. Claims then holds the payload.
    procedure Verify
      (Keys           : Key_Set;
-      Token          : String;
+      Token          : Str;
       Now            : Unix_Seconds;
       Claims         : in out Json.Document;
       Valid          : out Boolean;
@@ -48,18 +48,18 @@ package Sparrow.Jwt.Key_Sets is
 
    --  A token carrying Claims (a JSON object's text), signed with Key, naming Key_Id in its header: for others
    --  to verify with the public key alone.
-   function Sign (Key : Private_Key; Key_Id : String; Claims : UTF8_String) return String;
+   function Sign (Key : Private_Key; Key_Id : Str; Claims : Str_UTF8) return Str;
 
    --  The algorithm a key of Kind signs with: "RS256", "ES256" or "EdDSA".
-   function Algorithm_Of (Kind : Key_Kind) return String;
+   function Algorithm_Of (Kind : Key_Kind) return Str;
 
 private
 
-   use Ada.Strings.Unbounded;
+   use Strings;
 
    type Entry_Of_Set is record
-      Key_Id    : Unbounded_String;
-      Algorithm : Unbounded_String;   --  "" when the JWK did not say
+      Key_Id    : Str_Unbound;
+      Algorithm : Str_Unbound;   --  "" when the JWK did not say
       Key       : Public_Key;
    end record;
 

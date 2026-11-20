@@ -1,3 +1,5 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Sqlite.Per_Worker is
 
    Connections : array (Worker_Index) of aliased Database;

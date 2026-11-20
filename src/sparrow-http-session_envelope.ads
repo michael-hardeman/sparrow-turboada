@@ -6,6 +6,7 @@
 --  SPARK: no run-time errors, and every span returned lies inside the text.
 with Sparrow.Encoding; use Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Session_Envelope is
 
    Token_Length : constant := 24;
@@ -15,13 +16,13 @@ package Sparrow.Http.Session_Envelope is
 
    --  The issued time and the token; Next is where the fields start.
    procedure Read_Head
-     (Text   : String;
-      Issued : out Long_Long_Integer;
+     (Text   : Str;
+      Issued : out Long;
       Token  : out Span;
       Next   : out Positive;
       Valid  : out Boolean);
 
    --  The "length:bytes" field at Position, and Position past it.
-   procedure Read_Field (Text : String; Position : in out Positive; Field : out Span; Valid : out Boolean);
+   procedure Read_Field (Text : Str; Position : in out Positive; Field : out Span; Valid : out Boolean);
 
 end Sparrow.Http.Session_Envelope;

@@ -12,15 +12,8 @@
 --
 --  Any task may log. Values are escaped: a client-supplied string cannot forge a line or a field.
 --
---  Lines to standard error are batched: each task appends whole lines to a buffer of its own (shared with
---  some other tasks when there are more tasks than processors), and one task writes the buffers out, a batch
---  per system call. So a task's lines stay in order and whole, and logging costs a copy rather than a
---  system call. Batches go out every LOG_FLUSH_MS (default 50), sooner when a buffer is half full, and at
---  once after a warning or an error. When the output cannot keep up, a logging task waits for room
---  (LOG_OVERFLOW=wait, the default) or the line is dropped and counted (LOG_OVERFLOW=drop). LOG_BUFFER=off
---  writes each line at once instead, for chasing crashes: buffered lines are lost when the process is
---  killed. Flush writes what is buffered; Sparrow's server calls it when it stops, and so does the end of
---  the program.
+--  Each line to standard error is one system call, so lines from several tasks stay whole and in order.
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Logs is
 
    type Level is (Debug, Info, Warning, Error);
@@ -32,17 +25,17 @@ package Sparrow.Logs is
 
    function "&" (Left, Right : Fields) return Fields;
 
-   function Field (Name : String; Value : String) return Fields;
-   function Field (Name : String; Value : Long_Long_Integer) return Fields;
-   function Field (Name : String; Value : Boolean) return Fields;
-   function Field (Name : String; Value : Duration) return Fields;   --  as milliseconds, with microseconds
+   function Field (Name : Str; Value : Str) return Fields;
+   function Field (Name : Str; Value : Long) return Fields;
+   function Field (Name : Str; Value : Boolean) return Fields;
+   function Field (Name : Str; Value : Duration) return Fields;   --  as milliseconds, with microseconds
 
-   procedure Log (At_Level : Level; Message : String; Details : Fields := No_Fields);
+   procedure Log (At_Level : Level; Message : Str; Details : Fields := No_Fields);
 
-   procedure Debug (Message : String; First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields);
-   procedure Info (Message : String; First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields);
-   procedure Warning (Message : String; First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields);
-   procedure Error (Message : String; First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields);
+   procedure Debug (Message : Str; First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields);
+   procedure Info (Message : Str; First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields);
+   procedure Warning (Message : Str; First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields);
+   procedure Error (Message : Str; First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields);
 
    --  Whether a line at At_Level would be written: skip building costly fields when not.
    function Enabled (At_Level : Level) return Boolean;
@@ -60,37 +53,36 @@ package Sparrow.Logs is
    --  against its worst case, every byte escaped) is left out, and the line ends with truncated=true.
    type Line_Builder (Capacity : Positive) is limited private;
 
-   procedure Start (This : in out Line_Builder; At_Level : Level; Message : String);
-   procedure Add (This : in out Line_Builder; Name : String; Value : String);
-   procedure Add (This : in out Line_Builder; Name : String; Value : Long_Long_Integer);
-   procedure Add (This : in out Line_Builder; Name : String; Value : Duration);   --  milliseconds
+   procedure Start (This : in out Line_Builder; At_Level : Level; Message : Str);
+   procedure Add (This : in out Line_Builder; Name : Str; Value : Str);
+   procedure Add (This : in out Line_Builder; Name : Str; Value : Long);
+   procedure Add (This : in out Line_Builder; Name : Str; Value : Duration);   --  milliseconds
    procedure Write (This : in out Line_Builder);
 
    --  The line Log would write, without its line break (for tests and custom sinks).
-   function Format_Line (At_Level : Level; Message : String; Details : Fields := No_Fields) return String;
+   function Format_Line (At_Level : Level; Message : Str; Details : Fields := No_Fields) return Str;
 
    procedure Configure (Threshold : Level := Info; Style : Format := Text);
 
-   --  How lines reach standard error (see above): batched or each at once, how often batches go out, and
-   --  whether a task waits or drops lines when the output does not keep up.
+   --  Kept for the programs that call it: every line is written at once, so the settings change nothing.
    type Overflow_Policy is (Wait, Drop);
    procedure Configure_Output
      (Buffered       : Boolean := True;
       Flush_Interval : Duration := 0.05;
       On_Overflow    : Overflow_Policy := Wait);
 
-   --  Write every line buffered so far, and return once they are out.
+   --  Nothing is buffered, so nothing waits to be written: returns at once.
    procedure Flush;
 
-   --  Where lines go instead of standard error (null: back to it), one call per line, not batched. Called from
+   --  Where lines go instead of standard error (null: back to it), one call per line. Called from
    --  any task, possibly at once: a sink must be safe for that.
-   type Sink is access procedure (Line : String);
+   type Sink is access procedure (Line : Str);
    procedure Set_Sink (To : Sink);
 
 private
 
    type Line_Builder (Capacity : Positive) is limited record
-      Text      : String (1 .. Capacity);
+      Text      : Str (1 .. Capacity);
       Last      : Natural := 0;
       At_Level  : Level := Info;
       Active    : Boolean := False;   --  started, at an enabled level
@@ -100,10 +92,10 @@ private
 
    --  Each field: Field_Start, the name, Field_Middle, a kind ('s' text, 'n' number, 'b' boolean), the value. Names and
    --  values never contain Field_Start or Field_Middle (they are replaced).
-   type Fields is new String;
+   type Fields is new Str;
    No_Fields : constant Fields := "";
 
-   Field_Start  : constant Character := Character'Val (1);
-   Field_Middle : constant Character := Character'Val (2);
+   Field_Start  : constant Char := Char'Val (1);
+   Field_Middle : constant Char := Char'Val (2);
 
 end Sparrow.Logs;

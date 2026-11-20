@@ -1,12 +1,12 @@
 with Ada.Exceptions;
 with Ada.Real_Time; use Ada.Real_Time;
-with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Sparrow.Logs;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Valkey.Limits is
 
    --  KEYS[1]: the bucket; ARGV: rate (tokens a second), burst. Returns {allowed (0 or 1), seconds to wait}.
-   Take_Script : constant String :=
+   Take_Script : constant Str :=
      "local rate = tonumber(ARGV[1]) local burst = tonumber(ARGV[2]) "
      & "local time = redis.call('TIME') local now = tonumber(time[1]) + tonumber(time[2]) / 1000000 "
      & "local saved = redis.call('HMGET', KEYS[1], 'tokens', 'updated') "
@@ -46,18 +46,18 @@ package body Sparrow.Valkey.Limits is
    end Warnings;
 
    function Buckets
-     (Url         : String;
-      Name        : String;
-      Prefix      : String := "sparrow:";
+     (Url         : Str;
+      Name        : Str;
+      Prefix      : Str := "sparrow:";
       Connections : Positive := 4;
-      Trust_File  : String := "") return Stores.Bucket_Store_Access
+      Trust_File  : Str := "") return Stores.Bucket_Store_Access
    is
      (new Valkey_Buckets'(Links  => Pools.New_Pool (Server_At (Url, Trust_File => Trust_File), Connections),
-                          Prefix => To_Unbounded_String (Prefix & "limit:" & Name & ":")));
+                          Prefix => To_Str_Unbound (Prefix & "limit:" & Name & ":")));
 
    overriding procedure Take
      (This        : in out Valkey_Buckets;
-      Key         : String;
+      Key         : Str;
       Rate        : Long_Float;
       Burst       : Positive;
       Allowed     : out Boolean;
@@ -71,17 +71,17 @@ package body Sparrow.Valkey.Limits is
       begin
          Start (Link, "EVAL"); Add (Link, Take_Script); Add (Link, 1);
          Add (Link, To_String (This.Prefix) & Key);
-         Add (Link, Long_Float'Image (Rate)); Add (Link, Long_Long_Integer (Burst));
+         Add (Link, Long_Float'Image (Rate)); Add (Link, Long (Burst));
          Read_Reply (Link, Answer);
          if Kind (Answer) = Error then
-            raise Command_Error with Text (Link, Answer);
+            raise Command_Error with To_String (Text (Link, Answer));
          elsif Kind (Answer) /= List or else Count (Answer) /= 2
            or else Kind (Item (Link, Answer, 1)) /= Number or else Kind (Item (Link, Answer, 2)) /= Number
          then
             raise Command_Error with "an unexpected reply to the rate limit script";
          end if;
          Result_Allowed := Number (Item (Link, Answer, 1)) = 1;
-         Result_Wait    := Natural (Long_Long_Integer'Min (Number (Item (Link, Answer, 2)), 86_400 * 365));
+         Result_Wait    := Natural (Long'Min (Number (Item (Link, Answer, 2)), 86_400 * 365));
       end Action;
    begin
       begin

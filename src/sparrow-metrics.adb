@@ -1,26 +1,26 @@
-with System.Atomic_Operations.Integer_Arithmetic;
+with Sparrow.OS;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Metrics is
 
    use Sparrow.Buffers;
 
-   type Cell is new Long_Long_Integer with Atomic;
-   package Atomics is new System.Atomic_Operations.Integer_Arithmetic (Cell);
+   subtype Cell is OS.Atomic_Count;
 
    type Metric_Kind is (Counter_Kind, Gauge_Kind, Histogram_Kind);
 
    type Bounds_Access is access constant Bucket_Bounds;
 
    type Family is record
-      Name   : String_Access;
-      Help   : String_Access;
+      Name   : Ptr_Str;
+      Help   : Ptr_Str;
       Kind   : Metric_Kind := Counter_Kind;
       Bounds : Bounds_Access;   --  histograms
    end record;
 
    type Series is record
       Family : Positive := 1;
-      Set    : String_Access;   --  the labels, without braces
+      Set    : Ptr_Str;   --  the labels, without braces
       First  : Positive := 1;
    end record;
 
@@ -37,8 +37,8 @@ package body Sparrow.Metrics is
    ---------------------------------------------------------------------------------------------------------------
    --  names and labels
 
-   function Valid_Name (Name : String; Colons : Boolean) return Boolean is
-      function Allowed (Item : Character; First : Boolean) return Boolean is
+   function Valid_Name (Name : Str; Colons : Boolean) return Boolean is
+      function Allowed (Item : Char; First : Boolean) return Boolean is
         (Item in 'a' .. 'z' | 'A' .. 'Z' | '_' or else (Colons and then Item = ':')
          or else (not First and then Item in '0' .. '9'));
    begin
@@ -54,15 +54,15 @@ package body Sparrow.Metrics is
    end Valid_Name;
 
    --  Text with backslash and line feed escaped, and the quote too when Quote.
-   function Escaped (Text : String; Quote : Boolean) return String is
-      Result : String (1 .. 2 * Text'Length);
+   function Escaped (Text : Str; Quote : Boolean) return Str is
+      Result : Str (1 .. 2 * Text'Length);
       Last   : Natural := 0;
    begin
       for Item of Text loop
          if Item = '\' or else (Quote and then Item = '"') then
             Result (Last + 1 .. Last + 2) := '\' & Item;
             Last := Last + 2;
-         elsif Item = ASCII.LF then
+         elsif Item = LF then
             Result (Last + 1 .. Last + 2) := "\n";
             Last := Last + 2;
          else
@@ -73,9 +73,9 @@ package body Sparrow.Metrics is
       return Result (1 .. Last);
    end Escaped;
 
-   function Label (Name : String; Value : String) return Labels is begin
+   function Label (Name : Str; Value : Str) return Labels is begin
       if not Valid_Name (Name, Colons => False) or else Name = "le" then
-         raise Invalid_Metric with "label name """ & Name & """";
+         raise Invalid_Metric with To_String ("label name """ & Name & """");
       end if;
       return Labels (Name & "=""" & Escaped (Value, Quote => True) & """");
    end Label;
@@ -83,7 +83,7 @@ package body Sparrow.Metrics is
    function "&" (Left, Right : Labels) return Labels is
      (if Left'Length = 0 then Right
       elsif Right'Length = 0 then Left
-      else Labels (String (Left) & "," & String (Right)));
+      else Labels (Str (Left) & "," & Str (Right)));
 
    ---------------------------------------------------------------------------------------------------------------
    --  declaring
@@ -95,11 +95,11 @@ package body Sparrow.Metrics is
    protected Registry is
       --  The first cell of the series Name{Set}, declared now if it is new; and its family.
       procedure Find_Or_Add
-        (Name    : String;
-         Help    : String;
+        (Name    : Str;
+         Help    : Str;
          Kind    : Metric_Kind;
          Bounds  : Bucket_Bounds;
-         Set     : String;
+         Set     : Str;
          First   : out Positive;
          Of_Name : out Positive);
    end Registry;
@@ -107,11 +107,11 @@ package body Sparrow.Metrics is
    protected body Registry is
 
       procedure Find_Or_Add
-        (Name    : String;
-         Help    : String;
+        (Name    : Str;
+         Help    : Str;
          Kind    : Metric_Kind;
          Bounds  : Bucket_Bounds;
-         Set     : String;
+         Set     : Str;
          First   : out Positive;
          Of_Name : out Positive)
       is
@@ -130,16 +130,16 @@ package body Sparrow.Metrics is
                raise Invalid_Metric with "more than" & Max_Families'Image & " metric names";
             end if;
             Families (Family_Total + 1) :=
-              (Name   => new String'(Name),
-               Help   => new String'(Help),
+              (Name   => new Str'(Name),
+               Help   => new Str'(Help),
                Kind   => Kind,
                Bounds => (if Kind = Histogram_Kind then new Bucket_Bounds'(Bounds) else null));
             Family_Total := Family_Total + 1;
             Found := Family_Total;
          elsif Families (Found).Kind /= Kind then
-            raise Invalid_Metric with Name & " is declared already as another kind of metric";
+            raise Invalid_Metric with To_String (Name & " is declared already as another kind of metric");
          elsif Kind = Histogram_Kind and then not Same (Families (Found).Bounds.all, Bounds) then
-            raise Invalid_Metric with Name & " is declared already with other bounds";
+            raise Invalid_Metric with To_String (Name & " is declared already with other bounds");
          end if;
          Of_Name := Found;
 
@@ -151,19 +151,19 @@ package body Sparrow.Metrics is
          end loop;
 
          if Series_Total = Max_Series or else Cell_Total + Width > Max_Cells then
-            raise Invalid_Metric with "no room for " & Name & " (see Sparrow.Metrics.Max_Series)";
+            raise Invalid_Metric with To_String ("no room for " & Name & " (see Sparrow.Metrics.Max_Series)");
          end if;
          First := Cell_Total + 1;
          Cell_Total := Cell_Total + Width;
-         Series_Table (Series_Total + 1) := (Family => Found, Set => new String'(Set), First => First);
+         Series_Table (Series_Total + 1) := (Family => Found, Set => new Str'(Set), First => First);
          Series_Total := Series_Total + 1;
       end Find_Or_Add;
 
    end Registry;
 
    function Declare_Series
-     (Name   : String;
-      Help   : String;
+     (Name   : Str;
+      Help   : Str;
       Kind   : Metric_Kind;
       Set    : Labels;
       Bounds : Bucket_Bounds := (1 .. 0 => 0.0)) return Positive
@@ -172,51 +172,51 @@ package body Sparrow.Metrics is
       Of_Name : Positive;
    begin
       if not Valid_Name (Name, Colons => True) then
-         raise Invalid_Metric with "metric name """ & Name & """";
+         raise Invalid_Metric with To_String ("metric name """ & Name & """");
       end if;
-      Registry.Find_Or_Add (Name, Help, Kind, Bounds, String (Set), First, Of_Name);
+      Registry.Find_Or_Add (Name, Help, Kind, Bounds, Str (Set), First, Of_Name);
       return First;
    end Declare_Series;
 
    ---------------------------------------------------------------------------------------------------------------
    --  counters and gauges
 
-   function New_Counter (Name : String; Help : String; With_Labels : Labels := No_Labels) return Counter is
+   function New_Counter (Name : Str; Help : Str; With_Labels : Labels := No_Labels) return Counter is
      (First => Declare_Series (Name, Help, Counter_Kind, With_Labels));
 
    procedure Add (This : Counter; Amount : Natural := 1) is begin
       if This.First /= 0 then
-         Atomics.Atomic_Add (Cells (This.First), Cell (Amount));
+         OS.Add (Cells (This.First)'Access, Long (Cell (Amount)));
       end if;
    end Add;
 
-   function Value (This : Counter) return Long_Long_Integer is
-     (if This.First = 0 then 0 else Long_Long_Integer (Cells (This.First)));
+   function Value (This : Counter) return Long is
+     (if This.First = 0 then 0 else Long (Cells (This.First)));
 
-   function New_Gauge (Name : String; Help : String; With_Labels : Labels := No_Labels) return Gauge is
+   function New_Gauge (Name : Str; Help : Str; With_Labels : Labels := No_Labels) return Gauge is
      (First => Declare_Series (Name, Help, Gauge_Kind, With_Labels));
 
-   procedure Set (This : Gauge; To : Long_Long_Integer) is begin
+   procedure Set (This : Gauge; To : Long) is begin
       if This.First /= 0 then
          Cells (This.First) := Cell (To);
       end if;
    end Set;
 
-   procedure Add (This : Gauge; Amount : Long_Long_Integer) is begin
+   procedure Add (This : Gauge; Amount : Long) is begin
       if This.First /= 0 then
-         Atomics.Atomic_Add (Cells (This.First), Cell (Amount));
+         OS.Add (Cells (This.First)'Access, Long (Cell (Amount)));
       end if;
    end Add;
 
-   function Value (This : Gauge) return Long_Long_Integer is
-     (if This.First = 0 then 0 else Long_Long_Integer (Cells (This.First)));
+   function Value (This : Gauge) return Long is
+     (if This.First = 0 then 0 else Long (Cells (This.First)));
 
    ---------------------------------------------------------------------------------------------------------------
    --  histograms: one cell per bound, one for +Inf (each counts its own bucket only), then the sum in millionths
 
    function New_Histogram
-     (Name        : String;
-      Help        : String;
+     (Name        : Str;
+      Help        : Str;
       Bounds      : Bucket_Bounds := Latency_Bounds;
       With_Labels : Labels := No_Labels) return Histogram
    is
@@ -225,7 +225,7 @@ package body Sparrow.Metrics is
       if Bounds'Length = 0
         or else (for some Index in Bounds'First .. Bounds'Last - 1 => Bounds (Index) >= Bounds (Index + 1))
       then
-         raise Invalid_Metric with Name & ": bounds must be ascending";
+         raise Invalid_Metric with To_String (Name & ": bounds must be ascending");
       end if;
       First := Declare_Series (Name, Help, Histogram_Kind, With_Labels, Bounds);
       for Index in 1 .. Family_Total loop
@@ -253,8 +253,8 @@ package body Sparrow.Metrics is
                exit;
             end if;
          end loop;
-         Atomics.Atomic_Add (Cells (This.First + Bucket), 1);
-         Atomics.Atomic_Add (Cells (This.First + Bounds'Length + 1), Cell (Clamped * 1.0E6));
+         OS.Add (Cells (This.First + Bucket)'Access, Long (1));
+         OS.Add (Cells (This.First + Bounds'Length + 1)'Access, Long (Cell (Clamped * 1.0E6)));
       end;
    end Observe;
 
@@ -262,12 +262,12 @@ package body Sparrow.Metrics is
       Observe (This, Long_Float (Elapsed));
    end Observe;
 
-   function Count (This : Histogram) return Long_Long_Integer is
-      Total : Long_Long_Integer := 0;
+   function Count (This : Histogram) return Long is
+      Total : Long := 0;
    begin
       if This.First /= 0 then
          for Offset in 0 .. Families (This.Family).Bounds'Length loop
-            Total := Total + Long_Long_Integer (Cells (This.First + Offset));
+            Total := Total + Long (Cells (This.First + Offset));
          end loop;
       end if;
       return Total;
@@ -276,16 +276,16 @@ package body Sparrow.Metrics is
    ---------------------------------------------------------------------------------------------------------------
    --  the text format
 
-   function Whole_Image (Value : Long_Long_Integer) return String is
-      Text : constant String := Value'Image;
+   function Whole_Image (Value : Long) return Str is
+      Text : constant Str := To_Str (Value'Image);
    begin
       return (if Text (Text'First) = ' ' then Text (Text'First + 1 .. Text'Last) else Text);
    end Whole_Image;
 
    --  Millionths as a decimal: 2500000 is "2.5", 5000 is "0.005".
-   function Decimal_Image (Millionths : Long_Long_Integer) return String is
-      Size     : constant Long_Long_Integer := abs Millionths;
-      Fraction : constant String := Whole_Image (1_000_000 + Size mod 1_000_000);   --  "1" & six digits
+   function Decimal_Image (Millionths : Long) return Str is
+      Size     : constant Long := abs Millionths;
+      Fraction : constant Str := Whole_Image (1_000_000 + Size mod 1_000_000);   --  "1" & six digits
       Last     : Natural := Fraction'Last;
    begin
       while Last > Fraction'First and then Fraction (Last) = '0' loop
@@ -295,14 +295,14 @@ package body Sparrow.Metrics is
              & (if Last = Fraction'First then "" else "." & Fraction (Fraction'First + 1 .. Last));
    end Decimal_Image;
 
-   function Bound_Image (Bound : Long_Float) return String is
-     (Decimal_Image (Long_Long_Integer (Long_Float'Max (-Largest_Sum, Long_Float'Min (Largest_Sum, Bound)) * 1.0E6)));
+   function Bound_Image (Bound : Long_Float) return Str is
+     (Decimal_Image (Long (Long_Float'Max (-Largest_Sum, Long_Float'Min (Largest_Sum, Bound)) * 1.0E6)));
 
    procedure Write_Text (Into : in out Buffer) is
       Names : constant Natural := Family_Total;
       Total : constant Natural := Series_Total;
 
-      function Braced (Set : String; Extra : String := "") return String is
+      function Braced (Set : Str; Extra : Str := "") return Str is
         (if Set'Length = 0 and then Extra'Length = 0 then ""
          elsif Set'Length = 0 then "{" & Extra & "}"
          elsif Extra'Length = 0 then "{" & Set & "}"
@@ -311,42 +311,42 @@ package body Sparrow.Metrics is
       for Index in 1 .. Names loop
          declare
             Item : Family renames Families (Index);
-            Name : String renames Item.Name.all;
+            Name : Str renames Item.Name.all;
          begin
-            Append (Into, "# HELP " & Name & " " & Escaped (Item.Help.all, Quote => False) & ASCII.LF);
+            Append (Into, "# HELP " & Name & " " & Escaped (Item.Help.all, Quote => False) & LF);
             Append (Into, "# TYPE " & Name & " "
                           & (case Item.Kind is
                                when Counter_Kind   => "counter",
                                when Gauge_Kind     => "gauge",
-                               when Histogram_Kind => "histogram") & ASCII.LF);
+                               when Histogram_Kind => "histogram") & LF);
             for Entry_Index in 1 .. Total loop
                declare
                   Entry_Item : Series renames Series_Table (Entry_Index);
-                  Set        : String renames Entry_Item.Set.all;
+                  Set        : Str renames Entry_Item.Set.all;
                begin
                   if Entry_Item.Family = Index then
                      if Item.Kind /= Histogram_Kind then
                         Append (Into, Name & Braced (Set) & " "
-                                      & Whole_Image (Long_Long_Integer (Cells (Entry_Item.First))) & ASCII.LF);
+                                      & Whole_Image (Long (Cells (Entry_Item.First))) & LF);
                      else
                         declare
                            Bounds     : Bucket_Bounds renames Item.Bounds.all;
-                           Cumulative : Long_Long_Integer := 0;
+                           Cumulative : Long := 0;
                         begin
                            for Offset in 0 .. Bounds'Length loop
-                              Cumulative := Cumulative + Long_Long_Integer (Cells (Entry_Item.First + Offset));
+                              Cumulative := Cumulative + Long (Cells (Entry_Item.First + Offset));
                               Append (Into, Name & "_bucket"
                                             & Braced (Set, "le="""
                                                            & (if Offset = Bounds'Length then "+Inf"
                                                               else Bound_Image (Bounds (Bounds'First + Offset)))
                                                            & """")
-                                            & " " & Whole_Image (Cumulative) & ASCII.LF);
+                                            & " " & Whole_Image (Cumulative) & LF);
                            end loop;
                            Append (Into, Name & "_sum" & Braced (Set) & " "
-                                         & Decimal_Image (Long_Long_Integer
+                                         & Decimal_Image (Long
                                                             (Cells (Entry_Item.First + Bounds'Length + 1)))
-                                         & ASCII.LF);
-                           Append (Into, Name & "_count" & Braced (Set) & " " & Whole_Image (Cumulative) & ASCII.LF);
+                                         & LF);
+                           Append (Into, Name & "_count" & Braced (Set) & " " & Whole_Image (Cumulative) & LF);
                         end;
                      end if;
                   end if;

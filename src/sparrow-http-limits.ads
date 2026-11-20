@@ -15,9 +15,9 @@
 with Sparrow.Http.Routers; use Sparrow.Http.Routers;
 with Sparrow.Stores;
 
-private with Ada.Containers.Indefinite_Hashed_Maps;
-private with Ada.Real_Time;
-private with Ada.Strings.Hash;
+with Sparrow.Strings; use Sparrow.Strings;
+with Ada.Containers.Indefinite_Hashed_Maps;
+with Ada.Real_Time;
 
 package Sparrow.Http.Limits is
 
@@ -33,14 +33,14 @@ package Sparrow.Http.Limits is
    type Memory_Buckets (Max_Keys : Positive) is limited new Bucket_Store with private;
    overriding procedure Take
      (This        : in out Memory_Buckets;
-      Key         : String;
+      Key         : Str;
       Rate        : Long_Float;
       Burst       : Positive;
       Allowed     : out Boolean;
       Retry_After : out Natural);
 
    --  What a bucket is for: the request's text key ("" means no limit for this request).
-   type Key_Function is access function (Request : Http_Request) return String;
+   type Key_Function is access function (Request : Http_Request) return Str;
 
    --  Rate: tokens a second (0.5: one every two seconds); Burst: the bucket's size. Store: where the buckets
    --  live; null for new Memory_Buckets of Max_Keys. A store shared by two limits mixes their buckets: give each
@@ -61,7 +61,7 @@ package Sparrow.Http.Limits is
 
    --  Take a token from Key's bucket. When it is empty, Allowed is False and Retry_After is the seconds until
    --  one is back.
-   procedure Take (This : Limit; Key : String; Allowed : out Boolean; Retry_After : out Natural);
+   procedure Take (This : Limit; Key : Str; Allowed : out Boolean; Retry_After : out Natural);
 
    --  Take a token for Request; when there is none, answer 429 with Retry-After.
    procedure Check (This : Limit; Request : Http_Request; Response : in out Http_Response; Allowed : out Boolean);
@@ -80,12 +80,12 @@ private
    end record;
 
    package Bucket_Maps is new Ada.Containers.Indefinite_Hashed_Maps
-     (Key_Type => String, Element_Type => Bucket, Hash => Ada.Strings.Hash, Equivalent_Keys => "=");
+     (Key_Type => Str, Element_Type => Bucket, Hash => Hash, Equivalent_Keys => "=");
 
    --  One of a limit's shards: keys hash to one, so clients rarely wait for one another.
    protected type Shard is
       procedure Take
-        (Key         : String;
+        (Key         : Str;
          Rate        : Long_Float;
          Burst       : Positive;
          Max_Keys    : Natural;

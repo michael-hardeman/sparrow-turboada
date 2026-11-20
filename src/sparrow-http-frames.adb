@@ -1,8 +1,9 @@
 with Interfaces; use Interfaces;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Frames is
 
-   function Read_Head (Data : String; Largest : Natural) return Frame_Head is
+   function Read_Head (Data : Str; Largest : Natural) return Frame_Head is
       First  : Natural;
       Second : Natural;
       Final  : Boolean;
@@ -13,8 +14,8 @@ package body Sparrow.Http.Frames is
       if Data'Length < 2 then
          return (Outcome => Short);
       end if;
-      First  := Character'Pos (Data (1));
-      Second := Character'Pos (Data (2));
+      First  := Char'Pos (Data (1));
+      Second := Char'Pos (Data (2));
       Final  := First >= 16#80#;
       Kind   := First mod 16;
       if First / 16 mod 8 /= 0 or else Second < 16#80# then
@@ -26,7 +27,7 @@ package body Sparrow.Http.Frames is
          if Data'Length < 4 then
             return (Outcome => Short);
          end if;
-         Length := Character'Pos (Data (3)) * 256 + Character'Pos (Data (4));
+         Length := Char'Pos (Data (3)) * 256 + Char'Pos (Data (4));
          Header := 4;
       elsif Length = 127 then
          if Data'Length < 10 then
@@ -37,7 +38,7 @@ package body Sparrow.Http.Frames is
          begin
             for Index in 3 .. 10 loop
                exit when Wide > Unsigned_64 (Largest);   --  already too big: stop before it can overflow
-               Wide := Wide * 256 + Unsigned_64 (Character'Pos (Data (Index)));
+               Wide := Wide * 256 + Unsigned_64 (Char'Pos (Data (Index)));
             end loop;
             if Wide > Unsigned_64 (Largest) then
                return (Outcome => Refused, Close_Code => 1009);
@@ -59,14 +60,14 @@ package body Sparrow.Http.Frames is
               Payload_Length => Length);
    end Read_Head;
 
-   function Unmasked (Data : String; Head : Frame_Head) return String is
+   function Unmasked (Data : Str; Head : Frame_Head) return Str is
       Mask   : constant Positive := Head.Payload_First - 4;
-      Result : String (1 .. Head.Payload_Length);
+      Result : Str (1 .. Head.Payload_Length);
    begin
       for Index in Result'Range loop
-         Result (Index) := Character'Val
-           (Unsigned_8 (Character'Pos (Data (Head.Payload_First - 1 + Index)))
-            xor Unsigned_8 (Character'Pos (Data (Mask + (Index - 1) mod 4))));
+         Result (Index) := Char'Val
+           (Unsigned_8 (Char'Pos (Data (Head.Payload_First - 1 + Index)))
+            xor Unsigned_8 (Char'Pos (Data (Mask + (Index - 1) mod 4))));
       end loop;
       return Result;
    end Unmasked;

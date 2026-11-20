@@ -17,11 +17,12 @@ with Sparrow.Http.Hpack;
 with Sparrow.Http.Parser;
 with Sparrow.Times;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Http_2 is
 
    --  What a client sends first (RFC 9113 3.4), before its SETTINGS.
-   Preface : constant String :=
-     "PRI * HTTP/2.0" & ASCII.CR & ASCII.LF & ASCII.CR & ASCII.LF & "SM" & ASCII.CR & ASCII.LF & ASCII.CR & ASCII.LF;
+   Preface : constant Str :=
+     "PRI * HTTP/2.0" & CR & LF & CR & LF & "SM" & CR & LF & CR & LF;
 
    Max_Streams : constant := 100;      --  SETTINGS_MAX_CONCURRENT_STREAMS
    Frame_Size  : constant := 16_384;   --  the largest frame payload either side sends (the protocol's default)
@@ -40,7 +41,7 @@ package Sparrow.Http.Http_2 is
    --  for the reset rate.
    procedure Receive
      (This   : in out Session;
-      Input  : String;
+      Input  : Str;
       Now    : Times.Milliseconds;
       Used   : out Natural;
       Output : in out Buffer);
@@ -82,7 +83,7 @@ package Sparrow.Http.Http_2 is
 
    --  Head_Ready: the request line and header lines (each ending in CRLF, with the client's Content-Length if it
    --  gave one), without the blank line after them.
-   function Head (This : Session; Place : Lane) return String;
+   function Head (This : Session; Place : Lane) return Str;
 
    --  Head_Ready: keep the body in memory, and say Request_Ready when it is whole (or Refused past
    --  Max_Body_Length).
@@ -95,7 +96,7 @@ package Sparrow.Http.Http_2 is
    procedure Take_Request (This : in out Session; Place : Lane; Into : in out Buffer);
 
    --  A streamed body: the bytes received and not yet taken.
-   function Received (This : Session; Place : Lane) return String;
+   function Received (This : Session; Place : Lane) return Str;
 
    --  A streamed body: Count of the Received bytes were taken; the client may send that many more.
    procedure Take_Body (This : in out Session; Place : Lane; Count : Natural; Output : in out Buffer);
@@ -116,14 +117,14 @@ package Sparrow.Http.Http_2 is
      (This           : in out Session;
       Place          : Lane;
       Status         : Status_Code;
-      Header_Lines   : String;
+      Header_Lines   : Str;
       Content        : in out Buffer;
-      Content_Length : Long_Long_Integer;
+      Content_Length : Long;
       Finished       : Boolean;
       Output         : in out Buffer);
 
    --  More of an open response's body.
-   procedure Push (This : in out Session; Place : Lane; Data : String);
+   procedure Push (This : in out Session; Place : Lane; Data : Str);
 
    --  End an open response.
    procedure Finish (This : in out Session; Place : Lane);
@@ -152,8 +153,8 @@ private
    Connection_Window : constant := 16_777_216;   --  the connection's receive window, raised to this at the start
 
    --  A flow-control window: a stream's send window may go below zero when the client lowers its initial size.
-   subtype Window_Size is Long_Long_Integer range -Largest_Window .. Largest_Window;
-   subtype Body_Total is Long_Long_Integer range 0 .. 2 ** 62;
+   subtype Window_Size is Long range -Largest_Window .. Largest_Window;
+   subtype Body_Total is Long range 0 .. 2 ** 62;
 
    type Stream_Record is record
       Id              : Stream_Id := 0;          --  0: the lane is free
@@ -165,7 +166,7 @@ private
       Handling        : Body_Handling := Undecided;
       Head            : Held_Buffer;                  --  the request line and header lines
       Content         : Held_Buffer;                  --  body bytes received, not yet taken
-      Declared_Length : Long_Long_Integer range -1 .. 10 ** 18 := -1;   --  its content-length, if any
+      Declared_Length : Long range -1 .. 10 ** 18 := -1;   --  its content-length, if any
       Received_Total  : Body_Total := 0;
       Receive_Window  : Window_Size := 0;        --  what the client may still send on it
       Send_Window     : Window_Size := 0;        --  what the server may still send on it
@@ -201,9 +202,9 @@ private
       Block_Ignored      : Boolean := False;   --  its stream was refused: decode it for the table only
       --  flow control
       Receive_Window     : Window_Size := 65_535;   --  the connection's, as the client sees it
-      Receive_Credit     : Long_Long_Integer range 0 .. Connection_Window / 2 := 0;   --  received, not given back
+      Receive_Credit     : Long range 0 .. Connection_Window / 2 := 0;   --  received, not given back
       Send_Window        : Window_Size := 65_535;
-      Peer_Initial       : Long_Long_Integer range 0 .. Largest_Window := 65_535;   --  its INITIAL_WINDOW_SIZE
+      Peer_Initial       : Long range 0 .. Largest_Window := 65_535;   --  its INITIAL_WINDOW_SIZE
       Next_Lane          : Lane := 1;                     --  Fill starts here, so that streams take turns
       --  resets the client caused, for the rapid-reset attack (CVE-2023-44487)
       Reset_Window_Start : Times.Milliseconds := 0;

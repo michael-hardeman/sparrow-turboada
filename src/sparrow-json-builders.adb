@@ -1,3 +1,5 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Json.Builders is
 
    use Writers;
@@ -21,15 +23,15 @@ package body Sparrow.Json.Builders is
       End_Array (This.State, This.Into.all);
    end End_Array;
 
-   procedure Key (This : in out Builder; Name : UTF8_String) is begin
+   procedure Key (This : in out Builder; Name : Str_UTF8) is begin
       Key (This.State, This.Into.all, Name);
    end Key;
 
-   procedure Value (This : in out Builder; Text : UTF8_String) is begin
+   procedure Value (This : in out Builder; Text : Str_UTF8) is begin
       Value (This.State, This.Into.all, Text);
    end Value;
 
-   procedure Value (This : in out Builder; Number : Long_Long_Integer) is begin
+   procedure Value (This : in out Builder; Number : Long) is begin
       Value (This.State, This.Into.all, Number);
    end Value;
 
@@ -45,31 +47,31 @@ package body Sparrow.Json.Builders is
       Null_Value (This.State, This.Into.all);
    end Null_Value;
 
-   procedure Raw_Value (This : in out Builder; Fragment : UTF8_String) is begin
+   procedure Raw_Value (This : in out Builder; Fragment : Str_UTF8) is begin
       Raw_Value (This.State, This.Into.all, Fragment);
    end Raw_Value;
 
-   procedure Member (This : in out Builder; Name : UTF8_String; Text : UTF8_String) is begin
+   procedure Member (This : in out Builder; Name : Str_UTF8; Text : Str_UTF8) is begin
       Key (This, Name);
       Value (This, Text);
    end Member;
 
-   procedure Member (This : in out Builder; Name : UTF8_String; Number : Long_Long_Integer) is begin
+   procedure Member (This : in out Builder; Name : Str_UTF8; Number : Long) is begin
       Key (This, Name);
       Value (This, Number);
    end Member;
 
-   procedure Member (This : in out Builder; Name : UTF8_String; Number : Long_Float) is begin
+   procedure Member (This : in out Builder; Name : Str_UTF8; Number : Long_Float) is begin
       Key (This, Name);
       Value (This, Number);
    end Member;
 
-   procedure Member (This : in out Builder; Name : UTF8_String; Flag : Boolean) is begin
+   procedure Member (This : in out Builder; Name : Str_UTF8; Flag : Boolean) is begin
       Key (This, Name);
       Value (This, Flag);
    end Member;
 
-   procedure Null_Member (This : in out Builder; Name : UTF8_String) is begin
+   procedure Null_Member (This : in out Builder; Name : Str_UTF8) is begin
       Key (This, Name);
       Null_Value (This);
    end Null_Member;

@@ -1,7 +1,9 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Http.Route_Patterns is
 
    --  The segment of Text starting at First: its last position, before the next '/' or the end.
-   function Segment_End (Text : String; First : Positive) return Natural
+   function Segment_End (Text : Str; First : Positive) return Natural
    is
       Last : Natural := First - 1;
    begin
@@ -11,7 +13,7 @@ package body Sparrow.Http.Route_Patterns is
       return Last;
    end Segment_End;
 
-   function Check (Pattern : String) return Problem is
+   function Check (Pattern : Str) return Problem is
       Names : array (1 .. Max_Captures) of Span := (others => Empty);
       Count : Natural := 0;
       First : Positive;
@@ -44,7 +46,7 @@ package body Sparrow.Http.Route_Patterns is
       return None;
    end Check;
 
-   function Matches (Pattern, Path : String) return Boolean is
+   function Matches (Pattern, Path : Str) return Boolean is
       Pattern_First : Positive := Pattern'First;
       Path_First    : Positive := Path'First;
       Pattern_Last  : Natural;
@@ -74,7 +76,7 @@ package body Sparrow.Http.Route_Patterns is
       end loop;
    end Matches;
 
-   procedure Find_Captures (Pattern, Path : String; Captures : out Capture_List; Count : out Natural) is
+   procedure Find_Captures (Pattern, Path : Str; Captures : out Capture_List; Count : out Natural) is
       Pattern_First : Positive := Pattern'First;
       Path_First    : Positive := Path'First;
       Pattern_Last  : Natural;

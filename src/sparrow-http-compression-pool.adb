@@ -1,6 +1,7 @@
 with Ada.Unchecked_Deallocation;
 with Sparrow.Crypto.Random;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Compression.Pool is
 
    procedure Free is new Ada.Unchecked_Deallocation (Compressor, Compressor_Access);
@@ -42,11 +43,11 @@ package body Sparrow.Http.Compression.Pool is
       if Item = null then
          Item := new Compressor;
          declare
-            Bytes : String (1 .. 8);
+            Bytes : Str (1 .. 8);
          begin
             Crypto.Random.Fill (Bytes);
             for Byte of Bytes loop
-               Item.Seed := Shift_Left (Item.Seed, 8) or Character'Pos (Byte);
+               Item.Seed := Shift_Left (Item.Seed, 8) or Char'Pos (Byte);
             end loop;
          end;
          Item.Seed := Item.Seed or 1;   --  xorshift needs a seed other than zero

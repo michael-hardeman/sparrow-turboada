@@ -5,6 +5,7 @@
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Times;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Responses is
 
    --  Whole: Content is the body. Stream: the head goes out now, Content as the first piece, and the connection
@@ -25,25 +26,25 @@ package Sparrow.Http.Responses is
    function Valid (This : Response) return Boolean is (Valid (This.Headers) and then Valid (This.Content));
 
    --  Add a header line. Dropped when Name or Value could not be one (a line break, an empty name).
-   procedure Set_Header (This : in out Response; Name, Value : String);
+   procedure Set_Header (This : in out Response; Name, Value : Str);
 
-   procedure Set_Content_Type (This : in out Response; Media_Type : String);
+   procedure Set_Content_Type (This : in out Response; Media_Type : Str);
 
    --  The value of the first header line named Name (in any case), without blanks at either end; "" if none.
-   function Header (This : Response; Name : String) return String;
+   function Header (This : Response; Name : Str) return Str;
 
    --  Every header line named Name (in any case) taken out.
-   procedure Remove_Header (This : in out Response; Name : String);
+   procedure Remove_Header (This : in out Response; Name : Str);
 
    type Same_Site_Policy is (Strict, Lax, None);
 
    --  Max_Age in seconds; 0 makes a session cookie, a negative one deletes the cookie.
    procedure Set_Cookie
      (This      : in out Response;
-      Name      : String;
-      Value     : String;
+      Name      : Str;
+      Value     : Str;
       Max_Age   : Integer := 0;
-      Path      : String := "/";
+      Path      : Str := "/";
       Http_Only : Boolean := True;
       Secure    : Boolean := True;
       Same_Site : Same_Site_Policy := Lax);
@@ -52,28 +53,28 @@ package Sparrow.Http.Responses is
    procedure Send
      (This       : in out Response;
       Status     : Status_Code;
-      Text       : UTF8_String;
-      Media_Type : String := Text_Plain);
+      Text       : Str_UTF8;
+      Media_Type : Str := Text_Plain);
 
    --  Start a body to write straight into This.Content (with a Json.Writers.Writer, a template's Render, or
    --  Append): the status and content type set, any content so far dropped.
-   procedure Begin_Content (This : in out Response; Status : Status_Code; Media_Type : String);
+   procedure Begin_Content (This : in out Response; Status : Status_Code; Media_Type : Str);
 
    --  Answer with a stream: the head now (chunked, no length), then whatever Sparrow.Http.Streams.Send sends
    --  to Requests.Connection (Request), until Streams.Close or the client leaves. Content may hold the first piece.
-   procedure Begin_Stream (This : in out Response; Media_Type : String; Status : Status_Code := OK);
+   procedure Begin_Stream (This : in out Response; Media_Type : Str; Status : Status_Code := OK);
 
    --  The same for a body that is not text; say what it is.
    procedure Send_Bytes
      (This       : in out Response;
       Status     : Status_Code;
-      Content    : String;
-      Media_Type : String);
+      Content    : Str;
+      Media_Type : Str);
 
    --  The status with its reason phrase as a plain-text body.
    procedure Fail (This : in out Response; Status : Status_Code);
 
-   procedure Redirect (This : in out Response; Location : String; Status : Status_Code := See_Other);
+   procedure Redirect (This : in out Response; Location : Str; Status : Status_Code := See_Other);
 
    --  Back to an empty 200, keeping the buffers' storage.
    procedure Clear (This : in out Response);

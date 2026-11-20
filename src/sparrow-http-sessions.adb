@@ -6,6 +6,7 @@ with Sparrow.Encoding;
 with Sparrow.IO.Process;
 with Sparrow.Times;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Sessions is
 
    use type Stores.Session_Table_Access;
@@ -16,32 +17,32 @@ package body Sparrow.Http.Sessions is
 
    Max_Cookie : constant := 4000;   --  bytes of the cookie's value
 
-   function Image_Of (Value : Natural) return String is (Encoding.Decimal_Image (Long_Long_Integer (Value)));
+   function Image_Of (Value : Natural) return Str is (Encoding.Decimal_Image (Long (Value)));
 
-   function New_Token return String is
-      Token : String (1 .. 24);
+   function New_Token return Str is
+      Token : Str (1 .. 24);
       Last  : Natural;
    begin
       Crypto.Random.Token (18, Token, Last);
       return Token (1 .. Last);
    end New_Token;
 
-   function Get (This : Session; Name : String; Default : UTF8_String := "") return UTF8_String is
+   function Get (This : Session; Name : Str; Default : Str_UTF8 := "") return Str_UTF8 is
       Position : constant Value_Maps.Cursor := This.Values.Find (Name);
    begin
-      return (if Position = Value_Maps.No_Element then Default else UTF8_String (Value_Maps.Element (Position)));
+      return (if Position = Value_Maps.No_Element then Default else Str_UTF8 (Value_Maps.Element (Position)));
    end Get;
 
-   function Has (This : Session; Name : String) return Boolean is (This.Values.Contains (Name));
+   function Has (This : Session; Name : Str) return Boolean is (This.Values.Contains (Name));
 
-   procedure Set (This : in out Session; Name : String; Value : UTF8_String) is begin
-      if not This.Values.Contains (Name) or else This.Values.Element (Name) /= String (Value) then
-         This.Values.Include (Name, String (Value));
+   procedure Set (This : in out Session; Name : Str; Value : Str_UTF8) is begin
+      if not This.Values.Contains (Name) or else This.Values.Element (Name) /= Str (Value) then
+         This.Values.Include (Name, Str (Value));
          This.Changed := True;
       end if;
    end Set;
 
-   procedure Remove (This : in out Session; Name : String) is begin
+   procedure Remove (This : in out Session; Name : Str) is begin
       if This.Values.Contains (Name) then
          This.Values.Delete (Name);
          This.Changed := True;
@@ -65,19 +66,19 @@ package body Sparrow.Http.Sessions is
       Renew (This);
    end Clear;
 
-   Generation_Name : constant String := "sparrow.generation";
+   Generation_Name : constant Str := "sparrow.generation";
 
    procedure Set_Generation (This : in out Session; Generation : Natural) is begin
-      Set (This, Generation_Name, UTF8_String (Image_Of (Generation)));
+      Set (This, Generation_Name, Str_UTF8 (Image_Of (Generation)));
    end Set_Generation;
 
    function Generation (This : Session) return Natural is
-      Text  : constant String := String (Get (This, Generation_Name, "0"));
-      Value : Long_Long_Integer;
+      Text  : constant Str := Str (Get (This, Generation_Name, "0"));
+      Value : Long;
       Done  : Boolean;
    begin
       Encoding.Parse_Decimal (Text, Value, Done);
-      return (if Done and then Value in 0 .. Long_Long_Integer (Natural'Last) then Natural (Value) else 0);
+      return (if Done and then Value in 0 .. Long (Natural'Last) then Natural (Value) else 0);
    end Generation;
 
    procedure Check_Generation (This : in out Session; Current : Natural) is begin
@@ -86,21 +87,21 @@ package body Sparrow.Http.Sessions is
       end if;
    end Check_Generation;
 
-   function Csrf_Token (This : Session) return String is (This.Token);
+   function Csrf_Token (This : Session) return Str is (This.Token);
 
-   function Csrf_Field (This : Session) return String is
+   function Csrf_Field (This : Session) return Str is
      ("<input type=""hidden"" name=""csrf_token"" value=""" & This.Token & """>");
 
    function Csrf_Valid (This : Session; Request : Requests.Request) return Boolean is
-      Sent : constant String :=
+      Sent : constant Str :=
         (if Requests.Has_Header (Request, "X-CSRF-Token") then Requests.Header (Request, "X-CSRF-Token")
          else Requests.Form_Value (Request, "csrf_token"));
    begin
       return Sent'Length = This.Token'Length and then Crypto.Constant_Time_Equal (Sent, This.Token);
    end Csrf_Valid;
 
-   function Random_Secret return String is
-      Secret : String (1 .. 32);
+   function Random_Secret return Str is
+      Secret : Str (1 .. 32);
    begin
       Crypto.Random.Fill (Secret);
       return Secret;
@@ -109,19 +110,19 @@ package body Sparrow.Http.Sessions is
    ---------------------------------------------------------------------------------------------------------------
    --  The sealed text: issued time, token, then each value as "length:name length:value".
 
-   function Image (Value : Natural) return String is (Encoding.Decimal_Image (Long_Long_Integer (Value)));
+   function Image (Value : Natural) return Str is (Encoding.Decimal_Image (Long (Value)));
 
-   function Serialize (This : Session) return String is
-      function Each (Position : Value_Maps.Cursor) return String is
+   function Serialize (This : Session) return Str is
+      function Each (Position : Value_Maps.Cursor) return Str is
         (if Position = Value_Maps.No_Element then ""
          else Image (Value_Maps.Key (Position)'Length) & ":" & Value_Maps.Key (Position)
               & Image (Value_Maps.Element (Position)'Length) & ":" & Value_Maps.Element (Position)
               & Each (Value_Maps.Next (Position)));
    begin
-      return Encoding.Decimal_Image (This.Issued) & ASCII.LF & This.Token & Each (This.Values.First);
+      return Encoding.Decimal_Image (This.Issued) & LF & This.Token & Each (This.Values.First);
    end Serialize;
 
-   procedure Deserialize (Text : String; Into : out Session; Valid : out Boolean) is
+   procedure Deserialize (Text : Str; Into : out Session; Valid : out Boolean) is
       Token    : Encoding.Span;
       Position : Positive;
    begin
@@ -158,34 +159,34 @@ package body Sparrow.Http.Sessions is
       Valid := True;
    end Deserialize;
 
-   function Clock return Long_Long_Integer is
+   function Clock return Long is
       Now : Times.Unix_Seconds;
    begin
       IO.Process.Read_Clock (Now);
-      return Long_Long_Integer (Now);
+      return Long (Now);
    end Clock;
 
-   function Key_Of (Secret, Cookie_Name : String) return Crypto.Ciphers.Key_Bytes is
+   function Key_Of (Secret, Cookie_Name : Str) return Crypto.Ciphers.Key_Bytes is
      (Crypto.Key_Derivation.Hkdf (Crypto.Sha256, Secret, Salt => "", Info => "sparrow session " & Cookie_Name,
                                   Length => 32));
 
    function Cookie_Store
-     (Secret          : String;
-      Cookie_Name     : String := "session";
+     (Secret          : Str;
+      Cookie_Name     : Str := "session";
       Max_Age         : Positive := 14 * 24 * 60 * 60;
       Secure          : Boolean := True;
       Same_Site       : Responses.Same_Site_Policy := Responses.Lax;
-      Previous_Secret : String := "") return Store
+      Previous_Secret : Str := "") return Store
    is begin
       if Secret'Length < 32 or else Previous_Secret'Length in 1 .. 31 then
          raise Program_Error with "a session secret needs at least 32 bytes";
       end if;
       return (Key         => Key_Of (Secret, Cookie_Name),
-              Old_Key     => (if Previous_Secret = "" then (others => ASCII.NUL)
+              Old_Key     => (if Previous_Secret = "" then (others => NUL)
                               else Key_Of (Previous_Secret, Cookie_Name)),
               Has_Old_Key => Previous_Secret /= "",
               Table       => null,
-              Cookie_Name => new String'(Cookie_Name),
+              Cookie_Name => new Str'(Cookie_Name),
               Max_Age     => Max_Age,
               Secure      => Secure,
               Same_Site   => Same_Site);
@@ -193,21 +194,21 @@ package body Sparrow.Http.Sessions is
 
    function Table_Store
      (Table       : not null Session_Table_Access;
-      Cookie_Name : String := "session";
+      Cookie_Name : Str := "session";
       Max_Age     : Positive := 14 * 24 * 60 * 60;
       Secure      : Boolean := True;
       Same_Site   : Responses.Same_Site_Policy := Responses.Lax) return Store
    is
-     ((Key         => (others => ASCII.NUL),
-       Old_Key     => (others => ASCII.NUL),
+     ((Key         => (others => NUL),
+       Old_Key     => (others => NUL),
        Has_Old_Key => False,
        Table       => Table,
-       Cookie_Name => new String'(Cookie_Name),
+       Cookie_Name => new Str'(Cookie_Name),
        Max_Age     => Max_Age,
        Secure      => Secure,
        Same_Site   => Same_Site));
 
-   procedure Revoke_User (This : Store; User : String) is begin
+   procedure Revoke_User (This : Store; User : Str) is begin
       if This.Table = null then
          raise Program_Error with "a cookie session cannot be revoked from the server: use Set_Generation";
       end if;
@@ -215,7 +216,7 @@ package body Sparrow.Http.Sessions is
    end Revoke_User;
 
    function New_Id return Session_Id is
-      Bytes : String (1 .. 32);
+      Bytes : Str (1 .. 32);
    begin
       Crypto.Random.Fill (Bytes);
       return Base64.Encode (Bytes, Base64.Url_Safe);
@@ -231,13 +232,13 @@ package body Sparrow.Http.Sessions is
 
    --  A table's session: the cookie is its id.
    function Load_From_Table (This : Store; Request : Requests.Request) return Session is
-      Id : constant String := Requests.Cookie (Request, This.Cookie_Name.all);
+      Id : constant Str := Requests.Cookie (Request, This.Cookie_Name.all);
    begin
       if Id'Length /= Session_Id'Length then
          return Fresh;
       end if;
       declare
-         Data  : constant String := This.Table.Read (Id);
+         Data  : constant Str := This.Table.Read (Id);
          Found : Session;
          Valid : Boolean;
       begin
@@ -245,7 +246,7 @@ package body Sparrow.Http.Sessions is
             return Fresh;
          end if;
          Deserialize (Data, Found, Valid);
-         if not Valid or else Clock - Found.Issued > Long_Long_Integer (This.Max_Age) then
+         if not Valid or else Clock - Found.Issued > Long (This.Max_Age) then
             return Fresh;
          end if;
          Found.Id     := Id;
@@ -255,8 +256,8 @@ package body Sparrow.Http.Sessions is
    end Load_From_Table;
 
    function Load (This : Store; Request : Requests.Request) return Session is
-      Text   : constant String := Requests.Cookie (Request, This.Cookie_Name.all);
-      Bytes  : String (1 .. Base64.Decoded_Length (Text'Length));
+      Text   : constant Str := Requests.Cookie (Request, This.Cookie_Name.all);
+      Bytes  : Str (1 .. Base64.Decoded_Length (Text'Length));
       Last   : Natural;
       Valid  : Boolean;
    begin
@@ -270,7 +271,7 @@ package body Sparrow.Http.Sessions is
          return Fresh;
       end if;
       declare
-         Plain        : String (1 .. Last - 12 - Crypto.Ciphers.Tag_Length);
+         Plain        : Str (1 .. Last - 12 - Crypto.Ciphers.Tag_Length);
          Used         : Natural;
          Found        : Session;
          Old_Key_Used : Boolean := False;
@@ -286,7 +287,7 @@ package body Sparrow.Http.Sessions is
             Deserialize (Plain (1 .. Used), Found, Valid);
             Found.Changed := Old_Key_Used;   --  sealed again under the new secret when saved
          end if;
-         if not Valid or else Clock - Found.Issued > Long_Long_Integer (This.Max_Age)
+         if not Valid or else Clock - Found.Issued > Long (This.Max_Age)
            or else Found.Issued > Clock + 300
          then
             return Fresh;
@@ -296,9 +297,9 @@ package body Sparrow.Http.Sessions is
    end Load;
 
    procedure Save (This : Store; Item : in out Session; Response : in out Responses.Response) is
-      Now : constant Long_Long_Integer := Clock;
+      Now : constant Long := Clock;
    begin
-      if not Item.Changed and then Now - Item.Issued < Long_Long_Integer (This.Max_Age / 2) then
+      if not Item.Changed and then Now - Item.Issued < Long (This.Max_Age / 2) then
          return;
       end if;
       Item.Issued := Now;
@@ -311,8 +312,8 @@ package body Sparrow.Http.Sessions is
             Item.Id     := New_Id;
             Item.Has_Id := True;
          end if;
-         This.Table.Write (Item.Id, String (Get (Item, "user")), Serialize (Item),
-                           Expires => Now + Long_Long_Integer (This.Max_Age));
+         This.Table.Write (Item.Id, Str (Get (Item, "user")), Serialize (Item),
+                           Expires => Now + Long (This.Max_Age));
          Responses.Set_Cookie (Response, This.Cookie_Name.all, Item.Id, Max_Age => This.Max_Age,
                                Secure => This.Secure, Same_Site => This.Same_Site);
          Item.Changed := False;
@@ -323,7 +324,7 @@ package body Sparrow.Http.Sessions is
       begin
          Crypto.Random.Fill (Nonce);
          declare
-            Value : constant String :=
+            Value : constant Str :=
               Base64.Encode (Nonce & Crypto.Ciphers.Seal (Crypto.Ciphers.Aes_256_Gcm, This.Key, Nonce,
                                                          Serialize (Item), Associated => This.Cookie_Name.all),
                              Base64.Url_Safe);
@@ -343,7 +344,7 @@ package body Sparrow.Http.Sessions is
 
    protected body Guarded_Sessions is
 
-      function Read (Id : String; Now : Long_Long_Integer) return String is
+      function Read (Id : Str; Now : Long) return Str is
          Position : constant Saved_Maps.Cursor := Sessions.Find (Id);
       begin
          if not Saved_Maps.Has_Element (Position) or else Saved_Maps.Element (Position).Expires < Now then
@@ -352,7 +353,7 @@ package body Sparrow.Http.Sessions is
          return Saved_Maps.Element (Position).Data;
       end Read;
 
-      procedure Write (Id : String; Item : Saved; Now : Long_Long_Integer) is begin
+      procedure Write (Id : Str; Item : Saved; Now : Long) is begin
          Sessions.Include (Id, Item);
          Writes := Writes + 1;
          if Writes >= 1024 then   --  now and then, forget the expired ones
@@ -372,11 +373,11 @@ package body Sparrow.Http.Sessions is
          end if;
       end Write;
 
-      procedure Delete (Id : String) is begin
+      procedure Delete (Id : Str) is begin
          Sessions.Exclude (Id);
       end Delete;
 
-      procedure Delete_User (User : String) is
+      procedure Delete_User (User : Str) is
          Next : Saved_Maps.Cursor := Sessions.First;
          Here : Saved_Maps.Cursor;
       begin
@@ -393,20 +394,20 @@ package body Sparrow.Http.Sessions is
 
    end Guarded_Sessions;
 
-   overriding function Read (This : Memory_Table; Id : String) return String is (This.Guard.Read (Id, Clock));
+   overriding function Read (This : Memory_Table; Id : Str) return Str is (This.Guard.Read (Id, Clock));
 
    overriding procedure Write
-     (This : in out Memory_Table; Id : String; User : String; Data : String; Expires : Long_Long_Integer)
+     (This : in out Memory_Table; Id : Str; User : Str; Data : Str; Expires : Long)
    is begin
       This.Guard.Write (Id, (User_Length => User'Length, Data_Length => Data'Length, User => User, Data => Data,
                              Expires => Expires), Clock);
    end Write;
 
-   overriding procedure Delete (This : in out Memory_Table; Id : String) is begin
+   overriding procedure Delete (This : in out Memory_Table; Id : Str) is begin
       This.Guard.Delete (Id);
    end Delete;
 
-   overriding procedure Delete_User (This : in out Memory_Table; User : String) is begin
+   overriding procedure Delete_User (This : in out Memory_Table; User : Str) is begin
       if User /= "" then
          This.Guard.Delete_User (User);
       end if;

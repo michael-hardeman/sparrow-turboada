@@ -15,6 +15,7 @@
 --  SPARK spec, system-call bodies (see Sparrow.IO).
 with Sparrow.Times; use Sparrow.Times;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.IO.Events is
 
    --  True: a descriptor is reported once each time it becomes ready (edge-triggered). False: on every Wait

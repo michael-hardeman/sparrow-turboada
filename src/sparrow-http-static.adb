@@ -2,19 +2,19 @@ with Ada.Calendar.Formatting;
 with Ada.Directories;
 with Ada.IO_Exceptions;
 with Ada.Streams.Stream_IO;
-with Ada.Strings.Fixed;
 with Sparrow.Encoding;
 with Sparrow.Http.Compression;
 with Sparrow.Http.Ranges;
 with Sparrow.Times;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Static is
 
    -------------------
    -- Media_Type_Of --
    -------------------
 
-   function Media_Type_Of (File_Name : String) return String is
+   function Media_Type_Of (File_Name : Str) return Str is
       Dot : Natural := 0;
    begin
       for Index in reverse File_Name'Range loop
@@ -29,9 +29,9 @@ package body Sparrow.Http.Static is
       end if;
 
       declare
-         Extension : constant String := File_Name (Dot + 1 .. File_Name'Last);
+         Extension : constant Str := File_Name (Dot + 1 .. File_Name'Last);
 
-         function Ext (Name : String) return Boolean is (Encoding.Equal_Ignoring_Case (Extension, Name));
+         function Ext (Name : Str) return Boolean is (Encoding.Equal_Ignoring_Case (Extension, Name));
       begin
          return
            (if Ext ("html") or else Ext ("htm") then Text_Html
@@ -63,7 +63,7 @@ package body Sparrow.Http.Static is
    -- Is_Safe_Path --
    ------------------
 
-   function Is_Safe_Path (Relative : String) return Boolean is
+   function Is_Safe_Path (Relative : Str) return Boolean is
       Start : Positive;
    begin
       if Relative'Length = 0 or else Relative'Last = Positive'Last then
@@ -71,7 +71,7 @@ package body Sparrow.Http.Static is
       end if;
       Start := Relative'First;
       for Symbol of Relative loop
-         if Symbol in ASCII.NUL .. ASCII.US | ASCII.DEL | '\' | ':' then
+         if Symbol in NUL .. US | DEL | '\' | ':' then
             return False;   --  control bytes; Windows separators and drive letters
          end if;
       end loop;
@@ -96,19 +96,19 @@ package body Sparrow.Http.Static is
    procedure Serve_File
      (Request  : Requests.Request;
       Response : in out Responses.Response;
-      Root     : String;
-      Relative : String;
+      Root     : Str;
+      Relative : Str;
       Max_Age  : Natural := 0)
    is
       use Ada.Directories;
       use type Ada.Calendar.Time;
 
       Wants_Index : constant Boolean := Relative'Length = 0 or else Relative (Relative'Last) = '/';
-      Name        : constant String  := (if Wants_Index then Relative & "index.html" else Relative);
+      Name        : constant Str  := (if Wants_Index then Relative & "index.html" else Relative);
       Unix_Epoch  : constant Ada.Calendar.Time := Ada.Calendar.Formatting.Time_Of (1970, 1, 1, 0.0, Time_Zone => 0);
 
       --  Count bytes of Path from offset From into Response.Content, replacing what it held.
-      procedure Read (Path : String; From : Long_Long_Integer; Count : Natural) is
+      procedure Read (Path : Str; From : Long; Count : Natural) is
          use Ada.Streams;
          File : Stream_IO.File_Type;
       begin
@@ -139,7 +139,7 @@ package body Sparrow.Http.Static is
             raise;
       end Read;
 
-      function Image (Value : Long_Long_Integer) return String renames Encoding.Decimal_Image;
+      function Image (Value : Long) return Str renames Encoding.Decimal_Image;
    begin
       if not Is_Safe_Path (Name) then
          Responses.Fail (Response, Not_Found);
@@ -147,7 +147,7 @@ package body Sparrow.Http.Static is
       end if;
 
       declare
-         Full : constant String := (if Root'Length = 0 then Name else Root & "/" & Name);
+         Full : constant Str := (if Root'Length = 0 then Name else Root & "/" & Name);
       begin
          if not Exists (Full) then
             Responses.Fail (Response, Not_Found);
@@ -165,13 +165,13 @@ package body Sparrow.Http.Static is
          end if;
 
          declare
-            Length     : constant Long_Long_Integer := Long_Long_Integer (Size (Full));
+            Length     : constant Long := Long (Size (Full));
             Modified   : constant Sparrow.Times.Unix_Seconds :=
-              Sparrow.Times.Unix_Seconds (Long_Long_Integer (Modification_Time (Full) - Unix_Epoch));
-            Tag        : constant String := '"' & Image (Length) & '-' & Image (Long_Long_Integer (Modified)) & '"';
-            Date       : constant String := Sparrow.Times.Http_Date (Modified);
-            Matches    : constant String := Requests.Header (Request, "If-None-Match");
-            Media_Type : constant String := Media_Type_Of (Name);
+              Sparrow.Times.Unix_Seconds (Long (Modification_Time (Full) - Unix_Epoch));
+            Tag        : constant Str := '"' & Image (Length) & '-' & Image (Long (Modified)) & '"';
+            Date       : constant Str := Sparrow.Times.Http_Date (Modified);
+            Matches    : constant Str := Requests.Header (Request, "If-None-Match");
+            Media_Type : constant Str := Media_Type_Of (Name);
             Shrinks    : constant Boolean := Compression.Compressible (Media_Type);
             Wanted     : Ranges.Byte_Range;
          begin
@@ -179,7 +179,7 @@ package body Sparrow.Http.Static is
             Responses.Set_Header (Response, "Last-Modified", Date);
             Responses.Set_Header
               (Response, "Cache-Control",
-               (if Max_Age = 0 then "no-cache" else "public, max-age=" & Image (Long_Long_Integer (Max_Age))));
+               (if Max_Age = 0 then "no-cache" else "public, max-age=" & Image (Long (Max_Age))));
             Responses.Set_Header (Response, "X-Content-Type-Options", "nosniff");
             Responses.Set_Header (Response, "Accept-Ranges", "bytes");
             if Shrinks then
@@ -187,12 +187,12 @@ package body Sparrow.Http.Static is
             end if;
 
             --  If-None-Match compares weakly: W/"..." (the gzip form's tag) matches too.
-            if (Matches'Length > 0 and then (Ada.Strings.Fixed.Index (Matches, Tag) > 0 or else Matches = "*"))
+            if (Matches'Length > 0 and then (Index (Matches, Tag) > 0 or else Matches = "*"))
               or else (Matches'Length = 0 and then Requests.Header (Request, "If-Modified-Since") = Date)
             then
                Response.Status := Not_Modified;
                Buffers.Clear (Response.Content);
-               if Ada.Strings.Fixed.Index (Matches, "W/" & Tag) > 0 then   --  the client holds the gzip form
+               if Index (Matches, "W/" & Tag) > 0 then   --  the client holds the gzip form
                   Responses.Remove_Header (Response, "ETag");
                   Responses.Set_Header (Response, "ETag", "W/" & Tag);
                end if;
@@ -201,13 +201,13 @@ package body Sparrow.Http.Static is
 
             --  A range, unless If-Range names another version (it compares strongly: the tag or the date).
             declare
-               Asked    : constant String := Requests.Header (Request, "Range");
-               If_Range : constant String := Requests.Header (Request, "If-Range");
+               Asked    : constant Str := Requests.Header (Request, "Range");
+               If_Range : constant Str := Requests.Header (Request, "If-Range");
             begin
                if Asked'Length > 0 and then Requests.Verb (Request) in Get | Head
                  and then (If_Range'Length = 0 or else If_Range = Tag or else If_Range = Date)
                then
-                  Wanted := Ranges.Parse (Asked, Ranges.Byte_Count (Long_Long_Integer'Min (Length, 2 ** 62)));
+                  Wanted := Ranges.Parse (Asked, Ranges.Byte_Count (Long'Min (Length, 2 ** 62)));
                end if;
             end;
 
@@ -219,8 +219,8 @@ package body Sparrow.Http.Static is
                when Ranges.Part =>
                   --  At most Max_File_Size bytes of it: clients ask again for the rest.
                   declare
-                     Last : constant Long_Long_Integer :=
-                       Long_Long_Integer'Min (Wanted.Last, Wanted.First + Max_File_Size - 1);
+                     Last : constant Long :=
+                       Long'Min (Wanted.Last, Wanted.First + Max_File_Size - 1);
                   begin
                      Response.Status := Partial_Content;
                      Responses.Set_Content_Type (Response, Media_Type);
@@ -270,12 +270,12 @@ package body Sparrow.Http.Static is
          Serve_File (Request, Response, This.Root.all, Requests.Parameter (Request, This.Capture.all), This.Max_Age);
       end Handle;
 
-      function Make (Root : String; Capture : String; Max_Age : Natural) return Folder_Route is
-        ((Root => new String'(Root), Capture => new String'(Capture), Max_Age => Max_Age));
+      function Make (Root : Str; Capture : Str; Max_Age : Natural) return Folder_Route is
+        ((Root => new Str'(Root), Capture => new Str'(Capture), Max_Age => Max_Age));
 
    end Routes;
 
-   function Folder (Root : String; Capture : String := "file"; Max_Age : Natural := 0) return Routes.Folder_Route
+   function Folder (Root : Str; Capture : Str := "file"; Max_Age : Natural := 0) return Routes.Folder_Route
    is (Routes.Make (Root, Capture, Max_Age));
 
 end Sparrow.Http.Static;

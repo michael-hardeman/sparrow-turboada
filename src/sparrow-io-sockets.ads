@@ -4,6 +4,7 @@
 with Sparrow.IO.Addresses;
 with Sparrow.Times; use Sparrow.Times;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.IO.Sockets is
 
    --  Addresses (Sparrow.IO.Addresses), named here too so that users of sockets need only this package.
@@ -19,23 +20,23 @@ package Sparrow.IO.Sockets is
    Loopback      : IP_Address renames Addresses.Loopback;
    Loopback_IPv6 : IP_Address renames Addresses.Loopback_IPv6;
 
-   procedure Parse_Address (Text : String; Address : out IP_Address; Valid : out Boolean)
+   procedure Parse_Address (Text : Str; Address : out IP_Address; Valid : out Boolean)
       renames Addresses.Parse_Address;
-   function Image (Address : IP_Address) return String renames Addresses.Image;
+   function Image (Address : IP_Address) return Str renames Addresses.Image;
    function Family_Of (Address : IP_Address) return Address_Family renames Addresses.Family_Of;
 
    type Port_Number is range 0 .. 65_535;
 
    --  An address, or a host name looked up for either family, the system's preferred answer first (this may
    --  block on DNS; call it at start-up or on a worker).
-   procedure Resolve (Host : String; Address : out IP_Address; Found : out Boolean);
+   procedure Resolve (Host : Str; Address : out IP_Address; Found : out Boolean);
 
    type Address_List is array (Positive range <>) of IP_Address;
 
    --  Every address Host stands for (as many as Addresses holds), the system's preferred first; Count is 0 when
    --  it stands for none. A client tries them in turn, so that "localhost" reaches a server on 127.0.0.1 as
    --  well as one on ::1.
-   procedure Resolve_All (Host : String; Addresses : out Address_List; Count : out Natural);
+   procedure Resolve_All (Host : Str; Addresses : out Address_List; Count : out Natural);
 
    ---------------------------------------------------------------------------------------------------------------
    --  servers
@@ -86,12 +87,12 @@ package Sparrow.IO.Sockets is
 
    --  A read into Into (Into'First .. Into'First + Count - 1). Count is 0 at end of stream, and -1 on a
    --  failure, which Failure then describes (Would_Block on a non-blocking socket with nothing to read).
-   procedure Receive (Socket : Descriptor; Into : in out String; Count : out Integer; Failure : out Error);
+   procedure Receive (Socket : Descriptor; Into : in out Str; Count : out Integer; Failure : out Error);
 
    --  A send of a prefix of From: Count bytes, or -1 with Failure.
-   procedure Send (Socket : Descriptor; From : String; Count : out Integer; Failure : out Error);
+   procedure Send (Socket : Descriptor; From : Str; Count : out Integer; Failure : out Error);
 
    --  One gathered send of Head then Content (a response's head and its body).
-   procedure Send_Pair (Socket : Descriptor; Head, Content : String; Count : out Integer; Failure : out Error);
+   procedure Send_Pair (Socket : Descriptor; Head, Content : Str; Count : out Integer; Failure : out Error);
 
 end Sparrow.IO.Sockets;

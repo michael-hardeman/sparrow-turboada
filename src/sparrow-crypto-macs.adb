@@ -3,6 +3,7 @@ with Sparrow.Crypto.Hashes;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Crypto.Macs is
 
    function C_Hmac
@@ -10,8 +11,8 @@ package body Sparrow.Crypto.Macs is
       Size : access unsigned) return Address
       with Import, Convention => C, External_Name => "HMAC";
 
-   function Hmac (Algorithm : Digest_Algorithm; Secret : String; Data : String) return String is
-      Result : aliased String (1 .. Digest_Length (Algorithm));
+   function Hmac (Algorithm : Digest_Algorithm; Secret : Str; Data : Str) return Str is
+      Result : aliased Str (1 .. Digest_Length (Algorithm));
       Size   : aliased unsigned := 0;
    begin
       if Secret'Length > Max_Secret then   --  what HMAC would do itself; keeps the length within an int
@@ -26,15 +27,15 @@ package body Sparrow.Crypto.Macs is
       return Result;
    end Hmac;
 
-   function To_Hmac_Key (Algorithm : Digest_Algorithm; Secret : String) return Hmac_Key is
-      Kept : constant String := (if Secret'Length > Max_Secret then Hashes.Hash (Algorithm, Secret) else Secret);
+   function To_Hmac_Key (Algorithm : Digest_Algorithm; Secret : Str) return Hmac_Key is
+      Kept : constant Str := (if Secret'Length > Max_Secret then Hashes.Hash (Algorithm, Secret) else Secret);
       Key  : Hmac_Key := (Algorithm => Algorithm, Length => Kept'Length, others => <>);
    begin
       Key.Secret (1 .. Kept'Length) := Kept;
       return Key;
    end To_Hmac_Key;
 
-   function Hmac (Key : Hmac_Key; Data : String) return String is
+   function Hmac (Key : Hmac_Key; Data : Str) return Str is
      (Hmac (Key.Algorithm, Key.Secret (1 .. Key.Length), Data));
 
 end Sparrow.Crypto.Macs;

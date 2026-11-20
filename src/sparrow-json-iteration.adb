@@ -1,3 +1,5 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Json.Iteration is
 
    type Document_View is access constant Document;
@@ -14,7 +16,7 @@ package body Sparrow.Json.Iteration is
      (Next_Sibling (Object.Source.all, Position));
 
    --  Document is limited, so passed by reference: the view stays good while the caller's document does.
-   function Walk (This : Document; Path : UTF8_String; From : Node_Count; Wanted : Kind)
+   function Walk (This : Document; Path : Str_UTF8; From : Node_Count; Wanted : Kind)
       return Node_Iterators.Forward_Iterator'Class
    is
       Parent : constant Node_Count := Find (This, Path, From);
@@ -24,11 +26,11 @@ package body Sparrow.Json.Iteration is
    end Walk;
 
    function Elements
-     (This : Document; Path : UTF8_String := ""; From : Node_Count := Root)
+     (This : Document; Path : Str_UTF8 := ""; From : Node_Count := Root)
       return Node_Iterators.Forward_Iterator'Class is (Walk (This, Path, From, Array_Kind));
 
    function Members
-     (This : Document; Path : UTF8_String := ""; From : Node_Count := Root)
+     (This : Document; Path : Str_UTF8 := ""; From : Node_Count := Root)
       return Node_Iterators.Forward_Iterator'Class is (Walk (This, Path, From, Object_Kind));
 
 end Sparrow.Json.Iteration;

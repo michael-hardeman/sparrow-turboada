@@ -1,16 +1,18 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Http.Requests is
 
    use type Parser.Parse_Outcome;
 
-   function Bytes (This : Request) return String is
+   function Bytes (This : Request) return Str is
      (if Buffers.Valid (This.Bytes) then Buffers.Content (This.Bytes) else "");
 
    function Loaded (This : Request) return Boolean is
      (This.Head.Outcome = Parser.Complete and then Parser.Consistent (This.Head, Bytes (This)));
 
    --  Source (Item) decoded, or "" when Item is not inside Source or its escapes are broken.
-   function Decoded (Source : String; Item : Span; Plus_Is_Space : Boolean) return String is
-      Into  : String (1 .. Length (Item));
+   function Decoded (Source : Str; Item : Span; Plus_Is_Space : Boolean) return Str is
+      Into  : Str (1 .. Length (Item));
       Last  : Natural;
       Valid : Boolean;
    begin
@@ -23,26 +25,26 @@ package body Sparrow.Http.Requests is
 
    function Verb (This : Request) return Method is (if Loaded (This) then This.Head.Verb else Other);
 
-   function Path (This : Request) return String is (if Loaded (This) then Slice (Bytes (This), This.Head.Path) else "");
+   function Path (This : Request) return Str is (if Loaded (This) then Slice (Bytes (This), This.Head.Path) else "");
 
-   function Query (This : Request) return String is
+   function Query (This : Request) return Str is
      (if Loaded (This) then Slice (Bytes (This), This.Head.Query) else "");
 
-   function Header (This : Request; Name : String) return String is
+   function Header (This : Request; Name : Str) return Str is
      (if Loaded (This) then Slice (Bytes (This), Parser.Header_Value (Bytes (This), This.Head, Name)) else "");
 
-   function Has_Header (This : Request; Name : String) return Boolean is
+   function Has_Header (This : Request; Name : Str) return Boolean is
      (Loaded (This)
       and then (for some Index in 1 .. This.Head.Header_Total =>
                   Equal_Ignoring_Case (Slice (Bytes (This), This.Head.Headers (Index).Name), Name)));
 
-   function Content (This : Request) return String is
+   function Content (This : Request) return Str is
      (if Loaded (This) and then Buffers.Valid (This.Bytes) and then This.Bytes.Data /= null
         and then This.Head.Head_Length < This.Bytes.Length
       then This.Bytes.Data (This.Head.Head_Length + 1 .. This.Bytes.Length)
       else "");
 
-   function Parameter (This : Request; Name : String) return String is begin
+   function Parameter (This : Request; Name : Str) return Str is begin
       for Index in 1 .. This.Parameter_Total loop
          declare
             Item : constant Captured := This.Parameters (Index);
@@ -55,14 +57,14 @@ package body Sparrow.Http.Requests is
       return "";
    end Parameter;
 
-   function Query_Value (This : Request; Name : String) return String is
-      Source : constant String := Query (This);
+   function Query_Value (This : Request; Name : Str) return Str is
+      Source : constant Str := Query (This);
    begin
       return Decoded (Source, Encoding.Query_Value (Source, Name), Plus_Is_Space => True);
    end Query_Value;
 
    --  Whether Name appears in Source (a=1&b) at all, with or without a value.
-   function Names (Source : String; Name : String) return Boolean is
+   function Names (Source : Str; Name : Str) return Boolean is
       First : Integer := Source'First;
    begin
       if Name'Length = 0 or else Source'Last = Integer'Last then
@@ -95,54 +97,54 @@ package body Sparrow.Http.Requests is
       return False;
    end Names;
 
-   function Has_Query_Value (This : Request; Name : String) return Boolean is (Names (Query (This), Name));
+   function Has_Query_Value (This : Request; Name : Str) return Boolean is (Names (Query (This), Name));
 
-   function Form_Value (This : Request; Name : String) return String is
-      Source : constant String := Content (This);
+   function Form_Value (This : Request; Name : Str) return Str is
+      Source : constant Str := Content (This);
    begin
       return Decoded (Source, Encoding.Query_Value (Source, Name), Plus_Is_Space => True);
    end Form_Value;
 
-   function Has_Content_Type (This : Request; Media_Type : String) return Boolean is
-      Value : constant String := Header (This, "Content-Type");
+   function Has_Content_Type (This : Request; Media_Type : Str) return Boolean is
+      Value : constant Str := Header (This, "Content-Type");
    begin
       for Index in Value'Range loop
-         if Value (Index) in ';' | ' ' | ASCII.HT then
+         if Value (Index) in ';' | ' ' | HT then
             return Equal_Ignoring_Case (Value (Value'First .. Index - 1), Media_Type);
          end if;
       end loop;
       return Equal_Ignoring_Case (Value, Media_Type);
    end Has_Content_Type;
 
-   function Checked (Value : String; Default : UTF8_String) return UTF8_String is
+   function Checked (Value : Str; Default : Str_UTF8) return Str_UTF8 is
      (if Valid_Utf8 (Value) then To_UTF8 (Value) else Default);
 
-   function Parameter_Text (This : Request; Name : String; Default : UTF8_String := "") return UTF8_String is
+   function Parameter_Text (This : Request; Name : Str; Default : Str_UTF8 := "") return Str_UTF8 is
      (Checked (Parameter (This, Name), Default));
 
-   function Query_Text (This : Request; Name : String; Default : UTF8_String := "") return UTF8_String is
+   function Query_Text (This : Request; Name : Str; Default : Str_UTF8 := "") return Str_UTF8 is
      (Checked (Query_Value (This, Name), Default));
 
-   function Form_Text (This : Request; Name : String; Default : UTF8_String := "") return UTF8_String is
+   function Form_Text (This : Request; Name : Str; Default : Str_UTF8 := "") return Str_UTF8 is
      (Checked (Form_Value (This, Name), Default));
 
-   function Integer_Of (Value : String; Default : Long_Long_Integer) return Long_Long_Integer is
-      Result : Long_Long_Integer;
+   function Integer_Of (Value : Str; Default : Long) return Long is
+      Result : Long;
       Valid  : Boolean;
    begin
       Parse_Decimal (Value, Result, Valid);
       return (if Valid then Result else Default);
    end Integer_Of;
 
-   function Integer_Parameter (This : Request; Name : String; Default : Long_Long_Integer := 0)
-      return Long_Long_Integer is (Integer_Of (Parameter (This, Name), Default));
+   function Integer_Parameter (This : Request; Name : Str; Default : Long := 0)
+      return Long is (Integer_Of (Parameter (This, Name), Default));
 
-   function Integer_Query (This : Request; Name : String; Default : Long_Long_Integer := 0)
-      return Long_Long_Integer is (Integer_Of (Query_Value (This, Name), Default));
+   function Integer_Query (This : Request; Name : Str; Default : Long := 0)
+      return Long is (Integer_Of (Query_Value (This, Name), Default));
 
    --  "a=1; b=2": the value of Name, as sent (cookies are not percent-decoded by the protocol).
-   function Cookie (This : Request; Name : String) return String is
-      Source : constant String := Header (This, "Cookie");
+   function Cookie (This : Request; Name : Str) return Str is
+      Source : constant Str := Header (This, "Cookie");
       First  : Integer := Source'First;
    begin
       if Name'Length = 0 or else Source'Last = Integer'Last then
@@ -163,7 +165,7 @@ package body Sparrow.Http.Requests is
               and then Source (First + Name'Length) = '='
             then
                declare
-                  Value : constant String := Source (First + Name'Length + 1 .. Last - 1);
+                  Value : constant Str := Source (First + Name'Length + 1 .. Last - 1);
                begin
                   --  A value may be quoted (RFC 6265 4.1.1).
                   if Value'Length >= 2 and then Value (Value'First) = '"' and then Value (Value'Last) = '"' then
@@ -223,7 +225,7 @@ package body Sparrow.Http.Requests is
       end;
    end Load_Head;
 
-   procedure Set_Client_Address (This : in out Request; Address : String) is begin
+   procedure Set_Client_Address (This : in out Request; Address : Str) is begin
       This.Client_Length := Address'Length;
       This.Client (1 .. Address'Length) := Address;
    end Set_Client_Address;
@@ -236,7 +238,7 @@ package body Sparrow.Http.Requests is
    -- Add_Parameter --
    -------------------
 
-   procedure Add_Parameter (This : in out Request; Name : String; Value : Span) is begin
+   procedure Add_Parameter (This : in out Request; Name : Str; Value : Span) is begin
       if This.Parameter_Total < Max_Parameters and then Name'Length <= Parameter_Name'Length then
          This.Parameter_Total := This.Parameter_Total + 1;
          This.Parameters (This.Parameter_Total) := (Name => (others => ' '), Name_Length => Name'Length,
@@ -269,12 +271,12 @@ package body Sparrow.Http.Requests is
    function Json_Body (This : Request; Options : Json.Parse_Options := Json.Default_Options) return Json.Document
    is
       use type Json.Node_Count;
-      Source : constant String := Content (This);
+      Source : constant Str := Content (This);
 
       --  Every value but the top one sits in an array or object, which has one comma fewer than children: so
       --  1 + commas + brackets bounds the nodes (commas inside strings only add slack). The decoded text is
       --  never longer than the source.
-      Nodes : Long_Long_Integer := 1;
+      Nodes : Long := 1;
    begin
       for Symbol of Source loop
          if Symbol in ',' | '[' | '{' then
@@ -282,7 +284,7 @@ package body Sparrow.Http.Requests is
          end if;
       end loop;
       return Result : Json.Document
-        (Node_Capacity => Json.Node_Count (Long_Long_Integer'Min (Nodes, Long_Long_Integer (Json.Node_Count'Last))),
+        (Node_Capacity => Json.Node_Count (Long'Min (Nodes, Long (Json.Node_Count'Last))),
          Text_Capacity => Positive'Max (1, Source'Length))
       do
          if Source'Length > 0 and then Source'Last < Positive'Last then

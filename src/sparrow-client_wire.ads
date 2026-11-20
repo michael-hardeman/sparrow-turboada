@@ -6,6 +6,7 @@
 with Sparrow.Chunked;
 with Sparrow.Encoding; use Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Client_Wire is
 
    ---------------------------------------------------------------------------------------------------------------
@@ -28,7 +29,7 @@ package Sparrow.Client_Wire is
       end case;
    end record;
 
-   function Consistent (Parts : Url_Parts; Url : String) return Boolean is
+   function Consistent (Parts : Url_Parts; Url : Str) return Boolean is
      (not Parts.Valid
       or else (Length (Parts.Host) in 1 .. Max_Host_Length
                and then Within (Parts.Host, Url)
@@ -37,7 +38,7 @@ package Sparrow.Client_Wire is
    --  An absolute http or https URL, its scheme in any case. Not valid: another scheme, credentials ("user@"),
    --  an empty host, a host other than a name or an address, port 0 or past 65535, and a space or control byte
    --  in the path or query. A fragment ("#...") is dropped.
-   function Split_Url (Url : String) return Url_Parts;
+   function Split_Url (Url : Str) return Url_Parts;
 
    ---------------------------------------------------------------------------------------------------------------
    --  response heads (RFC 9112 2 to 6)
@@ -82,7 +83,7 @@ package Sparrow.Client_Wire is
    end record;
 
    --  Whether every span of a complete head lies inside Answer.
-   function Consistent (Head : Response_Head; Answer : String) return Boolean is
+   function Consistent (Head : Response_Head; Answer : Str) return Boolean is
      (Head.Outcome /= Complete
       or else (Head.Head_Length <= Answer'Length
                and then (for all Index in 1 .. Head.Header_Total =>
@@ -93,9 +94,9 @@ package Sparrow.Client_Wire is
    --  until its blank line arrives. Invalid: longer than Max_Head_Length, more than Max_Headers headers, a
    --  version other than 1.0 and 1.1, a malformed line, a folded header, or a Content-Length that is not one
    --  number.
-   function Parse_Head (Answer : String; Asked_Head : Boolean; Max_Head_Length : Positive) return Response_Head;
+   function Parse_Head (Answer : Str; Asked_Head : Boolean; Max_Head_Length : Positive) return Response_Head;
 
    --  The value of the first header called Name (compared without case); Empty when there is none.
-   function Header_Value (Answer : String; Head : Response_Head; Name : String) return Span;
+   function Header_Value (Answer : Str; Head : Response_Head; Name : Str) return Span;
 
 end Sparrow.Client_Wire;

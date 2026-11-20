@@ -25,7 +25,8 @@ with Interfaces; use Interfaces;
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Postgres_Wire;
 with Sparrow.Times; use Sparrow.Times;
-private with System;
+with Sparrow.Strings; use Sparrow.Strings;
+with System;
 
 --  GNAT 13 does not know Exceptional_Cases (it only matters to SPARK callers): keep its builds quiet.
 
@@ -66,12 +67,12 @@ is
    --  Without Parameter_Types the server infers each parameter's type from the SQL, and Prepare asks for them;
    --  give them (or cast in SQL: $1::int8) only where the SQL leaves a type open, as in "select $1".
    type Statement (Name_Length, Text_Length : Positive; Parameter_Count : Parameter_Total) is record
-      Name            : String (1 .. Name_Length);
-      Text            : String (1 .. Text_Length);
+      Name            : Str (1 .. Name_Length);
+      Text            : Str (1 .. Text_Length);
       Parameter_Types : Type_Oid_Array (1 .. Parameter_Count);
    end record;
 
-   function Define (Name, Text : String; Parameter_Types : Type_Oid_Array := No_Parameters) return Statement is
+   function Define (Name, Text : Str; Parameter_Types : Type_Oid_Array := No_Parameters) return Statement is
      (Name_Length     => Name'Length,
       Text_Length     => Text'Length,
       Parameter_Count => Parameter_Types'Length,
@@ -82,7 +83,7 @@ is
    type Statement_Access is access constant Statement;
    type Statement_List is array (Positive range <>) of Statement_Access;
 
-   subtype Sql_State is String (1 .. 5);
+   subtype Sql_State is Str (1 .. 5);
    No_State              : constant Sql_State := "     ";
    Unique_Violation      : constant Sql_State := "23505";
    Foreign_Key_Violation : constant Sql_State := "23503";
@@ -119,7 +120,7 @@ is
    --  require_auth in the URL to choose otherwise); and with sslmode=verify-full and no sslrootcert, the
    --  operating system's trusted roots are used rather than ~/.postgresql/root.crt. sslmode defaults to prefer,
    --  as in libpq: use verify-full across any network that is not yours.
-   procedure Connect (This : in out Connection; Url : String);
+   procedure Connect (This : in out Connection; Url : Str);
 
    procedure Disconnect (This : in out Connection);
 
@@ -135,7 +136,7 @@ is
    --  results, as text (read them with Text; cast in SQL: count(*)::text). Never build Sql from request data:
    --  that is what prepared statements and their parameters are for.
    --  Not while a flushed group's results are unread.
-   procedure Run_Script (This : in out Connection; Sql : String; Result : out Statement_Result);
+   procedure Run_Script (This : in out Connection; Sql : Str; Result : out Statement_Result);
 
    ---------------------------------------------------------------------------------------------------------------
    --  Building a pipeline: Bind, one Add per parameter in order, Execute; Sync closes a group. A group is one
@@ -144,18 +145,18 @@ is
    procedure Bind (This : in out Connection; Query : Statement);
 
    --  Integers are sent in the width the statement declares (int2, int4 or int8).
-   procedure Add_Parameter (This : in out Connection; Value : UTF8_String);         --  text or json
-   procedure Add_Parameter (This : in out Connection; Value : Long_Long_Integer);
+   procedure Add_Parameter (This : in out Connection; Value : Str_UTF8);         --  text or json
+   procedure Add_Parameter (This : in out Connection; Value : Long);
    procedure Add_Parameter (This : in out Connection; Value : Boolean);
    procedure Add_Parameter (This : in out Connection; Value : Long_Float);
-   procedure Add_Bytes (This : in out Connection; Value : String);                  --  bytea
+   procedure Add_Bytes (This : in out Connection; Value : Str);                  --  bytea
    procedure Add_Timestamp (This : in out Connection; Value : Unix_Microseconds);   --  timestamptz
    procedure Add_Null (This : in out Connection);
 
    --  An array parameter built in place: Begin_Array, then exactly Count Add_Element calls, then End_Array.
    procedure Begin_Array (This : in out Connection; Element_Type : Type_Oid; Count : Natural);
-   procedure Add_Element (This : in out Connection; Value : UTF8_String);
-   procedure Add_Element (This : in out Connection; Value : Long_Long_Integer);
+   procedure Add_Element (This : in out Connection; Value : Str_UTF8);
+   procedure Add_Element (This : in out Connection; Value : Long);
    procedure End_Array (This : in out Connection);
 
    procedure Execute (This : in out Connection);
@@ -181,7 +182,7 @@ is
      (This : in out Connection; Results : out Result_Array; Received : out Boolean; Keep_Earlier : Boolean := False);
 
    --  Why the last Connection_Error was raised, or the server's message for the last statement that failed.
-   function Last_Failure (This : Connection) return String;
+   function Last_Failure (This : Connection) return Str;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Values. All are total: a field outside the result, or one whose bytes do not fit what is asked, reads as
@@ -193,10 +194,10 @@ is
 
    --  The position of the column called Name (as the query names it: use AS for expressions); 0 when there is
    --  none.
-   function Column_Of (This : Connection; Result : Statement_Result; Name : String) return Natural;
+   function Column_Of (This : Connection; Result : Statement_Result; Name : Str) return Natural;
 
    --  The name of a column, as the query names it; "" outside the result.
-   function Column_Name (This : Connection; Result : Statement_Result; Column : Positive) return String;
+   function Column_Name (This : Connection; Result : Statement_Result; Column : Positive) return Str;
 
    --  The type of a column; 0 outside the result.
    function Column_Type (This : Connection; Result : Statement_Result; Column : Positive) return Type_Oid;
@@ -206,12 +207,12 @@ is
    --     for Row in 1 .. Result.Row_Count loop
    --        Show (Integer_Value (Db, Field_At (Db, Result, Row, "id")), Text (Db, Field_At (Db, Result, Row, "name")));
    --     end loop;
-   function Field_At (This : Connection; Result : Statement_Result; Row : Positive; Column : String) return Field;
+   function Field_At (This : Connection; Result : Statement_Result; Row : Positive; Column : Str) return Field;
 
    function Is_Null (Item : Field) return Boolean;
-   function Text (This : Connection; Item : Field) return UTF8_String;
-   function Bytes (This : Connection; Item : Field) return String;
-   function Integer_Value (This : Connection; Item : Field) return Long_Long_Integer;   --  int2, int4 or int8
+   function Text (This : Connection; Item : Field) return Str_UTF8;
+   function Bytes (This : Connection; Item : Field) return Str;
+   function Integer_Value (This : Connection; Item : Field) return Long;   --  int2, int4 or int8
    function Boolean_Value (This : Connection; Item : Field) return Boolean;
    function Float_Value (This : Connection; Item : Field) return Long_Float;            --  float4 or float8
    function Timestamp_Value (This : Connection; Item : Field) return Unix_Microseconds; --  timestamptz
@@ -245,7 +246,7 @@ private
       Bound_Count        : Natural := 0;
       Element_Type       : Type_Oid := 0;                           --  of the array parameter being built
       Elements_Missing   : Natural := 0;
-      Reason             : String (1 .. 512) := (others => ' ');    --  see Last_Failure
+      Reason             : Str (1 .. 512) := (others => ' ');    --  see Last_Failure
       Reason_Length      : Natural range 0 .. 512 := 0;
       Described          : Buffer;   --  parameter types the server inferred, by statement name (see Prepare)
    end record;

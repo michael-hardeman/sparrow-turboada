@@ -10,6 +10,7 @@
 --  encoder holds.
 with Sparrow.Buffers; use Sparrow.Buffers;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Hpack is
 
    Table_Capacity : constant := 4096;   --  SETTINGS_HEADER_TABLE_SIZE as the server announces it
@@ -45,8 +46,8 @@ package Sparrow.Http.Hpack is
    --  client's: end the connection.
    procedure Decode
      (This      : in out Decoder;
-      Block     : String;
-      Text      : out String;
+      Block     : Str;
+      Text      : out Str;
       Text_Last : out Natural;
       Fields    : out Field_Array;
       Count     : out Natural;
@@ -55,13 +56,13 @@ package Sparrow.Http.Hpack is
    --  The encoder. Name must already be lower case, as HTTP/2 requires.
    procedure Encode_Status (Into : in out Buffer; Status : Status_Code);
 
-   procedure Encode_Field (Into : in out Buffer; Name, Value : String);
+   procedure Encode_Field (Into : in out Buffer; Name, Value : Str);
 
    --  Primitives, also for tests: an integer with an N-bit prefix (RFC 7541 5.1) whose first byte carries Flags
    --  above the prefix, and Huffman decoding (5.2).
    procedure Encode_Integer (Into : in out Buffer; Value : Natural; Prefix_Bits : Positive; Flags : Natural);
 
-   procedure Decode_Huffman (Source : String; Text : in out String; Last : in out Natural; Result : out Outcome);
+   procedure Decode_Huffman (Source : Str; Text : in out Str; Last : in out Natural; Result : out Outcome);
 
 private
 
@@ -77,7 +78,7 @@ private
       Value_Length : Table_Size := 0;
    end record;
 
-   type Byte_Ring is array (Ring_Position) of Character;
+   type Byte_Ring is array (Ring_Position) of Char;
    type Entry_Ring is array (Entry_Position) of Table_Entry;
 
    --  The entries are a queue: Count of them, the newest at Newest, older ones before it round the ring. Their

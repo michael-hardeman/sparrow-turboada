@@ -1,8 +1,10 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Crypto.Libcrypto is
 
-   Empty : aliased constant String (1 .. 1) := (1 => ASCII.NUL);
+   Empty : aliased constant Str (1 .. 1) := (1 => NUL);
 
-   function Start_Of (Data : String) return Address is
+   function Start_Of (Data : Str) return Address is
      (if Data'Length = 0 then Empty'Address else Data (Data'First)'Address);
 
    function ERR_get_error return unsigned_long with Import, Convention => C, External_Name => "ERR_get_error";
@@ -14,19 +16,19 @@ package body Sparrow.Crypto.Libcrypto is
       ERR_clear_error;
    end Clear_Errors;
 
-   procedure Fail (What : String) is
+   procedure Fail (What : Str) is
       Code   : constant unsigned_long := ERR_get_error;
-      Detail : aliased String (1 .. 256) := (others => ASCII.NUL);
+      Detail : aliased Str (1 .. 256) := (others => NUL);
       Last   : Natural := 0;
    begin
       if Code /= 0 then
          ERR_error_string_n (Code, Detail'Address, Detail'Length);
-         while Last < Detail'Last and then Detail (Last + 1) /= ASCII.NUL loop
+         while Last < Detail'Last and then Detail (Last + 1) /= NUL loop
             Last := Last + 1;
          end loop;
       end if;
       ERR_clear_error;
-      raise Crypto_Error with What & (if Last = 0 then "" else ": " & Detail (1 .. Last));
+      raise Crypto_Error with To_String (What & (if Last = 0 then "" else ": " & Detail (1 .. Last)));
    end Fail;
 
    function EVP_sha256     return Address with Import, Convention => C, External_Name => "EVP_sha256";
@@ -45,14 +47,14 @@ package body Sparrow.Crypto.Libcrypto is
          when Blake2b_512 => EVP_blake2b512,
          when Sha1        => EVP_sha1);
 
-   function Name_Of (Algorithm : Digest_Algorithm) return String is
+   function Name_Of (Algorithm : Digest_Algorithm) return Str is
      ((case Algorithm is
           when Sha256      => "SHA2-256",
           when Sha384      => "SHA2-384",
           when Sha512      => "SHA2-512",
           when Sha3_256    => "SHA3-256",
           when Blake2b_512 => "BLAKE2B-512",
-          when Sha1        => "SHA1") & ASCII.NUL);
+          when Sha1        => "SHA1") & NUL);
 
    function EVP_KDF_fetch (Library, Name, Properties : Address) return Address
       with Import, Convention => C, External_Name => "EVP_KDF_fetch";
@@ -64,7 +66,7 @@ package body Sparrow.Crypto.Libcrypto is
    function EVP_KDF_derive (Context : Address; Key : Address; Length : size_t; Parameters : Address) return int
       with Import, Convention => C, External_Name => "EVP_KDF_derive";
 
-   function Has_Kdf (Name : String) return Boolean is
+   function Has_Kdf (Name : Str) return Boolean is
       Kdf : constant Address := EVP_KDF_fetch (Null_Address, Name'Address, Null_Address);
    begin
       if Kdf = Null_Address then
@@ -75,10 +77,10 @@ package body Sparrow.Crypto.Libcrypto is
       return True;
    end Has_Kdf;
 
-   function Derive (Name : String; Parameters : Parameter_List; Length : Positive) return String is
+   function Derive (Name : Str; Parameters : Parameter_List; Length : Positive) return Str is
       Kdf     : constant Address := EVP_KDF_fetch (Null_Address, Name'Address, Null_Address);
       Context : Address;
-      Result  : aliased String (1 .. Length);
+      Result  : aliased Str (1 .. Length);
       Status  : int;
    begin
       if Kdf = Null_Address then

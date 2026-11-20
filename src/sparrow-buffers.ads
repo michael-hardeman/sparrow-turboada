@@ -8,19 +8,20 @@
 
 with Interfaces; use Interfaces;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Buffers is
 
-   type String_Access is access String;
-   procedure Free (Text : in out String_Access);
+   type Ptr_Str is access Str;
+   procedure Free (Text : in out Ptr_Str);
 
-   type String_List is array (Positive range <>) of String_Access;
+   type String_List is array (Positive range <>) of Ptr_Str;
    type String_List_Access is access String_List;
    procedure Free (List : in out String_List_Access);   --  the list and every string
 
    Max_Capacity : constant := 2 ** 30;
 
    type Buffer is record
-      Data       : String_Access;
+      Data       : Ptr_Str;
       Length     : Natural := 0;
       Overflowed : Boolean := False;   --  an append did not fit under Max_Capacity and was dropped
    end record;
@@ -33,7 +34,7 @@ package Sparrow.Buffers is
 
    function Capacity (This : Buffer) return Natural is (if This.Data = null then 0 else This.Data'Last);
 
-   function Content (This : Buffer) return String is (if This.Data = null then "" else This.Data (1 .. This.Length));
+   function Content (This : Buffer) return Str is (if This.Data = null then "" else This.Data (1 .. This.Length));
 
    procedure Allocate (Into : in out Buffer; Capacity : Positive);
 
@@ -54,15 +55,15 @@ package Sparrow.Buffers is
    procedure Consume (This : in out Buffer; Count : Natural);
 
    --  Text, unless it does not fit under Max_Capacity: then nothing, and Overflowed.
-   procedure Append (To : in out Buffer; Text : String);
+   procedure Append (To : in out Buffer; Text : Str);
 
    --  The same for text. It has a name of its own because a literal would fit either Append.
-   procedure Append_Text (To : in out Buffer; Text : UTF8_String);
+   procedure Append_Text (To : in out Buffer; Text : Str_UTF8);
 
-   procedure Append (To : in out Buffer; Byte : Character);
+   procedure Append (To : in out Buffer; Byte : Char);
 
    --  Decimal digits.
-   procedure Append_Integer (To : in out Buffer; Value : Long_Long_Integer);
+   procedure Append_Integer (To : in out Buffer; Value : Long);
 
    ---------------------------------------------------------------------------------------------------------------
    --  big-endian integers, for wire protocols. Exactly the bytes asked for, unless the buffer overflowed.

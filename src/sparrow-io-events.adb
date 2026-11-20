@@ -1,9 +1,9 @@
 with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
 with Sparrow.IO.Posix; use Sparrow.IO.Posix;
-with Sparrow_Io_Config;
 with System;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.IO.Events is
 
    --  epoll keeps the watch list itself.
@@ -25,7 +25,7 @@ package body Sparrow.IO.Events is
    --  struct epoll_event is { uint32 events; uint64 data; }: packed into 12 bytes on x86-64, 16 bytes with the
    --  data aligned everywhere else. Both are handled as 32-bit words: the events word, then the data's low
    --  word (little-endian) at Data_Word, which is where a descriptor goes.
-   Packed    : constant Boolean := Sparrow_Io_Config.Alire_Host_Arch = "x86_64";
+   Packed    : constant Boolean := True; -- x86-64 Linux, the target of this port
    Stride    : constant Positive := (if Packed then 3 else 4);
    Data_Word : constant Positive := (if Packed then 1 else 2);
 

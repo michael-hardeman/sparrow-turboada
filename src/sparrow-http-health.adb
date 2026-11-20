@@ -2,6 +2,7 @@ with Sparrow.Http.Responses;
 with Sparrow.Http.Servers;
 with Sparrow.Metrics;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Health is
 
    procedure Live (Request : Http_Request; Response : in out Http_Response) is

@@ -10,7 +10,8 @@
 with Interfaces; use Interfaces;
 with Sparrow.IO.Addresses; use Sparrow.IO.Addresses;
 
-private package Sparrow.IO.Socket_Storage is
+with Sparrow.Strings; use Sparrow.Strings;
+package Sparrow.IO.Socket_Storage is
 
    AF_INET : constant := 2;
 

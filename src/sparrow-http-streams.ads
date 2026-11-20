@@ -12,13 +12,14 @@
 --
 --  Sending is fire and forget: to a connection that has closed it does nothing. A client that falls 8 MiB
 --  behind is disconnected rather than buffered without end.
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Streams is
 
    --  A stream: Text as the next piece. A socket: a text message.
-   procedure Send (Target : Connection_Id; Text : UTF8_String);
+   procedure Send (Target : Connection_Id; Text : Str_UTF8);
 
    --  A stream: Data as the next piece. A socket: a binary message.
-   procedure Send_Bytes (Target : Connection_Id; Data : String);
+   procedure Send_Bytes (Target : Connection_Id; Data : Str);
 
    --  End a stream, or close a socket (code 1000), once what was sent before is out.
    procedure Close (Target : Connection_Id);
@@ -38,8 +39,8 @@ package Sparrow.Http.Streams is
    procedure Remove (This : in out Group; Member : Connection_Id);
 
    --  To every member still open; members that have closed are dropped from the group.
-   procedure Send (This : in out Group; Text : UTF8_String);
-   procedure Send_Bytes (This : in out Group; Data : String);
+   procedure Send (This : in out Group; Text : Str_UTF8);
+   procedure Send_Bytes (This : in out Group; Data : Str);
 
    --  The members still open (and the group forgets the rest).
    function Count (This : Group) return Natural;

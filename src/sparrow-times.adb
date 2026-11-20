@@ -1,8 +1,10 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Times is
 
-   subtype Wide is Long_Long_Integer;
+   subtype Wide is Long;
 
-   function Digit (Value : Wide) return Character is (Character'Val (Character'Pos ('0') + Natural (Value)));
+   function Digit (Value : Wide) return Char is (Char'Val (Char'Pos ('0') + Natural (Value)));
 
    --  Floor division: Ada's "/" rounds toward zero.
    function Floor_Divide (Left : Wide; Right : Wide) return Wide is
@@ -70,7 +72,7 @@ package body Sparrow.Times is
      (Unix_Microseconds (Wide (Time) * 1_000_000));
 
    --  The last Width decimal digits of Value (its magnitude) into Text at First.
-   procedure Put (Text : in out String; First : Positive; Width : Positive; Value : Wide)
+   procedure Put (Text : in out Str; First : Positive; Width : Positive; Value : Wide)
    is
       Remaining : Wide := Value;
    begin
@@ -106,8 +108,8 @@ package body Sparrow.Times is
    ---------------
 
    function Http_Date (Time : Unix_Seconds) return Http_Date_Text is
-      Day_Names   : constant String := "ThuFriSatSunMonTueWed";   --  1970-01-01 was a Thursday
-      Month_Names : constant String := "JanFebMarAprMayJunJulAugSepOctNovDec";
+      Day_Names   : constant Str := "ThuFriSatSunMonTueWed";   --  1970-01-01 was a Thursday
+      Month_Names : constant Str := "JanFebMarAprMayJunJulAugSepOctNovDec";
 
       Clamped : constant Wide := Wide'Max (-Limit, Wide'Min (Limit, Wide (Time)));
       Day     : constant Wide := Floor_Divide (Clamped, 86_400);
@@ -131,7 +133,7 @@ package body Sparrow.Times is
    -- Parse_Rfc3339 --
    -------------------
 
-   procedure Parse_Rfc3339 (Source : String; Time : out Unix_Microseconds; Valid : out Boolean) is
+   procedure Parse_Rfc3339 (Source : Str; Time : out Unix_Microseconds; Valid : out Boolean) is
       Next : Integer := Source'First;
       Bad  : Boolean := False;
 
@@ -144,12 +146,12 @@ package body Sparrow.Times is
                Bad := True;
                return;
             end if;
-            Value := Value * 10 + (Character'Pos (Source (Next)) - Character'Pos ('0'));
+            Value := Value * 10 + (Char'Pos (Source (Next)) - Char'Pos ('0'));
             Next  := Next + 1;
          end loop;
       end Number;
 
-      procedure Expect (Symbols : String)
+      procedure Expect (Symbols : Str)
       is begin
          if Next > Source'Last or else (for all Symbol of Symbols => Symbol /= Source (Next)) then
             Bad := True;
@@ -188,7 +190,7 @@ package body Sparrow.Times is
             return;
          end if;
          while Next <= Source'Last and then Source (Next) in '0' .. '9' loop
-            Micros := Micros + Scale * (Character'Pos (Source (Next)) - Character'Pos ('0'));
+            Micros := Micros + Scale * (Char'Pos (Source (Next)) - Char'Pos ('0'));
             Scale  := Scale / 10;   --  digits past the sixth are dropped
             Next   := Next + 1;
          end loop;

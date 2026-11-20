@@ -14,6 +14,7 @@
 with Sparrow.Http.Responses;
 with Sparrow.Http.Streams;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Event_Streams is
 
    --  Make Response an event stream. Retry (milliseconds, 0 for the browser's default) is how long a client
@@ -22,9 +23,9 @@ package Sparrow.Http.Event_Streams is
 
    --  Data as one event: each of its lines a data line, with an event name and an id when given (line breaks
    --  in those are dropped). Last-Event-ID comes back as a request header when the client reconnects.
-   function Event (Data : UTF8_String; Name : String := ""; Id : String := "") return UTF8_String;
+   function Event (Data : Str_UTF8; Name : Str := ""; Id : Str := "") return Str_UTF8;
 
-   procedure Send (Target : Connection_Id; Data : UTF8_String; Name : String := ""; Id : String := "");
-   procedure Send (Audience : in out Streams.Group; Data : UTF8_String; Name : String := ""; Id : String := "");
+   procedure Send (Target : Connection_Id; Data : Str_UTF8; Name : Str := ""; Id : Str := "");
+   procedure Send (Audience : in out Streams.Group; Data : Str_UTF8; Name : Str := ""; Id : Str := "");
 
 end Sparrow.Http.Event_Streams;

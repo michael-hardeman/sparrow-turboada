@@ -5,6 +5,7 @@
 --  SPARK: parsing is total (text that is not an address gives Valid = False) and nothing here raises.
 with Interfaces; use Interfaces;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.IO.Addresses is
 
    type Address_Family is (Version_4, Version_6);
@@ -35,10 +36,10 @@ package Sparrow.IO.Addresses is
    function Unmapped (Address : IP_Address) return IP_Address;
 
    --  A dotted quad, or IPv6 text, optionally in brackets. Zone suffixes ("%eth0") are refused.
-   procedure Parse_Address (Text : String; Address : out IP_Address; Valid : out Boolean);
+   procedure Parse_Address (Text : Str; Address : out IP_Address; Valid : out Boolean);
 
    --  "192.168.0.1", "2001:db8::1", "::ffff:192.0.2.1".
-   function Image (Address : IP_Address) return String;
+   function Image (Address : IP_Address) return Str;
 
 private
 

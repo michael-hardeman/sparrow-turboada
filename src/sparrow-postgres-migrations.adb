@@ -1,36 +1,37 @@
 with Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Postgres.Migrations is
 
    --  The advisory lock that serialises Apply across servers: an arbitrary constant ("spmigrat" in ASCII).
-   Lock_Key : constant String := "8318268811227849076";
+   Lock_Key : constant Str := "8318268811227849076";
 
-   function Image (Value : Natural) return String is (Encoding.Decimal_Image (Long_Long_Integer (Value)));
+   function Image (Value : Natural) return Str is (Encoding.Decimal_Image (Long (Value)));
 
-   --  Run Sql; on failure, roll back and raise Migration_Error with What and the server's reason.
-   procedure Must (This : in out Connection; Sql, What : String) is
+   --  Run Sql; on failure, roll back and raise Migration_Error with To_String (What and the server's reason.
+   procedure Must (This : in out Connection); Sql, What : Str) is
       Result : Statement_Result;
    begin
       Run_Script (This, Sql, Result);
       if not Result.Succeeded then
          declare
-            Reason : constant String := Last_Failure (This);
+            Reason : constant Str := Last_Failure (This);
          begin
             Run_Script (This, "ROLLBACK", Result);
-            raise Migration_Error with What & ": " & Reason;
+            raise Migration_Error with To_String (What & ": " & Reason);
          end;
       end if;
    end Must;
 
    --  The last version recorded, from the text of a single-value result.
-   function Scalar (This : in out Connection; Sql : String) return Natural is
+   function Scalar (This : in out Connection; Sql : Str) return Natural is
       Result : Statement_Result;
    begin
       Run_Script (This, Sql, Result);
       if not Result.Succeeded or else Result.Row_Count = 0 then
          return 0;
       end if;
-      return Natural'Value (String (Text (This, Field_At (This, Result, 1, 1))));
+      return Natural'Value (Str (Text (This, Field_At (This, Result, 1, 1))));
    end Scalar;
 
    function Version (This : in out Connection) return Natural is

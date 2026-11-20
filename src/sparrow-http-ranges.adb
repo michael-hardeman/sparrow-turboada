@@ -1,9 +1,10 @@
 with Sparrow.Encoding;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Ranges is
 
    --  Digits as a number, held at Byte_Count'Last when larger; Valid is False for anything but digits.
-   procedure Read_Number (Text : String; Value : out Byte_Count; Valid : out Boolean) is
+   procedure Read_Number (Text : Str; Value : out Byte_Count; Valid : out Boolean) is
    begin
       Value := 0;
       Valid := Text'Length > 0;
@@ -14,12 +15,12 @@ package body Sparrow.Http.Ranges is
             return;
          end if;
          Value := (if Value > (Byte_Count'Last - 9) / 10 then Byte_Count'Last
-                   else Value * 10 + (Character'Pos (Symbol) - Character'Pos ('0')));
+                   else Value * 10 + (Char'Pos (Symbol) - Char'Pos ('0')));
       end loop;
    end Read_Number;
 
-   function Parse (Header : String; Size : Byte_Count) return Byte_Range is
-      Unit  : constant String := "bytes=";
+   function Parse (Header : Str; Size : Byte_Count) return Byte_Range is
+      Unit  : constant Str := "bytes=";
       First : Positive;
       Last  : Natural;
    begin
@@ -41,7 +42,7 @@ package body Sparrow.Http.Ranges is
       end if;
 
       declare
-         Spec : constant String := Header (First + Unit'Length .. Last);
+         Spec : constant Str := Header (First + Unit'Length .. Last);
          Dash : Natural := 0;
       begin
          for Index in Spec'Range loop
@@ -56,8 +57,8 @@ package body Sparrow.Http.Ranges is
          end if;
 
          declare
-            Start_Text : constant String := Spec (Spec'First .. Dash - 1);
-            End_Text   : constant String := Spec (Dash + 1 .. Spec'Last);
+            Start_Text : constant Str := Spec (Spec'First .. Dash - 1);
+            End_Text   : constant Str := Spec (Dash + 1 .. Spec'Last);
             Start, Stop : Byte_Count;
             Start_Valid, Stop_Valid : Boolean;
          begin

@@ -12,6 +12,7 @@
 --  (the proxy can refuse it), or route Metrics yourself behind authentication instead of calling Add.
 with Sparrow.Http.Routers; use Sparrow.Http.Routers;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Health is
 
    procedure Live (Request : Http_Request; Response : in out Http_Response);

@@ -1,5 +1,7 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 procedure Sparrow.Templates.Bindings.Add_Rows
-  (This : in out Binding_Set; Name : UTF8_String; From : in out Rows; Within : Scope := Top_Scope)
+  (This : in out Binding_Set; Name : Str_UTF8; From : in out Rows; Within : Scope := Top_Scope)
 is
    Item : Scope;
 begin
@@ -8,7 +10,7 @@ begin
       Item := Add_Item (This, Name, Within);
       for Column in 1 .. Column_Count (From) loop
          declare
-            Key : constant UTF8_String := UTF8_String (Column_Name (From, Column));
+            Key : constant Str_UTF8 := Str_UTF8 (Column_Name (From, Column));
          begin
             if Is_Null (From, Column) then
                Set (This, Key, False, Within => Item);

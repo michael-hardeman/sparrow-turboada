@@ -2,7 +2,8 @@
 with Interfaces.C; use Interfaces.C;
 with System;
 
-private package Sparrow.IO.Posix is
+with Sparrow.Strings; use Sparrow.Strings;
+package Sparrow.IO.Posix is
 
    function Last_Errno return int;
 

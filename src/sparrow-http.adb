@@ -1,6 +1,8 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Http is
 
-   function Reason_Phrase (Status : Status_Code) return String is
+   function Reason_Phrase (Status : Status_Code) return Str is
      (case Status is
          when 100 => "Continue",
          when 101 => "Switching Protocols",

@@ -1,15 +1,16 @@
-with GNAT.OS_Lib;
+with Sparrow.OS;
 with Interfaces.C; use Interfaces.C;
 with Sparrow.IO.Posix;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.IO is
 
    -------------
    -- Message --
    -------------
 
-   function Message (Result : Error) return String is
-      Text : constant String := GNAT.OS_Lib.Errno_Message (Result.Code);
+   function Message (Result : Error) return Str is
+      Text : constant Str := OS.Error_Message (Result.Code);
    begin
       return (if Text'Length <= 200 then Text else Text (Text'First .. Text'First + 199));
    end Message;

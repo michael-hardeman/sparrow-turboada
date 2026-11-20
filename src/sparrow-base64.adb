@@ -1,7 +1,9 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Base64 is
 
    subtype Sextet is Natural range 0 .. 63;
-   type Character_Table is array (Sextet) of Character;
+   type Character_Table is array (Sextet) of Char;
 
    Characters : constant array (Alphabet) of Character_Table :=
      (Standard => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
@@ -11,18 +13,18 @@ package body Sparrow.Base64 is
    -- Encode --
    ------------
 
-   function Encode (Data : String; Using : Alphabet := Standard) return String is
+   function Encode (Data : Str; Using : Alphabet := Standard) return Str is
       Table  : Character_Table renames Characters (Using);
       Groups : constant Natural := Data'Length / 3;    --  whole three-byte groups
       Rest   : constant Natural := Data'Length mod 3;  --  bytes after them
-      Result : String (1 .. (Data'Length + 2) / 3 * 4) := (others => '=');
+      Result : Str (1 .. (Data'Length + 2) / 3 * 4) := (others => '=');
       Last   : Natural := 0;
 
       ----------
       -- Byte --
       ----------
 
-      function Byte (Position : Positive) return Natural is (Character'Pos (Data (Position)));
+      function Byte (Position : Positive) return Natural is (Char'Pos (Data (Position)));
    begin
       for Group in 0 .. Groups - 1 loop
          declare
@@ -59,7 +61,7 @@ package body Sparrow.Base64 is
    end Encode;
 
    No_Sextet : constant := -1;
-   type Value_Table is array (Character) of Integer range No_Sextet .. Sextet'Last;
+   type Value_Table is array (Char) of Integer range No_Sextet .. Sextet'Last;
 
    ---------------
    -- Values_Of --
@@ -81,8 +83,8 @@ package body Sparrow.Base64 is
    -- Decode --
    ------------
 
-   procedure Decode (Text  : String;
-                     Data  : out String;
+   procedure Decode (Text  : Str;
+                     Data  : out Str;
                      Last  : out Natural;
                      Valid : out Boolean;
                      Using : Alphabet := Standard)
@@ -104,7 +106,7 @@ package body Sparrow.Base64 is
             when 6      => Pending < 64,
             when others => False);
    begin
-      Data  := (others => ASCII.NUL);
+      Data  := (others => NUL);
       Last  := Data'First - 1;
       Valid := False;
 
@@ -145,7 +147,7 @@ package body Sparrow.Base64 is
                end case;
                Bits        := Bits - 2;
                Last        := Last + 1;
-               Data (Last) := Character'Val (Byte);
+               Data (Last) := Char'Val (Byte);
             end if;
          end;
       end loop;

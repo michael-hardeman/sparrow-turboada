@@ -9,6 +9,7 @@
 --  A database already past the last step (a newer program has run) is left alone.
 with Sparrow.Migrations;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Postgres.Migrations is
 
    Migration_Error : exception;
@@ -18,7 +19,7 @@ package Sparrow.Postgres.Migrations is
 
    No_Steps : Step_List renames Sparrow.Migrations.No_Steps;
 
-   function Step (Version : Positive; Sql : String) return Migration_Step renames Sparrow.Migrations.Step;
+   function Step (Version : Positive; Sql : Str) return Migration_Step renames Sparrow.Migrations.Step;
 
    --  Bring This up to the last step. Raises Program_Error when versions do not increase, Migration_Error
    --  naming the step when one fails (nothing of the run is then kept), and Connection_Error when the

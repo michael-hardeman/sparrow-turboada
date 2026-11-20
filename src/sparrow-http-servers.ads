@@ -24,6 +24,7 @@ with Sparrow.IO.Sockets;
 with Sparrow.Times;
 with Sparrow.Tls;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Servers is
 
    type Configuration is record

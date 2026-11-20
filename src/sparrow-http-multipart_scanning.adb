@@ -1,8 +1,10 @@
+with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Http.Multipart_Scanning is
 
-   CRLF : constant String := ASCII.CR & ASCII.LF;
+   CRLF : constant Str := CR & LF;
 
-   function Find (Text, Pattern : String) return Natural is
+   function Find (Text, Pattern : Str) return Natural is
    begin
       if Text'Length < Pattern'Length then
          return 0;
@@ -17,17 +19,17 @@ package body Sparrow.Http.Multipart_Scanning is
       return 0;
    end Find;
 
-   function Lower (Item : Character) return Character is
-     (if Item in 'A' .. 'Z' then Character'Val (Character'Pos (Item) + 32) else Item);
+   function Lower (Item : Char) return Char is
+     (if Item in 'A' .. 'Z' then Char'Val (Char'Pos (Item) + 32) else Item);
 
    --  Text equals Key (lower case) without regard to case.
-   function Same_Folded (Text, Key : String) return Boolean is
+   function Same_Folded (Text, Key : Str) return Boolean is
      (Text'Length = Key'Length
       and then (for all Offset in 0 .. Text'Length - 1 =>
                   Lower (Text (Text'First + Offset)) = Key (Key'First + Offset)));
 
    --  Text (First .. Last) without spaces at either end.
-   function Trimmed (Text : String; First : Positive; Last : Natural) return Span
+   function Trimmed (Text : Str; First : Positive; Last : Natural) return Span
    is
       Low  : Positive := First;
       High : Natural := Last;
@@ -41,7 +43,7 @@ package body Sparrow.Http.Multipart_Scanning is
       return (First => Low, Last => High);
    end Trimmed;
 
-   function Parameter (Value, Key : String) return Span is
+   function Parameter (Value, Key : Str) return Span is
       Position : Positive;
    begin
       if Value'Length = 0 then
@@ -87,7 +89,7 @@ package body Sparrow.Http.Multipart_Scanning is
    end Parameter;
 
    --  The last path segment of the file name at Item.
-   function Base_Name (Text : String; Item : Span) return Span
+   function Base_Name (Text : Str; Item : Span) return Span
    is
    begin
       for Index in reverse Item.First .. Item.Last loop
@@ -98,7 +100,7 @@ package body Sparrow.Http.Multipart_Scanning is
       return Item;
    end Base_Name;
 
-   function Read_Head (Head : String) return Part_Head is
+   function Read_Head (Head : Str) return Part_Head is
       Disposition     : Span := Empty;
       Has_Disposition : Boolean := False;
       Result          : Part_Head;
@@ -133,7 +135,7 @@ package body Sparrow.Http.Multipart_Scanning is
       return Result;
    end Read_Head;
 
-   function Next_Part (Data, Marker : String; Position : Positive) return Step is
+   function Next_Part (Data, Marker : Str; Position : Positive) return Step is
       Place        : Positive := Position + Marker'Length;
       Content_From : Positive;
       Head         : Span;
@@ -142,7 +144,7 @@ package body Sparrow.Http.Multipart_Scanning is
          return (Kind => Closed, others => <>);
       end if;
       --  Transport padding, then CRLF.
-      while Place <= Data'Last and then Data (Place) in ' ' | ASCII.HT loop
+      while Place <= Data'Last and then Data (Place) in ' ' | HT loop
          Place := Place + 1;
       end loop;
       if Place >= Data'Last or else Data (Place .. Place + 1) /= CRLF then

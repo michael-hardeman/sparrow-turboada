@@ -26,22 +26,22 @@
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.Stores;
-private with Ada.Containers.Indefinite_Hashed_Maps;
-private with Ada.Containers.Indefinite_Ordered_Maps;
-private with Ada.Strings.Hash;
-private with Sparrow.Buffers;
-private with Sparrow.Crypto.Ciphers;
+with Sparrow.Strings; use Sparrow.Strings;
+with Ada.Containers.Indefinite_Hashed_Maps;
+with Ada.Containers.Indefinite_Ordered_Maps;
+with Sparrow.Buffers;
+with Sparrow.Crypto.Ciphers;
 
 package Sparrow.Http.Sessions is
 
    type Session is private;
 
    --  The value stored under Name; Default when there is none.
-   function Get (This : Session; Name : String; Default : UTF8_String := "") return UTF8_String;
-   function Has (This : Session; Name : String) return Boolean;
+   function Get (This : Session; Name : Str; Default : Str_UTF8 := "") return Str_UTF8;
+   function Has (This : Session; Name : Str) return Boolean;
 
-   procedure Set (This : in out Session; Name : String; Value : UTF8_String);
-   procedure Remove (This : in out Session; Name : String);
+   procedure Set (This : in out Session; Name : Str; Value : Str_UTF8);
+   procedure Remove (This : in out Session; Name : Str);
 
    --  Forget everything (log out) and draw a new CSRF token (and, in a table, a new id).
    procedure Clear (This : in out Session);
@@ -64,10 +64,10 @@ package Sparrow.Http.Sessions is
    --  but cannot read your pages to learn the token. Put the token in every form (Csrf_Field) or send it as
    --  the X-CSRF-Token header (htmx: hx-headers), and check it on every request that changes something.
 
-   function Csrf_Token (This : Session) return String;
+   function Csrf_Token (This : Session) return Str;
 
    --  <input type="hidden" name="csrf_token" value="...">
-   function Csrf_Field (This : Session) return String;
+   function Csrf_Field (This : Session) return Str;
 
    --  Whether Request carries this session's token, in the X-CSRF-Token header or the csrf_token form field.
    function Csrf_Valid (This : Session; Request : Requests.Request) return Boolean;
@@ -75,7 +75,7 @@ package Sparrow.Http.Sessions is
    Too_Large : exception;
 
    --  A random secret, for development: sessions end whenever the program restarts.
-   function Random_Secret return String;
+   function Random_Secret return Str;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Where sessions live, for Table_Store: see Sparrow.Stores, where the interface is declared so that a
@@ -86,11 +86,11 @@ package Sparrow.Http.Sessions is
    --  A Session_Table in this process's memory: sessions end when the program restarts, and each server of
    --  several keeps its own. For development, and for single servers that can live with that.
    type Memory_Table is limited new Session_Table with private;
-   overriding function Read (This : Memory_Table; Id : String) return String;
+   overriding function Read (This : Memory_Table; Id : Str) return Str;
    overriding procedure Write
-     (This : in out Memory_Table; Id : String; User : String; Data : String; Expires : Long_Long_Integer);
-   overriding procedure Delete (This : in out Memory_Table; Id : String);
-   overriding procedure Delete_User (This : in out Memory_Table; User : String);
+     (This : in out Memory_Table; Id : Str; User : Str; Data : Str; Expires : Long);
+   overriding procedure Delete (This : in out Memory_Table; Id : Str);
+   overriding procedure Delete_User (This : in out Memory_Table; User : Str);
    function Count (This : Memory_Table) return Natural;   --  sessions held, expired ones included
 
    ---------------------------------------------------------------------------------------------------------------
@@ -102,25 +102,25 @@ package Sparrow.Http.Sessions is
    --  (and sealed again with Secret when saved); drop it after Max_Age. Max_Age: seconds, renewed as the
    --  session is used. Secure: browsers treat http://localhost as secure too.
    function Cookie_Store
-     (Secret          : String;
-      Cookie_Name     : String := "session";
+     (Secret          : Str;
+      Cookie_Name     : Str := "session";
       Max_Age         : Positive := 14 * 24 * 60 * 60;
       Secure          : Boolean := True;
       Same_Site       : Responses.Same_Site_Policy := Responses.Lax;
-      Previous_Secret : String := "") return Store;
+      Previous_Secret : Str := "") return Store;
 
    --  Sessions kept in Table, which must outlive the store. Max_Age: seconds a session may go unused (its
    --  idle timeout); a session in use is written again once half of it has passed.
    function Table_Store
      (Table       : not null Session_Table_Access;
-      Cookie_Name : String := "session";
+      Cookie_Name : Str := "session";
       Max_Age     : Positive := 14 * 24 * 60 * 60;
       Secure      : Boolean := True;
       Same_Site   : Responses.Same_Site_Policy := Responses.Lax) return Store;
 
    --  End every session of User (the session value "user"): a Table_Store's sessions only (Program_Error for
    --  a Cookie_Store: use generations).
-   procedure Revoke_User (This : Store; User : String);
+   procedure Revoke_User (This : Store; User : Str);
 
    --  Request's session, or a new, empty one when it has none (or a forged or expired one).
    function Load (This : Store; Request : Requests.Request) return Session;
@@ -132,24 +132,24 @@ package Sparrow.Http.Sessions is
 private
 
    type Store is tagged record
-      Key         : Sparrow.Crypto.Ciphers.Key_Bytes := (others => ASCII.NUL);
-      Old_Key     : Sparrow.Crypto.Ciphers.Key_Bytes := (others => ASCII.NUL);
+      Key         : Sparrow.Crypto.Ciphers.Key_Bytes := (others => NUL);
+      Old_Key     : Sparrow.Crypto.Ciphers.Key_Bytes := (others => NUL);
       Has_Old_Key : Boolean := False;
       Table       : Session_Table_Access;   --  null: a Cookie_Store
-      Cookie_Name : Sparrow.Buffers.String_Access;
+      Cookie_Name : Sparrow.Buffers.Ptr_Str;
       Max_Age     : Positive := 14 * 24 * 60 * 60;
       Secure      : Boolean := True;
       Same_Site   : Responses.Same_Site_Policy := Responses.Lax;
    end record;
 
-   package Value_Maps is new Ada.Containers.Indefinite_Ordered_Maps (String, String);
+   package Value_Maps is new Ada.Containers.Indefinite_Ordered_Maps (Str, Str);
 
-   subtype Session_Id is String (1 .. 43);   --  32 random bytes in Base64
+   subtype Session_Id is Str (1 .. 43);   --  32 random bytes in Base64
 
    type Session is record
       Values   : Value_Maps.Map;
-      Token    : String (1 .. 24) := (others => ' ');   --  the CSRF token, 18 random bytes in Base64
-      Issued   : Long_Long_Integer := 0;                --  Unix seconds when the cookie was last sent
+      Token    : Str (1 .. 24) := (others => ' ');   --  the CSRF token, 18 random bytes in Base64
+      Issued   : Long := 0;                --  Unix seconds when the cookie was last sent
       Changed  : Boolean := True;
       Id       : Session_Id := (others => ' ');        --  in a table
       Has_Id   : Boolean := False;
@@ -158,19 +158,19 @@ private
    end record;
 
    type Saved (User_Length, Data_Length : Natural) is record
-      User    : String (1 .. User_Length);
-      Data    : String (1 .. Data_Length);
-      Expires : Long_Long_Integer;
+      User    : Str (1 .. User_Length);
+      Data    : Str (1 .. Data_Length);
+      Expires : Long;
    end record;
 
    package Saved_Maps is new Ada.Containers.Indefinite_Hashed_Maps
-     (Key_Type => String, Element_Type => Saved, Hash => Ada.Strings.Hash, Equivalent_Keys => "=");
+     (Key_Type => Str, Element_Type => Saved, Hash => Hash, Equivalent_Keys => "=");
 
    protected type Guarded_Sessions is
-      function Read (Id : String; Now : Long_Long_Integer) return String;
-      procedure Write (Id : String; Item : Saved; Now : Long_Long_Integer);
-      procedure Delete (Id : String);
-      procedure Delete_User (User : String);
+      function Read (Id : Str; Now : Long) return Str;
+      procedure Write (Id : Str; Item : Saved; Now : Long);
+      procedure Delete (Id : Str);
+      procedure Delete_User (User : Str);
       function Count return Natural;
    private
       Sessions : Saved_Maps.Map;

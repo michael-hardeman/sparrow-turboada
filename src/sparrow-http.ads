@@ -8,6 +8,7 @@
 --  through a checked conversion (Sparrow.Encoding.To_UTF8) or a parser that checks (Sparrow.Json.Parse).
 with Sparrow.Times;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http is
 
    type Status_Code is range 100 .. 599;
@@ -44,16 +45,16 @@ package Sparrow.Http is
    Service_Unavailable     : constant Status_Code := 503;
 
    --  "Not Found" for 404; "Unknown" for a code without a registered phrase.
-   function Reason_Phrase (Status : Status_Code) return String;
+   function Reason_Phrase (Status : Status_Code) return Str;
 
    type Method is (Get, Head, Post, Put, Patch, Delete, Options, Other);
 
-   CRLF : constant String := ASCII.CR & ASCII.LF;
+   CRLF : constant Str := CR & LF;
 
    --  Common Content-Type values.
-   Text_Plain       : constant String := "text/plain; charset=utf-8";
-   Text_Html        : constant String := "text/html; charset=utf-8";
-   Application_Json : constant String := "application/json";
+   Text_Plain       : constant Str := "text/plain; charset=utf-8";
+   Text_Html        : constant Str := "text/html; charset=utf-8";
+   Application_Json : constant Str := "application/json";
 
    --  The tasks handlers run on. Worker 0 is "on a reactor"; workers proper are numbered from 1, so an
    --  application can keep one database connection per worker in an array indexed by Worker_Id.
@@ -95,12 +96,12 @@ private
 
    No_Connection : constant Connection_Id := (others => 0);
 
-   subtype Request_Id_Text is String (1 .. 64);
+   subtype Request_Id_Text is Str (1 .. 64);
 
    type Trace_Context is record
-      Trace_Id   : String (1 .. 32) := (others => '0');   --  lower-case hex; all zeros: none
-      Span_Id    : String (1 .. 16) := (others => '0');
-      Parent_Id  : String (1 .. 16) := (others => '0');   --  all zeros: the request started the trace
+      Trace_Id   : Str (1 .. 32) := (others => '0');   --  lower-case hex; all zeros: none
+      Span_Id    : Str (1 .. 16) := (others => '0');
+      Parent_Id  : Str (1 .. 16) := (others => '0');   --  all zeros: the request started the trace
       Sampled    : Boolean := False;                      --  the caller's sampled flag, passed on
       Id         : Request_Id_Text := (others => ' ');
       Id_Length  : Natural range 0 .. Request_Id_Text'Length := 0;

@@ -1,46 +1,68 @@
---  Shared state a server keeps outside its own memory, as interfaces: sessions and rate-limit buckets. They live
---  here, below every other crate, so that a store (sparrow_valkey's, or one over your database) and the code that
---  uses it (Sparrow.Http.Sessions and Sparrow.Http.Limits) need not depend on each other.
+with System;
+with Sparrow.Strings; use Sparrow.Strings;
+
+-- Shared state a server keeps outside its own memory: sessions and rate-limit buckets. Each store is a record of
+-- operations over a context of its maker's, so a store (Sparrow.Valkey's, or one over your database) and the code
+-- that uses it (Sparrow.Http.Sessions and Sparrow.Http.Limits) need not depend on each other.
 --
---  Each is called from several tasks at once: an implementation must be safe for that.
+-- Each is called from several tasks at once: its operations must be safe for that.
 package Sparrow.Stores is
 
-   ------------------------------------------------------------------------------------------------------------------
-   --  Where sessions live, for Http.Sessions.Table_Store. Implement it over your database: one table of id, user,
-   --  data and expiry, indexed by id and by user.
-   type Session_Table is limited interface;
+  -------------------
+  -- Session Table --
+  -------------------
 
-   --  The data written under Id, or "" when there is none or it has expired.
-   function Read (This : Session_Table; Id : String) return String is abstract;
+  -- Where sessions live, for Http.Sessions.Table_Store: one table of id, user, data and expiry, indexed by id and by
+  -- user. On_Read gives the data written under Id, or "" when there is none or it has expired. On_Write keeps Data
+  -- under Id until Expires (Unix seconds), replacing what was there; User is the session's "user" value ("" before
+  -- login), so that On_Delete_User can find every session of it.
 
-   --  Keep Data under Id until Expires (Unix seconds), replacing what was there. User: the session's "user"
-   --  value ("" before login), so that Delete_User can find it.
-   procedure Write
-     (This    : in out Session_Table;
-      Id      : String;
-      User    : String;
-      Data    : String;
-      Expires : Long_Long_Integer) is abstract;
+  type Read_Action   is access function  (Context : System.Address; Id : Str) return Str;
+  type Write_Action  is access procedure (Context : System.Address; Id, User, Data : Str; Expires : Long);
+  type Delete_Action is access procedure (Context : System.Address; Key : Str);
 
-   procedure Delete (This : in out Session_Table; Id : String) is abstract;
-   procedure Delete_User (This : in out Session_Table; User : String) is abstract;   --  every session of User
+  type Session_Table is record
+      Context        : System.Address := System.Null_Address;
+      On_Read        : Read_Action    := null;
+      On_Write       : Write_Action   := null;
+      On_Delete      : Delete_Action  := null;
+      On_Delete_User : Delete_Action  := null;
+    end record;
 
-   type Session_Table_Access is access all Session_Table'Class;
+  type Session_Table_Access is access all Session_Table;
 
-   ------------------------------------------------------------------------------------------------------------------
-   --  Where a rate limit's buckets live, for Http.Limits. Take takes a token from Key's bucket, which holds Burst
-   --  tokens at most and gains Rate a second; when it is empty, Allowed is False and Retry_After is the seconds
-   --  until one is back.
-   type Bucket_Store is limited interface;
+  function  Read        (This : Session_Table; Id : Str) return Str;
+  procedure Write       (This : Session_Table; Id, User, Data : Str; Expires : Long);
+  procedure Delete      (This : Session_Table; Id : Str);
+  procedure Delete_User (This : Session_Table; User : Str);
 
-   procedure Take
-     (This        : in out Bucket_Store;
-      Key         : String;
-      Rate        : Long_Float;
-      Burst       : Positive;
-      Allowed     : out Boolean;
-      Retry_After : out Natural) is abstract;
+  ------------------
+  -- Bucket Store --
+  ------------------
 
-   type Bucket_Store_Access is access all Bucket_Store'Class;
+  -- Where a rate limit's buckets live, for Http.Limits. Take takes a token from Key's bucket, which holds Burst
+  -- tokens at most and gains Rate a second; when it is empty, Allowed is False and Retry_After is the seconds
+  -- until one is back.
 
-end Sparrow.Stores;
+  type Take_Action is access procedure (Context     : System.Address;
+                                        Key         : Str;
+                                        Rate        : Long_Float;
+                                        Burst       : Positive;
+                                        Allowed     : out Boolean;
+                                        Retry_After : out Natural);
+
+  type Bucket_Store is record
+      Context : System.Address := System.Null_Address;
+      On_Take : Take_Action    := null;
+    end record;
+
+  type Bucket_Store_Access is access all Bucket_Store;
+
+  procedure Take (This        : Bucket_Store;
+                  Key         : Str;
+                  Rate        : Long_Float;
+                  Burst       : Positive;
+                  Allowed     : out Boolean;
+                  Retry_After : out Natural);
+
+end;

@@ -25,9 +25,9 @@ with Sparrow.Buffers;
 with Sparrow.IO;
 with Sparrow.Tls;
 with Sparrow.Valkey_Protocol;
-private with Ada.Finalization;
-private with Ada.Strings.Unbounded;
-private with Sparrow.IO.Sockets;
+with Sparrow.Strings; use Sparrow.Strings;
+with Ada.Finalization;
+with Sparrow.IO.Sockets;
 
 package Sparrow.Valkey is
 
@@ -41,7 +41,7 @@ package Sparrow.Valkey is
    --  understood too). The port is 6379 unless given; user and password are percent-encoded. Trust_File is a PEM
    --  file of root certificates for TLS ("" for the system's); Timeout bounds the connect and each reply, in
    --  milliseconds. Constraint_Error for a URL of any other form.
-   function Server_At (Url : String; Trust_File : String := ""; Timeout : Positive := 5_000) return Server;
+   function Server_At (Url : Str; Trust_File : Str := ""; Timeout : Positive := 5_000) return Server;
 
    type Connection is limited private;
 
@@ -62,40 +62,40 @@ package Sparrow.Valkey is
    function Ready (This : Connection) return Boolean is (Is_Connected (This) and then Replies_Due (This) = 0);
 
    --  The value of Key, or Default when there is none.
-   function Get (This : in out Connection; Key : String; Default : String := "") return String;
+   function Get (This : in out Connection; Key : Str; Default : Str := "") return Str;
 
    --  Keep Value under Key: for Lifetime seconds, or until deleted when Lifetime is 0.
-   procedure Set (This : in out Connection; Key : String; Value : String; Lifetime : Natural := 0);
+   procedure Set (This : in out Connection; Key : Str; Value : Str; Lifetime : Natural := 0);
 
-   procedure Delete (This : in out Connection; Key : String);
+   procedure Delete (This : in out Connection; Key : Str);
 
-   function Exists (This : in out Connection; Key : String) return Boolean;
+   function Exists (This : in out Connection; Key : Str) return Boolean;
 
    --  Add By to the number under Key (0 when there is none) and return the sum: a counter.
-   function Increment (This : in out Connection; Key : String; By : Long_Long_Integer := 1) return Long_Long_Integer;
+   function Increment (This : in out Connection; Key : Str; By : Long := 1) return Long;
 
    --  Increment, and give Key a lifetime of Lifetime seconds when it has none, both at once: a counter for a
    --  window that starts at its first increment ("1000 calls an hour", failed logins in the last 15 minutes).
    function Increment
-     (This : in out Connection; Key : String; By : Long_Long_Integer := 1; Lifetime : Positive)
-      return Long_Long_Integer;
+     (This : in out Connection; Key : Str; By : Long := 1; Lifetime : Positive)
+      return Long;
 
    --  Keep Value under Key only when Key does not exist; True when it did not and now holds Value. Run once
    --  (an idempotency key, a webhook already seen) or a short lock (Value: a token naming the holder).
    function Set_If_Absent
-     (This : in out Connection; Key : String; Value : String; Lifetime : Natural := 0) return Boolean;
+     (This : in out Connection; Key : Str; Value : Str; Lifetime : Natural := 0) return Boolean;
 
    --  End Key after Lifetime seconds; False when there is no Key.
-   function Expire (This : in out Connection; Key : String; Lifetime : Positive) return Boolean;
+   function Expire (This : in out Connection; Key : Str; Lifetime : Positive) return Boolean;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Any command.
 
    --  Begin a command named Name ("HSET", "LPUSH", ...); Add gives its arguments, in order.
-   procedure Start (This : in out Connection; Name : String);
+   procedure Start (This : in out Connection; Name : Str);
 
-   procedure Add (This : in out Connection; Argument : String);
-   procedure Add (This : in out Connection; Argument : Long_Long_Integer);
+   procedure Add (This : in out Connection; Argument : Str);
+   procedure Add (This : in out Connection; Argument : Long);
 
    --  Send the commands started so far without waiting for their replies (Read_Reply sends them too).
    procedure Flush (This : in out Connection);
@@ -116,9 +116,9 @@ package Sparrow.Valkey is
 
    function Kind (Answer : Reply) return Reply_Kind;
 
-   function Text (This : Connection; Answer : Reply) return String;
+   function Text (This : Connection; Answer : Reply) return Str;
 
-   function Number (Answer : Reply) return Long_Long_Integer;
+   function Number (Answer : Reply) return Long;
 
    function Count (Answer : Reply) return Natural;
 
@@ -126,16 +126,16 @@ package Sparrow.Valkey is
 
 private
 
-   use Ada.Strings.Unbounded;
+   use Strings;
 
    type Server is record
-      Host       : Unbounded_String;
+      Host       : Str_Unbound;
       Port       : IO.Sockets.Port_Number := 6379;
-      User       : Unbounded_String;
-      Password   : Unbounded_String;
+      User       : Str_Unbound;
+      Password   : Str_Unbound;
       Database   : Natural := 0;
       Use_Tls    : Boolean := False;
-      Trust_File : Unbounded_String;
+      Trust_File : Str_Unbound;
       Timeout    : Positive := 5_000;
    end record;
 
@@ -149,7 +149,7 @@ private
       Use_Tls      : Boolean := False;
       Context      : Tls.Context;
       Session      : Tls.Session;
-      Name         : Unbounded_String;          --  host:port, for messages
+      Name         : Str_Unbound;          --  host:port, for messages
       Output       : Buffers.Buffer;            --  commands to send
       Arguments    : Buffers.Buffer;            --  the arguments of the command being built
       Argument_Sum : Natural := 0;
@@ -166,7 +166,7 @@ private
    function Replies_Due (This : Connection) return Natural is (This.Sent + (if This.Building then 1 else 0));
 
    function Kind (Answer : Reply) return Reply_Kind is (Answer.Kind);
-   function Number (Answer : Reply) return Long_Long_Integer is (Answer.Item.Number);
+   function Number (Answer : Reply) return Long is (Answer.Item.Number);
    function Count (Answer : Reply) return Natural is (Natural (Answer.Item.Number));
 
 end Sparrow.Valkey;

@@ -3,6 +3,7 @@ with Ada.Unchecked_Deallocation;
 with Sparrow.Encoding; use Sparrow.Encoding;
 with Sparrow.Http.Route_Patterns;
 
+with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Routers is
 
    type Owned_Route is access Route_Handler'Class;   --  what Add allocates, and Free releases
@@ -23,7 +24,7 @@ package body Sparrow.Http.Routers is
    -- Add --
    ---------
 
-   procedure Check_Pattern (Pattern : String) is
+   procedure Check_Pattern (Pattern : Str) is
       use Route_Patterns;
       Found : constant Problem := (if Pattern'Last > Max_Index then No_Leading_Slash else Check (Pattern));
    begin
@@ -31,43 +32,43 @@ package body Sparrow.Http.Routers is
          when None =>
             null;
          when No_Leading_Slash =>
-            raise Invalid_Pattern with "a route pattern starts with '/': " & Pattern;
+            raise Invalid_Pattern with To_String ("a route pattern starts with '/': " & Pattern);
          when Bad_Capture_Name =>
-            raise Invalid_Pattern with "a capture needs a name of 1 .. 32 characters: " & Pattern;
+            raise Invalid_Pattern with To_String ("a capture needs a name of 1 .. 32 characters: " & Pattern);
          when Star_Not_Last =>
-            raise Invalid_Pattern with "a '*' capture must be the last segment: " & Pattern;
+            raise Invalid_Pattern with To_String ("a '*' capture must be the last segment: " & Pattern);
          when Too_Many_Captures =>
-            raise Invalid_Pattern with "too many captures: " & Pattern;
+            raise Invalid_Pattern with To_String ("too many captures: " & Pattern);
          when Repeated_Name =>
-            raise Invalid_Pattern with "a capture name is repeated: " & Pattern;
+            raise Invalid_Pattern with To_String ("a capture name is repeated: " & Pattern);
       end case;
    end Check_Pattern;
 
    procedure Add
      (This    : in out Router;
       Verb    : Method;
-      Pattern : String;
+      Pattern : Str;
       Action    : Route_Handler'Class;
       Run       : Placement := On_Worker;
       Body_Mode : Body_Handling := Buffered)
    is begin
       Check_Pattern (Pattern);
       if Body_Mode = Streamed and then Run = On_Reactor then
-         raise Program_Error with Pattern & ": a streamed body is read on a worker, which may wait for it";
+         raise Program_Error with To_String (Pattern & ": a streamed body is read on a worker, which may wait for it");
       end if;
       if This.Route_Total = This.Capacity then
          raise Too_Many_Routes with "the router holds" & This.Capacity'Image & " routes";
       end if;
       This.Route_Total := This.Route_Total + 1;
       This.Routes (This.Route_Total) :=
-        (Verb => Verb, Pattern => new String'(Pattern), Action => Keep (Action), Run => Run, Mode => Body_Mode);
+        (Verb => Verb, Pattern => new Str'(Pattern), Action => Keep (Action), Run => Run, Mode => Body_Mode);
       This.Any_Streamed := This.Any_Streamed or else Body_Mode = Streamed;
    end Add;
 
    procedure Add
      (This    : in out Router;
       Verb    : Method;
-      Pattern : String;
+      Pattern : Str;
       Action    : not null Handler;
       Run       : Placement := On_Worker;
       Body_Mode : Body_Handling := Buffered)
@@ -87,7 +88,7 @@ package body Sparrow.Http.Routers is
 
    --  Record in Request what Pattern's captures matched in Path (which matches it). Path is a copy of the
    --  request's path; Path_Offset turns a position in it into one in the request's bytes.
-   procedure Capture (Pattern : String; Path : String; Path_Offset : Integer; Request : in out Requests.Request) is
+   procedure Capture (Pattern : Str; Path : Str; Path_Offset : Integer; Request : in out Requests.Request) is
       Captures : Route_Patterns.Capture_List;
       Count    : Natural;
    begin
@@ -104,7 +105,7 @@ package body Sparrow.Http.Routers is
    ----------
 
    procedure Find (This : Router; Request : in out Requests.Request; Result : out Route_Match) is
-      Path : constant String := Requests.Path (Request);
+      Path : constant Str := Requests.Path (Request);
       Verb : constant Method := Requests.Verb (Request);
    begin
       if Path'First < 1 or else Path'Last > Route_Patterns.Max_Index then
@@ -136,7 +137,7 @@ package body Sparrow.Http.Routers is
    function Has_Streamed_Body (This : Router) return Boolean is (This.Any_Streamed);
 
    function Route_Count (This : Router) return Natural is (This.Route_Total);
-   function Pattern (This : Router; Index : Positive) return String is (This.Routes (Index).Pattern.all);
+   function Pattern (This : Router; Index : Positive) return Str is (This.Routes (Index).Pattern.all);
    function Verb (This : Router; Index : Positive) return Method is (This.Routes (Index).Verb);
 
    procedure Free (This : in out Router) is
