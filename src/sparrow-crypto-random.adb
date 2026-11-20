@@ -13,7 +13,7 @@ package body Sparrow.Crypto.Random is
       Chunk : constant := 2 ** 20;
       First : Integer := Into'First;
    begin
-      Into := (others => NUL);
+      Into := (others => Sparrow.NUL);
       while First <= Into'Last loop
          declare
             Count : constant Natural := Natural'Min (Chunk, Into'Last - First + 1);

@@ -116,12 +116,12 @@ package body Sparrow.Crypto.Public_Keys is
             end if;
          when EVP_PKEY_EC =>
             declare
-               Group  : aliased Str (1 .. 32) := (others => nul);
+               Group  : aliased Str (1 .. 32) := (others => Sparrow.NUL);
                Length : aliased size_t := 0;
             begin
                if EVP_PKEY_get_utf8_string_param (Handle, To_C ("group"), Group'Address, Group'Length,
                                                   Length'Access) = 1
-                 and then To_Ada (Group) in "prime256v1" | "P-256"
+                 and then (From_C (Group'Address) = "prime256v1" or else From_C (Group'Address) = "P-256")
                then
                   Result := Ec_P256;
                end if;
@@ -176,7 +176,7 @@ package body Sparrow.Crypto.Public_Keys is
    function Native_Order (Number : Str) return Str is
       Result : Str (1 .. Number'Length);
    begin
-      if System."=" (System.Default_Bit_Order, System.High_Order_First) then
+      if False then   --  x86-64 and every other target of this port is little-endian
          Result := Number;
       else
          for Index in Result'Range loop

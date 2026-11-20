@@ -48,7 +48,7 @@ package body Sparrow.Crypto.Libcrypto is
          when Sha1        => EVP_sha1);
 
    function Name_Of (Algorithm : Digest_Algorithm) return Str is
-     ((case Algorithm is
+     (Str'(case Algorithm is
           when Sha256      => "SHA2-256",
           when Sha384      => "SHA2-384",
           when Sha512      => "SHA2-512",

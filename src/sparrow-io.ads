@@ -9,8 +9,7 @@
 --  synchronized (every task may use it: the kernel serializes what it must). The bodies are thin system calls
 --  outside SPARK. Nothing here raises: failures come back as values.
 with Sparrow.Strings; use Sparrow.Strings;
-package Sparrow.IO
-is
+package Sparrow.IO is
 
    --  A socket or another waitable object of the system: a file descriptor, or a handle on Windows.
    type Descriptor is range -1 .. 2 ** 63 - 1;

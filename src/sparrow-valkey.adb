@@ -140,7 +140,7 @@ package body Sparrow.Valkey is
       return Result;
    end Server_At;
 
-   --  Close This and raise Connection_Error with To_String (Message.
+   --  Close This and raise Connection_Error with Message.
    procedure Fail (This : in out Connection); Message : Str) is
       Name : constant Str := To_String (This.Name);
    begin

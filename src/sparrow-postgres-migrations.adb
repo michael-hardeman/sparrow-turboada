@@ -8,7 +8,7 @@ package body Sparrow.Postgres.Migrations is
 
    function Image (Value : Natural) return Str is (Encoding.Decimal_Image (Long (Value)));
 
-   --  Run Sql; on failure, roll back and raise Migration_Error with To_String (What and the server's reason.
+   --  Run Sql; on failure, roll back and raise Migration_Error with What and the server's reason.
    procedure Must (This : in out Connection); Sql, What : Str) is
       Result : Statement_Result;
    begin

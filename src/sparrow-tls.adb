@@ -1,5 +1,6 @@
 --  Sparrow.Tls over OpenSSL 3 (or LibreSSL): libssl and libcrypto, through the handful of calls below.
 with Interfaces; use Interfaces;
+with System;
 with Interfaces.C; use Interfaces.C;
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Tls is
@@ -88,12 +89,12 @@ package body Sparrow.Tls is
 
    --  A file name fit to hand to C.
    function Usable (File : Str) return Boolean is
-     (File'Length in 1 .. 4096 and then (for all Symbol of File => Symbol /= NUL));
+     (File'Length in 1 .. 4096 and then (for all Symbol of File => Symbol /= Sparrow.NUL));
 
    --  Why the library's last call on this thread failed, behind What; its error queue is emptied.
    procedure Describe (What : Str; Into : out Failure_Text; Length : out Natural) is
       Code   : constant unsigned_long := ERR_Get_Error;
-      Detail : aliased Str (0 .. 159) := (others => nul);
+      Detail : aliased Str (1 .. 160) := (others => Sparrow.NUL);
    begin
       Into := (others => ' ');
       if Code /= 0 then
@@ -102,7 +103,7 @@ package body Sparrow.Tls is
       ERR_Clear_Error;
 
       declare
-         Text : constant Str := What & (if Code = 0 then "" else ": " & To_Ada (Detail));
+         Text : constant Str := What & (if Code = 0 then "" else ": " & From_C (Detail'Address));
       begin
          Length             := Natural'Min (Text'Length, Into'Length);
          Into (1 .. Length) := Text (Text'First .. Text'First + Length - 1);
@@ -327,7 +328,7 @@ package body Sparrow.Tls is
    ------------------
 
    procedure Start_Client (This : in out Session; Using : Context; Socket : Socket_Handle; Host_Name : Str) is
-      Named : constant Boolean := Host_Name'Length > 0 and then (for all Symbol of Host_Name => Symbol /= NUL);
+      Named : constant Boolean := Host_Name'Length > 0 and then (for all Symbol of Host_Name => Symbol /= Sparrow.NUL);
    begin
       Start (This, Using, Socket);
       if This.Handle = System.Null_Address then

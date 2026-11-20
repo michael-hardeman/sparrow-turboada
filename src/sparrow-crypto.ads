@@ -9,6 +9,8 @@
 with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Crypto is
 
+   pragma Dynamic_Library ("libcrypto.so.3", "libcrypto.so", "libcrypto-3-x64.dll", "libcrypto.3.dylib");
+
    Crypto_Error : exception;
 
    --  The oldest OpenSSL this crate runs on (OPENSSL_VERSION_NUMBER of 3.0.0). Argon2id needs 3.2; before it,

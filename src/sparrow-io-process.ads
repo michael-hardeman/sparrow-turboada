@@ -5,8 +5,7 @@
 with Sparrow.Times; use Sparrow.Times;
 
 with Sparrow.Strings; use Sparrow.Strings;
-package Sparrow.IO.Process
-is
+package Sparrow.IO.Process is
 
    ---------------------------------------------------------------------------------------------------------------
    --  clocks (the cheapest the system has: a few milliseconds of resolution)

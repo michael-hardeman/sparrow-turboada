@@ -43,7 +43,7 @@ package body Sparrow.Crypto.Passwords is
       case Kind is
          when Argon2id =>
             if not Argon2_Available then
-               raise Crypto_Error with To_String ("this password hash is Argon2id, which needs OpenSSL 3.2 or later); the "
+               raise Crypto_Error with "this password hash is Argon2id, which needs OpenSSL 3.2 or later; the "
                                        & "OpenSSL this program loaded only has scrypt";
             end if;
             return Key_Derivation.Argon2id (Password, Salt, Length, Using.Memory, Using.Iterations, Using.Lanes);

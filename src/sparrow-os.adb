@@ -51,7 +51,7 @@ package body Sparrow.OS is
   pragma Import (C, C_Exit,          "_exit");
 
   -- A path or name as C takes it: the bytes and a NUL
-  function Terminated (Item : Str) return Str is (Item & NUL);
+  function Terminated (Item : Str) return Str is (Item & Sparrow.NUL);
 
   function Text_Of (Item : Interfaces.C.Strings.chars_ptr) return Str is
     (if Interfaces.C.Strings."=" (Item, Interfaces.C.Strings.Null_Ptr) then ""

@@ -130,7 +130,7 @@ package body Sparrow.Postgres is
       Fail (This, What & ": " & Trimmed (To_Ada (PQerrorMessage (This.Handle))));
    end Fail_From_Library;
 
-   function Has_Nul (Text : Str) return Boolean is (for some Symbol of Text => Symbol = NUL);
+   function Has_Nul (Text : Str) return Boolean is (for some Symbol of Text => Symbol = Sparrow.NUL);
 
    ---------------------------------------------------------------------------------------------------------------
    --  connecting
@@ -179,17 +179,17 @@ package body Sparrow.Postgres is
    end Wants_System_Roots;
 
    procedure Connect (This : in out Connection; Url : Str) is
-      Url_Text : aliased constant Str := Url & NUL;
+      Url_Text : aliased constant Str := Url & Sparrow.NUL;
       --  In order: defaults the URL may override, the URL, then what it may not.
-      Name     : aliased constant Str := "application_name" & NUL;
-      Name_Of  : aliased constant Str := "sparrow" & NUL;
-      Auth     : aliased constant Str := "require_auth" & NUL;
-      Auth_Of  : aliased constant Str := "!password,!md5" & NUL;
-      Roots    : aliased constant Str := "sslrootcert" & NUL;
-      Roots_Of : aliased constant Str := "system" & NUL;
-      Database : aliased constant Str := "dbname" & NUL;
-      Encoding : aliased constant Str := "client_encoding" & NUL;
-      Utf8     : aliased constant Str := "UTF8" & NUL;
+      Name     : aliased constant Str := "application_name" & Sparrow.NUL;
+      Name_Of  : aliased constant Str := "sparrow" & Sparrow.NUL;
+      Auth     : aliased constant Str := "require_auth" & Sparrow.NUL;
+      Auth_Of  : aliased constant Str := "!password,!md5" & Sparrow.NUL;
+      Roots    : aliased constant Str := "sslrootcert" & Sparrow.NUL;
+      Roots_Of : aliased constant Str := "system" & Sparrow.NUL;
+      Database : aliased constant Str := "dbname" & Sparrow.NUL;
+      Encoding : aliased constant Str := "client_encoding" & Sparrow.NUL;
+      Utf8     : aliased constant Str := "UTF8" & Sparrow.NUL;
       Keywords : aliased Address_Array :=
         (Name'Address, Auth'Address, Database'Address, Encoding'Address, System.Null_Address, System.Null_Address);
       Values   : aliased Address_Array :=
@@ -289,8 +289,8 @@ package body Sparrow.Postgres is
    end Check_Prepared;
 
    procedure Prepare (This : in out Connection; Query : Statement) is
-      Name  : aliased constant Str := Query.Name & NUL;
-      Text  : aliased constant Str := Query.Text & NUL;
+      Name  : aliased constant Str := Query.Name & Sparrow.NUL;
+      Text  : aliased constant Str := Query.Text & Sparrow.NUL;
       Types : aliased Oid_Array (1 .. Natural'Max (1, Query.Parameter_Count)) := (others => 0);
    begin
       Require_Connection (This);
@@ -320,7 +320,7 @@ package body Sparrow.Postgres is
                Fail (This, "statement " & Clip (Query.Name) & " has too many parameters");
             end if;
             Append (This.Described, Query.Name);
-            Append (This.Described, NUL);
+            Append (This.Described, Sparrow.NUL);
             Append_Big_Endian (This.Described, Unsigned_16 (Count));
             for Index in 0 .. Count - 1 loop
                Append_Big_Endian (This.Described, Unsigned_32 (PQparamtype (Answer, int (Index))));
@@ -352,7 +352,7 @@ package body Sparrow.Postgres is
             Name_End : Natural := Position;
             Count    : Natural;
          begin
-            while Data (Name_End) /= NUL loop
+            while Data (Name_End) /= Sparrow.NUL loop
                Name_End := Name_End + 1;
             end loop;
             Count := Natural (Word (Name_End + 1, 2));
@@ -380,7 +380,7 @@ package body Sparrow.Postgres is
    procedure Take_Rows (This : in out Connection; Source : Handle; Result : in out Statement_Result);
 
    procedure Run_Script (This : in out Connection; Sql : Str; Result : out Statement_Result) is
-      Text   : aliased constant Str := Sql & NUL;
+      Text   : aliased constant Str := Sql & Sparrow.NUL;
       Answer : Handle;
    begin
       Result := (others => <>);
@@ -427,7 +427,7 @@ package body Sparrow.Postgres is
 
          Append (This.Outgoing, Execute_Command);
          Append (This.Outgoing, Query.Name);
-         Append (This.Outgoing, NUL);
+         Append (This.Outgoing, Sparrow.NUL);
          Append_Big_Endian (This.Outgoing, Unsigned_16 (Types'Length));
          This.Parameters_Missing := Types'Length;
       end;
@@ -487,7 +487,7 @@ package body Sparrow.Postgres is
 
    procedure Add_Parameter (This : in out Connection; Value : Boolean) is begin
       Append_Big_Endian (This.Outgoing, Unsigned_32'(1));
-      Append (This.Outgoing, (if Value then SOH else NUL));
+      Append (This.Outgoing, (if Value then SOH else Sparrow.NUL));
       Added (This);
    end Add_Parameter;
 
@@ -603,7 +603,7 @@ package body Sparrow.Postgres is
       Count      : Natural;
    begin
       Sent := False;
-      while Next <= Stream'Last and then Stream (Next) /= NUL loop
+      while Next <= Stream'Last and then Stream (Next) /= Sparrow.NUL loop
          Next := Next + 1;
       end loop;
       if Next > Stream'Last - 2 then

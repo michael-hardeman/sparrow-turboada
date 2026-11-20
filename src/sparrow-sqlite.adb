@@ -102,9 +102,9 @@ package body Sparrow.Sqlite is
       with Import, Convention => C, External_Name => "sqlite3_column_double";
 
    --  Something to point at for an empty value: SQLite reads none of it, but a null pointer would bind NULL.
-   Nothing : aliased constant Char := NUL;
+   Nothing : aliased constant Char := Sparrow.NUL;
 
-   function Has_Nul (Text : Str) return Boolean is (for some Symbol of Text => Symbol = NUL);
+   function Has_Nul (Text : Str) return Boolean is (for some Symbol of Text => Symbol = Sparrow.NUL);
 
    --  Raise for Code (not OK), with the connection's message when there is a connection.
    procedure Fail (Handle : System.Address; Code : int; What : Str) is

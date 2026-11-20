@@ -32,8 +32,9 @@ with System;
 
 --  Server is the database as proved callers see it: everything libpq sends and receives on the connections.
 --  It is external (another program changes it) and synchronized (each task uses its own connection).
-package Sparrow.Postgres
-is
+package Sparrow.Postgres is
+
+   pragma Dynamic_Library ("libpq.so.5", "libpq.so", "libpq.dll", "libpq.5.dylib");
 
    Connection_Error : exception;
 

@@ -12,8 +12,9 @@ with Sparrow.Strings; use Sparrow.Strings;
 with System;
 
 --  Network: the sockets the library reads and writes, which other tasks and the system change.
-package Sparrow.Tls
-is
+package Sparrow.Tls is
+
+   pragma Dynamic_Library ("libssl.so.3", "libssl.so", "libssl-3-x64.dll", "libssl.3.dylib", "libcrypto.so.3", "libcrypto.so");
 
    --  A connected socket as the system numbers it: a file descriptor, or a socket handle on Windows.
    type Socket_Handle is range -1 .. 2 ** 63 - 1;

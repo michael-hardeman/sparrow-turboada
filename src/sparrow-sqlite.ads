@@ -27,6 +27,8 @@ with System;
 
 package Sparrow.Sqlite is
 
+   pragma Dynamic_Library ("libsqlite3.so.0", "libsqlite3.so", "sqlite3.dll", "libsqlite3.dylib");
+
    Database_Error       : exception;
    Constraint_Violation : exception;
 

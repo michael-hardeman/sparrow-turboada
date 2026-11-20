@@ -60,7 +60,7 @@ package body Sparrow.Crypto.Ciphers is
       Associated : Str := "") return Str
    is
       Context : constant Address := Start (Algorithm, Key, Nonce, Associated, Encrypt => True);
-      Result  : aliased Str (1 .. Plain'Length + Tag_Length) := (others => NUL);
+      Result  : aliased Str (1 .. Plain'Length + Tag_Length) := (others => Sparrow.NUL);
       Written : aliased int := 0;
       Final   : aliased int := 0;
    begin
@@ -95,7 +95,7 @@ package body Sparrow.Crypto.Ciphers is
       Final   : aliased int := 0;
       Spare   : aliased Str (1 .. 16);   --  where a final block would go; AEAD ciphers write none
    begin
-      Plain := (others => NUL);
+      Plain := (others => Sparrow.NUL);
       Last  := 0;
       Valid := False;
       if Length < 0 then
@@ -113,7 +113,7 @@ package body Sparrow.Crypto.Ciphers is
       if Valid then
          Last := Length;
       else
-         Plain := (others => NUL);   --  nothing unauthenticated leaves
+         Plain := (others => Sparrow.NUL);   --  nothing unauthenticated leaves
          Clear_Errors;
       end if;
    end Open;

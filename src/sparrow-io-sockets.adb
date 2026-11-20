@@ -106,7 +106,7 @@ package body Sparrow.IO.Sockets is
       if Found then
          Count := 1;
          return;
-      elsif Host'Length = 0 or else (for some Symbol of Host => Symbol = NUL) then
+      elsif Host'Length = 0 or else (for some Symbol of Host => Symbol = Sparrow.NUL) then
          return;
       end if;
 

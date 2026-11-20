@@ -228,7 +228,7 @@ package body Sparrow.Json.Writers is
          while Image (E) /= 'E' loop
             E := E + 1;
          end loop;
-         Exponent := Integer'Value (Image (E + 1 .. Image'Last));
+         Exponent := Integer'Value (To_String (Image (E + 1 .. Image'Last)));
 
          Stop := E - 1;
          while Image (Stop) = '0' loop
@@ -257,17 +257,17 @@ package body Sparrow.Json.Writers is
          end;
       end As_Json;
    begin
-      if Number = Long_Float'Truncation (Number) and then abs Number < 1.0E15 then
+      if abs Number < 1.0E15 and then Number = Long_Float (Long (Number)) then
          return Sparrow.Encoding.Decimal_Image (Long (Number));
       end if;
 
       for Fraction_Digits in 14 .. 16 loop
          declare
-            Image : Str (1 .. 32);
+            Text : String (1 .. 32);
          begin
-            Float_Text.Put (Image, Number, Aft => Fraction_Digits, Exp => 4);
-            if Fraction_Digits = 16 or else Long_Float'Value (Image) = Number then
-               return As_Json (Image);
+            Float_Text.Put (Text, Number, Aft => Fraction_Digits, Exp => 4);
+            if Fraction_Digits = 16 or else Long_Float'Value (Text) = Number then
+               return As_Json (To_Str (Text));
             end if;
          end;
       end loop;

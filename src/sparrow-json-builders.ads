@@ -20,7 +20,7 @@ with Sparrow.Json.Writers;
 
 package Sparrow.Json.Builders is
 
-   type Builder (Into : not null access Buffer) is tagged limited private;
+   type Builder (Into : not null access Buffer) is limited private;
 
    function Well_Formed (This : Builder) return Boolean;
    function Complete (This : Builder) return Boolean;   --  one whole value written
@@ -50,7 +50,7 @@ package Sparrow.Json.Builders is
 
 private
 
-   type Builder (Into : not null access Buffer) is tagged limited record
+   type Builder (Into : not null access Buffer) is limited record
       State : Writers.Writer;
    end record;
 

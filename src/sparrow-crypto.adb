@@ -1,6 +1,5 @@
-with GNAT.OS_Lib;
+with Sparrow.OS;
 with Interfaces.C; use Interfaces.C;
-with Interfaces.C.Strings;
 with System;
 
 with Sparrow.Strings; use Sparrow.Strings;
@@ -28,19 +27,18 @@ package body Sparrow.Crypto is
 
    function OpenSSL_version_num return unsigned_long
       with Import, Convention => C, External_Name => "OpenSSL_version_num";
-   function OpenSSL_version (Kind : int) return Interfaces.C.Strings.chars_ptr
+   function OpenSSL_version (Kind : int) return System.Address
       with Import, Convention => C, External_Name => "OpenSSL_version";
 
 begin
    declare
       Problem : constant Str :=
-        Version_Problem (Long (OpenSSL_version_num), Interfaces.C.Strings.Value (OpenSSL_version (0)));
+        Version_Problem (Long (OpenSSL_version_num), From_C (OpenSSL_version (0)));
       Line    : constant Str := "sparrow: " & Problem & LF;
-      Written : Integer;
    begin
       if Problem /= "" then
-         Written := GNAT.OS_Lib.Write (GNAT.OS_Lib.Standerr, Line'Address, Line'Length);
-         GNAT.OS_Lib.OS_Exit (1);
+         OS.Write_Error (Line);
+         OS.Quit (1);
       end if;
    end;
 end Sparrow.Crypto;

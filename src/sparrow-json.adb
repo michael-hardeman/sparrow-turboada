@@ -535,7 +535,7 @@ package body Sparrow.Json is
    procedure Convert (Image : Str; Value : out Long_Float; Valid : out Boolean);
    procedure Convert (Image : Str; Value : out Long_Float; Valid : out Boolean) is
    begin
-      Value := Long_Float'Value (Image);
+      Value := Long_Float'Value (To_String (Image));
       Valid := True;
    exception
       when Constraint_Error =>

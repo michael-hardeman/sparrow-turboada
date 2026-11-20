@@ -20,24 +20,24 @@ package body Sparrow.Crypto.Key_Derivation is
    function Octets (Key : Str; Value : Str) return Parameter is
      ((Key => Key'Address, Data_Type => OSSL_PARAM_OCTET_STRING, Data => Start_Of (Value),
        Data_Size => Value'Length, others => <>));
-   function Number (Key : Str; Value : aliased Unsigned_32) return Parameter is
-     ((Key => Key'Address, Data_Type => OSSL_PARAM_UNSIGNED_INTEGER, Data => Value'Address, Data_Size => 4,
+   function Number (Key : Str; Value : System.Address) return Parameter is
+     ((Key => Key'Address, Data_Type => OSSL_PARAM_UNSIGNED_INTEGER, Data => Value, Data_Size => 4,
        others => <>));
    function Text (Key : Str; Value : Str) return Parameter is
      ((Key => Key'Address, Data_Type => OSSL_PARAM_UTF8_STRING, Data => Value'Address,
        Data_Size => Value'Length - 1, others => <>));   --  without its NUL
    End_Of_List : constant Parameter := (others => <>);
 
-   Digest_Key   : aliased constant Str := "digest" & NUL;
-   Key_Key      : aliased constant Str := "key" & NUL;
-   Salt_Key     : aliased constant Str := "salt" & NUL;
-   Info_Key     : aliased constant Str := "info" & NUL;
-   Pass_Key     : aliased constant Str := "pass" & NUL;
-   Iter_Key     : aliased constant Str := "iter" & NUL;
-   Memcost_Key  : aliased constant Str := "memcost" & NUL;
-   Lanes_Key    : aliased constant Str := "lanes" & NUL;
+   Digest_Key   : aliased constant Str := "digest" & Sparrow.NUL;
+   Key_Key      : aliased constant Str := "key" & Sparrow.NUL;
+   Salt_Key     : aliased constant Str := "salt" & Sparrow.NUL;
+   Info_Key     : aliased constant Str := "info" & Sparrow.NUL;
+   Pass_Key     : aliased constant Str := "pass" & Sparrow.NUL;
+   Iter_Key     : aliased constant Str := "iter" & Sparrow.NUL;
+   Memcost_Key  : aliased constant Str := "memcost" & Sparrow.NUL;
+   Lanes_Key    : aliased constant Str := "lanes" & Sparrow.NUL;
 
-   Has_Argon2 : constant Boolean := Has_Kdf ("ARGON2ID" & NUL);
+   Has_Argon2 : constant Boolean := Has_Kdf (Str'("ARGON2ID") & Sparrow.NUL);
 
    function Argon2_Available return Boolean is (Has_Argon2);
 
@@ -67,7 +67,7 @@ package body Sparrow.Crypto.Key_Derivation is
    is
       Name : aliased constant Str := Name_Of (Algorithm);
    begin
-      return Derive ("HKDF" & NUL,
+      return Derive (Str'("HKDF") & Sparrow.NUL,
                      (Text (Digest_Key, Name), Octets (Key_Key, Secret), Octets (Salt_Key, Salt),
                       Octets (Info_Key, Info), End_Of_List),
                      Length);
@@ -108,9 +108,9 @@ package body Sparrow.Crypto.Key_Derivation is
       Lanes_Value      : aliased constant Unsigned_32 := Unsigned_32 (Lanes);
    begin
       --  One thread computes all lanes: more needs OSSL_set_max_threads, and the server has its own workers.
-      return Derive ("ARGON2ID" & NUL,
-                     (Octets (Pass_Key, Password), Octets (Salt_Key, Salt), Number (Iter_Key, Iterations_Value),
-                      Number (Memcost_Key, Memory_Value), Number (Lanes_Key, Lanes_Value), End_Of_List),
+      return Derive (Str'("ARGON2ID") & Sparrow.NUL,
+                     (Octets (Pass_Key, Password), Octets (Salt_Key, Salt), Number (Iter_Key, Iterations_Value'Address),
+                      Number (Memcost_Key, Memory_Value'Address), Number (Lanes_Key, Lanes_Value'Address), End_Of_List),
                      Length);
    end Argon2id;
 
