@@ -1,7 +1,7 @@
 with Interfaces; use Interfaces;
 with Sparrow.Http.Hpack_Tables; use Sparrow.Http.Hpack_Tables;
 
-package body Sparrow.Http.Hpack with SPARK_Mode is
+package body Sparrow.Http.Hpack is
 
    Largest_Integer : constant := 2 ** 28;   --  far beyond any length or index a valid block holds
 
@@ -10,11 +10,9 @@ package body Sparrow.Http.Hpack with SPARK_Mode is
 
    --  The entry Offset places back from the newest (0: the newest).
    function Entry_At (This : Decoder; Offset : Natural) return Table_Entry is
-     (This.Entries (This.Newest - Entry_Position'Mod (Offset)))
-      with Pre => Offset < This.Count;
+     (This.Entries (This.Newest - Entry_Position'Mod (Offset)));
 
    procedure Evict_Oldest (This : in out Decoder)
-      with Pre => This.Count > 0, Post => This.Count = This.Count'Old - 1
    is
       Oldest : constant Table_Entry := Entry_At (This, This.Count - 1);
       Freed  : constant Natural := Oldest.Name_Length + Oldest.Value_Length + 32;
@@ -24,11 +22,9 @@ package body Sparrow.Http.Hpack with SPARK_Mode is
    end Evict_Oldest;
 
    --  Evict until Needed more bytes fit under Max_Size, or the table is empty.
-   procedure Make_Room (This : in out Decoder; Needed : Natural) with Post => This.Count <= This.Count'Old is
+   procedure Make_Room (This : in out Decoder; Needed : Natural) is
    begin
       while This.Count > 0 and then This.Size > This.Max_Size - Natural'Min (Needed, This.Max_Size) loop
-         pragma Loop_Invariant (This.Count <= This.Count'Loop_Entry);
-         pragma Loop_Variant (Decreases => This.Count);
          Evict_Oldest (This);
       end loop;
       if This.Count = 0 then
@@ -83,24 +79,20 @@ package body Sparrow.Http.Hpack with SPARK_Mode is
       Append (Into, Character'Val ((Flags + Limit) mod 256));
       Rest := Value - Limit;
       while Rest >= 128 loop
-         pragma Loop_Invariant (Valid (Into));
-         pragma Loop_Variant (Decreases => Rest);
          Append (Into, Character'Val (Rest mod 128 + 128));
          Rest := Rest / 128;
       end loop;
       Append (Into, Character'Val (Rest));
    end Encode_Integer;
 
-   procedure Encode_String (Into : in out Buffer; Text : String) with Pre => Valid (Into), Post => Valid (Into) is
+   procedure Encode_String (Into : in out Buffer; Text : String) is
    begin
       Encode_Integer (Into, Text'Length, 7, 0);   --  not Huffman-coded
       Append (Into, Text);
    end Encode_String;
 
    function Static_Name (Index : Static_Index) return String is
-     (Static_Text (Static_Entries (Index).Name_First .. Static_Entries (Index).Name_Last))
-      with Pre => Static_Entries (Index).Name_First in Static_Text'Range
-                  and then Static_Entries (Index).Name_Last in Static_Text'Range;
+     (Static_Text (Static_Entries (Index).Name_First .. Static_Entries (Index).Name_Last));
 
    procedure Encode_Status (Into : in out Buffer; Status : Status_Code) is
       Index : constant Natural :=
@@ -147,10 +139,7 @@ package body Sparrow.Http.Hpack with SPARK_Mode is
    begin
       Result := Decoded;
       for Byte of Source loop
-         pragma Loop_Invariant (Length < 30 and then Last in Last'Loop_Entry .. Text'Last);
          for Bit in reverse 0 .. 7 loop
-            pragma Loop_Invariant
-              (Length < 30 and then Last in Last'Loop_Entry .. Text'Last);
             Code   := Code * 2 + Unsigned_32 (Character'Pos (Byte) / 2 ** Bit mod 2);
             Length := Length + 1;
             if Length >= Code_Length'First
@@ -199,11 +188,9 @@ package body Sparrow.Http.Hpack with SPARK_Mode is
 
       --  RFC 7541 5.1.
       procedure Read_Integer (Prefix_Bits : Positive; Value : out Natural; Valid : out Boolean)
-         with Pre  => Prefix_Bits <= 8 and then Position in Block'Range and then Block'Last < Positive'Last,
-              Post => Value <= Largest_Integer and then Position in Position'Old + 1 .. Block'Last + 1
       is
          Limit : constant Natural := 2 ** Prefix_Bits - 1;
-         Scale : constant array (0 .. 3) of Natural := [1, 2 ** 7, 2 ** 14, 2 ** 21];
+         Scale : constant array (0 .. 3) of Natural := (1, 2 ** 7, 2 ** 14, 2 ** 21);
          Step  : Natural range 0 .. 3 := 0;
          Byte  : Natural;
       begin
@@ -214,8 +201,6 @@ package body Sparrow.Http.Hpack with SPARK_Mode is
             return;
          end if;
          loop
-            pragma Loop_Invariant
-              (Value <= Largest_Integer and then Position in Position'Loop_Entry .. Block'Last + 1);
             if Position > Block'Last then
                Valid := False;
                return;
@@ -238,9 +223,6 @@ package body Sparrow.Http.Hpack with SPARK_Mode is
 
       --  RFC 7541 5.2: a string literal, written to Text after Text_Last.
       procedure Read_String (Status : out Outcome)
-         with Pre  => Position in Block'Range and then Block'Last < Positive'Last and then Text'First = 1
-                      and then Text'Last < Positive'Last and then Text_Last <= Text'Last,
-              Post => Text_Last in Text_Last'Old .. Text'Last and then Position in Position'Old + 1 .. Block'Last + 1
       is
          Huffman : constant Boolean := Character'Pos (Block (Position)) >= 128;
          Length  : Natural;
@@ -270,8 +252,6 @@ package body Sparrow.Http.Hpack with SPARK_Mode is
 
       --  The name (or value) of table entry Index, written to Text after Text_Last.
       procedure Copy_Entry (Index : Positive; Value_Part : Boolean; Status : out Outcome)
-         with Pre  => Text'First = 1 and then Text'Last < Positive'Last and then Text_Last <= Text'Last,
-              Post => Text_Last in Text_Last'Old .. Text'Last
       is
       begin
          if Index <= Static_Size then
@@ -306,7 +286,6 @@ package body Sparrow.Http.Hpack with SPARK_Mode is
                   return;
                end if;
                for Offset in 0 .. Length - 1 loop
-                  pragma Loop_Invariant (Text_Last = Text_Last'Loop_Entry + Offset);
                   Text_Last := Text_Last + 1;
                   Text (Text_Last) := This.Bytes (Start + Ring_Position'Mod (Offset));
                end loop;
@@ -320,16 +299,12 @@ package body Sparrow.Http.Hpack with SPARK_Mode is
       Valid   : Boolean;
       Current : Field;
    begin
-      Text      := [others => ' '];
+      Text      := (others => ' ');
       Text_Last := 0;
-      Fields    := [others => (others => <>)];
+      Fields    := (others => (others => <>));
       Count     := 0;
       Result    := Decoded;
       while Position in Block'Range loop
-         pragma Loop_Invariant
-           (Text_Last <= Text'Last and then Count <= Fields'Last
-            and then (for all Item in 1 .. Count => Within (Fields (Item), Text_Last)));
-         pragma Loop_Variant (Increases => Position);
          Prefix := Character'Pos (Block (Position));
 
          if Prefix in 32 .. 63 then   --  a dynamic table size update (6.3), only before the first field

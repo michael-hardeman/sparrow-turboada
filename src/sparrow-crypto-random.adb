@@ -3,7 +3,7 @@ with Sparrow.Base64;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System;
 
-package body Sparrow.Crypto.Random with SPARK_Mode => Off, Refined_State => (Entropy => null) is
+package body Sparrow.Crypto.Random is
 
    function RAND_bytes (Into : System.Address; Count : int) return int
       with Import, Convention => C, External_Name => "RAND_bytes";
@@ -12,7 +12,7 @@ package body Sparrow.Crypto.Random with SPARK_Mode => Off, Refined_State => (Ent
       Chunk : constant := 2 ** 20;
       First : Integer := Into'First;
    begin
-      Into := [others => ASCII.NUL];
+      Into := (others => ASCII.NUL);
       while First <= Into'Last loop
          declare
             Count : constant Natural := Natural'Min (Chunk, Into'Last - First + 1);
@@ -30,7 +30,7 @@ package body Sparrow.Crypto.Random with SPARK_Mode => Off, Refined_State => (Ent
       Bytes : String (1 .. Byte_Count);
    begin
       Fill (Bytes);
-      Into := [others => ' '];
+      Into := (others => ' ');
       declare
          Text : constant String := Base64.Encode (Bytes, Base64.Url_Safe);
       begin

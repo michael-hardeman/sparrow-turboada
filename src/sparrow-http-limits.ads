@@ -50,16 +50,14 @@ package Sparrow.Http.Limits is
       Burst    : Positive;
       Key      : not null Key_Function;
       Max_Keys : Positive := 100_000;
-      Store    : Bucket_Store_Access := null) return Limit
-     with Pre => Rate > 0.0;
+      Store    : Bucket_Store_Access := null) return Limit;
 
    --  By the client's address (Requests.Client_Address, which honours Servers.Behind_Proxy).
    function Per_Client
      (Rate     : Long_Float;
       Burst    : Positive;
       Max_Keys : Positive := 100_000;
-      Store    : Bucket_Store_Access := null) return Limit
-     with Pre => Rate > 0.0;
+      Store    : Bucket_Store_Access := null) return Limit;
 
    --  Take a token from Key's bucket. When it is empty, Allowed is False and Retry_After is the seconds until
    --  one is back.

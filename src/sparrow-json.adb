@@ -1,6 +1,6 @@
 with Sparrow.Encoding;
 
-package body Sparrow.Json with SPARK_Mode is
+package body Sparrow.Json is
 
    -----------
    -- Parse --
@@ -25,8 +25,7 @@ package body Sparrow.Json with SPARK_Mode is
       -- Current --
       -------------
 
-      function Current return Character is (Source (Next))
-      with Pre => Next in Source'Range;
+      function Current return Character is (Source (Next));
 
       ----------------
       -- Sizes_Hold --
@@ -43,7 +42,6 @@ package body Sparrow.Json with SPARK_Mode is
       ------------
 
       procedure Expect (Symbol : Character)
-         with Pre => Sizes_Hold, Post => Sizes_Hold and then Next >= Next'Old
       is begin
          if At_End or else Current /= Symbol then
             Failed := True;
@@ -57,11 +55,8 @@ package body Sparrow.Json with SPARK_Mode is
       ---------------------
 
       procedure Skip_Whitespace
-         with Pre => Sizes_Hold, Post => Sizes_Hold and then Next >= Next'Old
       is begin
          while not At_End and then Current in ' ' | ASCII.HT | ASCII.LF | ASCII.CR loop
-            pragma Loop_Invariant (Sizes_Hold and then Next >= Next'Loop_Entry);
-            pragma Loop_Variant (Increases => Next);
             Next := Next + 1;
          end loop;
       end Skip_Whitespace;
@@ -71,11 +66,6 @@ package body Sparrow.Json with SPARK_Mode is
       ---------
 
       procedure Put (Symbol : Character)
-         with Pre  => Sizes_Hold,
-              Post => Sizes_Hold
-                      and then Next = Next'Old
-                      and then This.Text_Length >= This.Text_Length'Old
-                      and then This.Node_Total = This.Node_Total'Old
       is begin
          if This.Text_Length >= This.Text_Capacity then
             Failed := True;
@@ -92,11 +82,6 @@ package body Sparrow.Json with SPARK_Mode is
       --------------
 
       procedure Put_Utf8 (Point : Code_Point)
-         with Pre  => Sizes_Hold,
-              Post => Sizes_Hold 
-                      and then Next = Next'Old
-                      and then This.Text_Length >= This.Text_Length'Old
-                      and then This.Node_Total = This.Node_Total'Old
       is
 
          ------------------
@@ -129,16 +114,11 @@ package body Sparrow.Json with SPARK_Mode is
 
       --  The four hexadecimal digits of a \u escape.
       procedure Hex_Quad (Result : out Natural)
-         with Pre  => Sizes_Hold,
-              Post => Sizes_Hold
-                      and then Next >= Next'Old
-                      and then Result < 16#1_0000#
       is
          Digit : Natural;
       begin
          Result := 0;
          for Count in 1 .. 4 loop
-            pragma Loop_Invariant (Sizes_Hold and then Next >= Next'Loop_Entry and then Result < 16 ** (Count - 1));
             if At_End then
                Failed := True;
                return;
@@ -164,11 +144,6 @@ package body Sparrow.Json with SPARK_Mode is
 
       --  After a backslash and 'u': one escaped code point, joining a surrogate pair.
       procedure Unicode_Escape
-         with Pre  => Sizes_Hold,
-              Post => Sizes_Hold
-                      and then Next >= Next'Old
-                      and then This.Text_Length >= This.Text_Length'Old
-                      and then This.Node_Total = This.Node_Total'Old
       is
          High, Low : Natural;
       begin
@@ -212,12 +187,6 @@ package body Sparrow.Json with SPARK_Mode is
 
       --  At the opening quote: the string's decoded text.
       procedure Parse_String (Result : out Span)
-         with Pre  => Sizes_Hold,
-              Post => Sizes_Hold
-                      and then Next >= Next'Old
-                      and then This.Text_Length >= This.Text_Length'Old
-                      and then This.Node_Total = This.Node_Total'Old
-                      and then (if not Failed then Result.Last <= This.Text_Length)
       is
          First : constant Positive := This.Text_Length + 1;
       begin
@@ -225,11 +194,6 @@ package body Sparrow.Json with SPARK_Mode is
          Expect ('"');
 
          loop
-            pragma Loop_Invariant (Sizes_Hold 
-                                   and then Next >= Next'Loop_Entry
-                                   and then This.Text_Length >= First - 1
-                                   and then This.Node_Total = This.Node_Total'Loop_Entry);
-            pragma Loop_Variant (Increases => Next);
 
             if Failed then
                return;
@@ -286,12 +250,6 @@ package body Sparrow.Json with SPARK_Mode is
       --------------
 
       procedure New_Node (Of_Kind : Kind; Item : out Node_Count)
-         with Pre  => Sizes_Hold,
-              Post => Sizes_Hold
-                      and then Next = Next'Old
-                      and then This.Text_Length = This.Text_Length'Old
-                      and then This.Node_Total >= This.Node_Total'Old
-                      and then (if not Failed then Item in 1 .. This.Node_Total)
       is begin
          Item := No_Node;
          if This.Node_Total >= This.Node_Capacity then
@@ -309,14 +267,6 @@ package body Sparrow.Json with SPARK_Mode is
       -------------------
 
       procedure Parse_Literal (Word : String; Of_Kind : Kind; Item : out Node_Count)
-         with Pre  => Sizes_Hold
-                      and then Word'First = 1
-                      and then Word'Length in 1 .. 5,
-              Post => Sizes_Hold
-                      and then Next >= Next'Old
-                      and then This.Text_Length = This.Text_Length'Old
-                      and then This.Node_Total >= This.Node_Total'Old
-                      and then (if not Failed then Item in 1 .. This.Node_Total)
       is begin
          Item := No_Node;
          if Source'Last - Next + 1 < Word'Length or else Source (Next .. Next + (Word'Length - 1)) /= Word then
@@ -333,35 +283,19 @@ package body Sparrow.Json with SPARK_Mode is
       ------------------
 
       procedure Parse_Number (Item : out Node_Count)
-         with Pre  => Sizes_Hold and then not At_End,
-              Post => Sizes_Hold
-                      and then Next >= Next'Old
-                      and then This.Text_Length >= This.Text_Length'Old
-                      and then This.Node_Total >= This.Node_Total'Old
-                      and then (if not Failed then Item in 1 .. This.Node_Total)
       is
          First : constant Positive := This.Text_Length + 1;
 
          --  Copy the current character into the number's text.
          procedure Take
-            with Pre  => Sizes_Hold and then not At_End,
-                 Post => Sizes_Hold and then Next > Next'Old and then This.Text_Length >= This.Text_Length'Old
-                         and then This.Node_Total = This.Node_Total'Old
          is begin
             Put (Current);
             Next := Next + 1;
          end Take;
 
          procedure Digits_Run
-            with Pre  => Sizes_Hold,
-                 Post => Sizes_Hold and then Next >= Next'Old and then This.Text_Length >= This.Text_Length'Old
-                         and then This.Node_Total = This.Node_Total'Old
          is begin
             while not Failed and then not At_End and then Current in '0' .. '9' loop
-               pragma Loop_Invariant
-                 (Sizes_Hold and then Next >= Next'Loop_Entry and then This.Text_Length >= This.Text_Length'Loop_Entry
-                  and then This.Node_Total = This.Node_Total'Loop_Entry);
-               pragma Loop_Variant (Increases => Next);
                Take;
             end loop;
          end Digits_Run;
@@ -419,13 +353,6 @@ package body Sparrow.Json with SPARK_Mode is
 
       --  One value and, for arrays and objects, everything inside it.
       procedure Parse_Value (Depth : Natural; Item : out Node_Count)
-         with Subprogram_Variant => (Decreases => Max_Depth - Depth),
-              Pre  => Sizes_Hold and then Depth <= Max_Depth,
-              Post => Sizes_Hold
-                      and then Next >= Next'Old
-                      and then This.Text_Length >= This.Text_Length'Old
-                      and then This.Node_Total >= This.Node_Total'Old
-                      and then (if not Failed then Item in 1 .. This.Node_Total)
       is
          Closing  : Character;
          Previous : Node_Count := No_Node;
@@ -455,11 +382,6 @@ package body Sparrow.Json with SPARK_Mode is
                end if;
 
                loop
-                  pragma Loop_Invariant
-                    (Sizes_Hold and then Next >= Next'Loop_Entry and then Item in 1 .. This.Node_Total
-                     and then Previous <= This.Node_Total and then This.Text_Length >= This.Text_Length'Loop_Entry
-                     and then This.Node_Total >= This.Node_Total'Loop_Entry);
-                  pragma Loop_Variant (Increases => Next);
                   if Depth = Max_Depth then
                      Failed := True;   --  nested too deeply
                      return;
@@ -610,7 +532,7 @@ package body Sparrow.Json with SPARK_Mode is
    --  The text was checked against JSON's number grammar by Parse, which is within what 'Value reads; what
    --  'Value can still refuse is a magnitude Long_Float cannot hold.
    procedure Convert (Image : String; Value : out Long_Float; Valid : out Boolean);
-   procedure Convert (Image : String; Value : out Long_Float; Valid : out Boolean) with SPARK_Mode => Off is
+   procedure Convert (Image : String; Value : out Long_Float; Valid : out Boolean) is
    begin
       Value := Long_Float'Value (Image);
       Valid := True;
@@ -667,8 +589,6 @@ package body Sparrow.Json with SPARK_Mode is
       Count : Natural := 0;
    begin
       while Exists (This, Child) and then Count < Natural (Node_Count'Last) loop
-         pragma Loop_Variant (Increases => Child);
-         pragma Loop_Invariant (Count < Natural (Node_Count'Last));
          Count := Count + 1;
          Child := Next_Sibling (This, Child);
       end loop;
@@ -687,7 +607,6 @@ package body Sparrow.Json with SPARK_Mode is
       end if;
       Child := First_Child (This, Object);
       while Exists (This, Child) loop
-         pragma Loop_Variant (Increases => Child);
          if Text_Of (This, This.Nodes (Child).Key) = String (Name) then
             return Child;
          end if;
@@ -709,8 +628,6 @@ package body Sparrow.Json with SPARK_Mode is
       end if;
       Child := First_Child (This, List);
       while Exists (This, Child) loop
-         pragma Loop_Variant (Increases => Child);
-         pragma Loop_Invariant (Child > List);
          if Left = 0 then
             return Child;
          end if;
@@ -736,7 +653,6 @@ package body Sparrow.Json with SPARK_Mode is
         and then (for all Symbol of Name => Symbol in '0' .. '9')
       then
          for Symbol of Name loop
-            pragma Loop_Invariant (Position < 10 ** 8);
             Position := Position * 10 + (Character'Pos (Symbol) - Character'Pos ('0'));
             exit when Position >= 10 ** 8;   --  longer than any document can be
          end loop;
@@ -756,7 +672,6 @@ package body Sparrow.Json with SPARK_Mode is
       end if;
       Start := Path'First;   --  only now: an empty string's bounds need not be Positive
       for Index in Path'Range loop
-         pragma Loop_Invariant (Start in Path'First .. Index);
          if Path (Index) = '.' or else Index = Path'Last then
             Current := Step (This, Current, Path (Start .. (if Path (Index) = '.' then Index - 1 else Index)));
             if Current = No_Node then
@@ -798,7 +713,6 @@ package body Sparrow.Json with SPARK_Mode is
    function Float_Value
      (This : Document; Path : UTF8_String; Default : Long_Float := 0.0; From : Node_Count := Root)
       return Long_Float
-     with SPARK_Mode => Off
    is
       Result : Long_Float;
       Valid  : Boolean;
@@ -835,7 +749,6 @@ package body Sparrow.Json with SPARK_Mode is
       Shortest    : Natural;
       Longest     : Natural;
       Least, Most : Long_Long_Integer) return Rule
-      with Pre => Path'Length <= Max_Rule_Path
    is
       Result : Rule := (Needed => Needed, Of_Shape => Of_Shape, Shortest => Shortest, Longest => Longest,
                         Least => Least, Most => Most, Path_Length => Path'Length, others => <>);
@@ -880,9 +793,7 @@ package body Sparrow.Json with SPARK_Mode is
          when Text_Shape    => return Kind_Of (This, Item) = String_Kind;
          when Number_Shape  => return Kind_Of (This, Item) = Number_Kind;
          when Integer_Shape =>
-            pragma Warnings (GNATprove, Off, "*is set by*but not used*", Reason => "only whether it fits matters");
             Get_Integer (This, Item, Number, Whole);
-            pragma Warnings (GNATprove, On, "*is set by*but not used*");
             return Whole;
          when Boolean_Shape => return Kind_Of (This, Item) in True_Kind | False_Kind;
          when Array_Shape   => return Kind_Of (This, Item) = Array_Kind;
@@ -892,8 +803,7 @@ package body Sparrow.Json with SPARK_Mode is
    end Fits;
 
    function Image (Value : Natural) return String is
-     (Sparrow.Encoding.Decimal_Image (Long_Long_Integer (Value)))
-      with Post => Image'Result'Length <= 20;
+     (Sparrow.Encoding.Decimal_Image (Long_Long_Integer (Value)));
 
    --  "must be from 1 to 100", "must be at least 1", "must be at most 100".
    function Range_Problem (Rule_Of : Rule) return String is
@@ -902,12 +812,10 @@ package body Sparrow.Json with SPARK_Mode is
       elsif Rule_Of.Least = Long_Long_Integer'First
       then "must be at most " & Sparrow.Encoding.Decimal_Image (Rule_Of.Most)
       else "must be from " & Sparrow.Encoding.Decimal_Image (Rule_Of.Least) & " to "
-           & Sparrow.Encoding.Decimal_Image (Rule_Of.Most))
-      with Post => Range_Problem'Result'Length <= 100;
+           & Sparrow.Encoding.Decimal_Image (Rule_Of.Most));
 
    --  "must be 1 to 200 bytes", "must have at most 10 elements".
    function Bounds_Problem (Rule_Of : Rule) return String
-      with Post => Bounds_Problem'Result'Length <= 100
    is
       Unit : constant String :=
         (case Rule_Of.Of_Shape is
@@ -915,8 +823,7 @@ package body Sparrow.Json with SPARK_Mode is
             when Array_Shape => " element",
             when others      => " member");
 
-      function Units (Count : Natural) return String is (Image (Count) & Unit & (if Count = 1 then "" else "s"))
-         with Post => Units'Result'Length <= 30;
+      function Units (Count : Natural) return String is (Image (Count) & Unit & (if Count = 1 then "" else "s"));
    begin
       if Rule_Of.Longest = Natural'Last then
          return "must have at least " & Units (Rule_Of.Shortest);

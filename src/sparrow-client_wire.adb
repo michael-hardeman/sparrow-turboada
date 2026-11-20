@@ -1,4 +1,4 @@
-package body Sparrow.Client_Wire with SPARK_Mode is
+package body Sparrow.Client_Wire is
 
    function Lower (Symbol : Character) return Character is
      (if Symbol in 'A' .. 'Z' then Character'Val (Character'Pos (Symbol) + 32) else Symbol);
@@ -15,8 +15,7 @@ package body Sparrow.Client_Wire with SPARK_Mode is
 
    function Is_Digit (Symbol : Character) return Boolean is (Symbol in '0' .. '9');
 
-   function Digit (Symbol : Character) return Natural is (Character'Pos (Symbol) - Character'Pos ('0'))
-     with Pre => Is_Digit (Symbol), Post => Digit'Result <= 9;
+   function Digit (Symbol : Character) return Natural is (Character'Pos (Symbol) - Character'Pos ('0'));
 
    ---------------
    -- Split_Url --
@@ -49,8 +48,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
 
       Authority_Last := Rest - 1;
       while Authority_Last < Url'Last and then Url (Authority_Last + 1) not in '/' | '?' | '#' loop
-         pragma Loop_Invariant (Authority_Last in Rest - 1 .. Url'Last - 1);
-         pragma Loop_Variant (Increases => Authority_Last);
          if Url (Authority_Last + 1) = '@' then
             return Rejected;
          end if;
@@ -63,8 +60,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
       if Url (Rest) = '[' then
          Position := Rest + 1;
          while Position <= Authority_Last and then Url (Position) /= ']' loop
-            pragma Loop_Invariant (Position in Rest + 1 .. Authority_Last);
-            pragma Loop_Variant (Increases => Position);
             if Url (Position) not in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F' | ':' | '.' then
                return Rejected;
             end if;
@@ -80,8 +75,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
       else
          Position := Rest;
          while Position <= Authority_Last and then Url (Position) /= ':' loop
-            pragma Loop_Invariant (Position in Rest .. Authority_Last);
-            pragma Loop_Variant (Increases => Position);
             if Url (Position) not in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' | '.' | '_' then
                return Rejected;
             end if;
@@ -106,7 +99,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
                Value : Natural := 0;
             begin
                for Index in Position + 1 .. Authority_Last loop
-                  pragma Loop_Invariant (Value <= 65_535);
                   if not Is_Digit (Url (Index)) then
                      return Rejected;
                   end if;
@@ -125,8 +117,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
 
       Target_Last := Authority_Last;
       while Target_Last < Url'Last and then Url (Target_Last + 1) /= '#' loop
-         pragma Loop_Invariant (Target_Last in Authority_Last .. Url'Last - 1);
-         pragma Loop_Variant (Increases => Target_Last);
          if Url (Target_Last + 1) <= ' ' or else Url (Target_Last + 1) = Character'Val (127) then
             return Rejected;
          end if;
@@ -148,8 +138,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
 
    --  The line feed that ends the head's blank line; 0 when it has not arrived.
    function Head_End (Answer : String) return Natural
-      with Post => Head_End'Result = 0
-                   or else (Head_End'Result in Answer'Range and then Answer (Head_End'Result) = ASCII.LF)
    is
    begin
       for Index in Answer'Range loop
@@ -167,8 +155,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
 
    --  The first line feed from From on; Last is one.
    function Next_Line_Feed (Answer : String; From, Last : Positive) return Positive
-      with Pre  => From in Answer'Range and then Last in From .. Answer'Last and then Answer (Last) = ASCII.LF,
-           Post => Next_Line_Feed'Result in From .. Last and then Answer (Next_Line_Feed'Result) = ASCII.LF
    is
    begin
       for Index in From .. Last loop
@@ -181,7 +167,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
 
    --  A Content-Length value: digits only.
    procedure Parse_Length (Answer : String; Item : Span; Value : out Body_Size; Valid : out Boolean)
-      with Pre => Within (Item, Answer)
    is
    begin
       Value := 0;
@@ -190,7 +175,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
          return;
       end if;
       for Index in Item.First .. Item.Last loop
-         pragma Loop_Invariant (Valid and then Value <= Body_Size'Last);
          if not Is_Digit (Answer (Index)) or else Value > (Body_Size'Last - 9) / 10 then
             Valid := False;
             Value := 0;
@@ -202,7 +186,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
 
    --  Whether the last coding of a Transfer-Encoding value is chunked.
    function Ends_Chunked (Answer : String; Item : Span) return Boolean
-      with Pre => Within (Item, Answer) and then Answer'Last < Positive'Last
    is
       First : Positive;
    begin
@@ -211,14 +194,11 @@ package body Sparrow.Client_Wire with SPARK_Mode is
       end if;
       First := Item.First;
       for Index in Item.First .. Item.Last loop
-         pragma Loop_Invariant (First in Item.First .. Item.Last);
          if Answer (Index) = ',' and then Index < Item.Last then
             First := Index + 1;
          end if;
       end loop;
       while First <= Item.Last and then Answer (First) in ' ' | ASCII.HT loop
-         pragma Loop_Invariant (First in Item.First .. Item.Last);
-         pragma Loop_Variant (Increases => First);
          First := First + 1;
       end loop;
       return First <= Item.Last and then Same_Text (Answer (First .. Item.Last), "chunked");
@@ -226,7 +206,7 @@ package body Sparrow.Client_Wire with SPARK_Mode is
 
    function Parse_Head (Answer : String; Asked_Head : Boolean; Max_Head_Length : Positive) return Response_Head is
       Last_Feed    : constant Natural := Head_End (Answer);
-      Headers      : Header_List := [others => (Name => Empty, Value => Empty)];
+      Headers      : Header_List := (others => (Name => Empty, Value => Empty));
       Header_Total : Header_Count := 0;
       Status       : Status_Code := 200;
       Minor        : Natural range 0 .. 1 := 1;
@@ -244,11 +224,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
 
       Position := Answer'First;
       loop
-         pragma Loop_Invariant (Position in Answer'First .. Last_Feed);
-         pragma Loop_Invariant
-           (for all Index in 1 .. Header_Total =>
-               Within (Headers (Index).Name, Answer) and then Within (Headers (Index).Value, Answer));
-         pragma Loop_Variant (Increases => Position);
 
          Feed      := Next_Line_Feed (Answer, Position, Last_Feed);
          Line_Last := (if Feed > Position and then Answer (Feed - 1) = ASCII.CR then Feed - 2 else Feed - 1);
@@ -285,8 +260,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
                Last  : Natural := Line_Last;
             begin
                while Colon <= Line_Last and then Answer (Colon) /= ':' loop
-                  pragma Loop_Invariant (Colon in Position .. Line_Last);
-                  pragma Loop_Variant (Increases => Colon);
                   if not Is_Token (Answer (Colon)) then
                      return (Outcome => Invalid);
                   end if;
@@ -297,13 +270,9 @@ package body Sparrow.Client_Wire with SPARK_Mode is
                end if;
                First := Colon + 1;
                while First <= Last and then Answer (First) in ' ' | ASCII.HT loop
-                  pragma Loop_Invariant (First in Colon + 1 .. Last);
-                  pragma Loop_Variant (Increases => First);
                   First := First + 1;
                end loop;
                while Last >= First and then Answer (Last) in ' ' | ASCII.HT loop
-                  pragma Loop_Invariant (Last in First .. Line_Last);
-                  pragma Loop_Variant (Decreases => Last);
                   Last := Last - 1;
                end loop;
                for Index in First .. Last loop
@@ -336,7 +305,6 @@ package body Sparrow.Client_Wire with SPARK_Mode is
          Valid         : Boolean;
       begin
          for Index in 1 .. Header_Total loop
-            pragma Loop_Invariant (Within (Coding, Answer));
             declare
                Name : constant String := Slice (Answer, Headers (Index).Name);
             begin

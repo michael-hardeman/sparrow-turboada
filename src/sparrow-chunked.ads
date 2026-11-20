@@ -6,7 +6,7 @@
 --  SPARK: Decode cannot raise or read outside what it is given on any input.
 with Sparrow.Encoding; use Sparrow.Encoding;
 
-package Sparrow.Chunked with SPARK_Mode is
+package Sparrow.Chunked is
 
    --  A body's length: streamed bodies may pass 2 GiB.
    subtype Body_Size is Long_Long_Integer range 0 .. 2 ** 62;
@@ -30,8 +30,7 @@ package Sparrow.Chunked with SPARK_Mode is
    --  A decoder for a body of at most Max_Body_Length bytes, framed by at most Max_Framing more.
    function New_Decoder (Max_Body_Length : Body_Size; Max_Framing : Natural) return Decoder is
      ((State => Size_Start, Remaining => 0, Decoded => 0, Framing => 0, Body_Limit => Max_Body_Length,
-       Framing_Limit => Max_Framing, Too_Large => False))
-     with Pre => Max_Body_Length <= Largest_Body;
+       Framing_Limit => Max_Framing, Too_Large => False));
 
    function Valid (This : Decoder) return Boolean is
      (This.Body_Limit <= Largest_Body
@@ -44,14 +43,6 @@ package Sparrow.Chunked with SPARK_Mode is
 
    --  Consumed is how many bytes of Received were used, from its start; Content, when not empty, is body bytes
    --  among them.
-   procedure Decode (This : in out Decoder; Received : String; Consumed : out Natural; Content : out Span)
-     with Pre  => Valid (This) and then Received'Last < Positive'Last,
-          Post => Valid (This)
-                  and then Consumed <= Received'Length
-                  and then Within (Content, Received)
-                  and then (Length (Content) = 0 or else Content.Last < Received'First + Consumed)
-                  and then (if This.State not in Done | Failed and then Length (Content) = 0
-                            then Consumed = Received'Length)
-                  and then (if This'Old.State in Done | Failed then Consumed = 0 and then This = This'Old);
+   procedure Decode (This : in out Decoder; Received : String; Consumed : out Natural; Content : out Span);
 
 end Sparrow.Chunked;

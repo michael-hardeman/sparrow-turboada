@@ -1,14 +1,13 @@
 with Ada.Unchecked_Conversion;
 
-package body Sparrow.Postgres_Wire with SPARK_Mode is
+package body Sparrow.Postgres_Wire is
 
    ----------
    -- Byte --
    ----------
 
    function Byte (Data : String; Position : Positive) return Unsigned_32 is
-     (Unsigned_32 (Character'Pos (Data (Position))))
-      with Inline, Pre => Position in Data'Range;
+     (Unsigned_32 (Character'Pos (Data (Position))));
 
    ----------
    -- Word --
@@ -30,8 +29,7 @@ package body Sparrow.Postgres_Wire with SPARK_Mode is
    -----------------
 
    function Signed_Word (Data : String; Position : Positive) return Long_Long_Integer is
-     (Long_Long_Integer (Word (Data, Position)) - (if Word (Data, Position) >= 2 ** 31 then 2 ** 32 else 0))
-      with Pre => Framed (Data) and then Position <= Data'Last - 3;
+     (Long_Long_Integer (Word (Data, Position)) - (if Word (Data, Position) >= 2 ** 31 then 2 ** 32 else 0));
 
    -----------------
    -- Next_Column --
@@ -68,15 +66,11 @@ package body Sparrow.Postgres_Wire with SPARK_Mode is
       Position : Positive := First;
    begin
       while Position <= Last and then Data (Position) /= ASCII.NUL loop
-         pragma Loop_Invariant (Position in First .. Last);
-         pragma Loop_Variant (Increases => Position);
          declare
             Field_Code : constant Character := Data (Position);
             Terminator : Positive := Position + 1;
          begin
             while Terminator <= Last and then Data (Terminator) /= ASCII.NUL loop
-               pragma Loop_Invariant (Terminator in Position + 1 .. Last);
-               pragma Loop_Variant (Increases => Terminator);
                Terminator := Terminator + 1;
             end loop;
             if Field_Code = Code then
@@ -138,7 +132,7 @@ package body Sparrow.Postgres_Wire with SPARK_Mode is
 
    --  Outside SPARK: reinterpreting bits as a float. The result is checked with 'Valid before it is used, so
    --  NaN and infinities read as 0.0.
-   function Float_Value (Data : String; Item : Field) return Long_Float with SPARK_Mode => Off is
+   function Float_Value (Data : String; Item : Field) return Long_Float is
       function To_Float is new Ada.Unchecked_Conversion (Unsigned_32, Float);
       function To_Long_Float is new Ada.Unchecked_Conversion (Unsigned_64, Long_Float);
    begin
@@ -195,7 +189,6 @@ package body Sparrow.Postgres_Wire with SPARK_Mode is
       Last     := Item.Position + Item.Length - 1;
       Position := Item.Position + Array_Header;
       for Count in 1 .. Index loop
-         pragma Loop_Invariant (Position <= Last + 1 and then Last <= Data'Last);
          Next_Column (Data, Last, Position, Current, Valid);
          if not Valid then
             return Null_Field;

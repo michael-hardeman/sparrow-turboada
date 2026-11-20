@@ -1,4 +1,4 @@
-package body Sparrow.Http.Multipart_Scanning with SPARK_Mode is
+package body Sparrow.Http.Multipart_Scanning is
 
    CRLF : constant String := ASCII.CR & ASCII.LF;
 
@@ -28,21 +28,14 @@ package body Sparrow.Http.Multipart_Scanning with SPARK_Mode is
 
    --  Text (First .. Last) without spaces at either end.
    function Trimmed (Text : String; First : Positive; Last : Natural) return Span
-      with Pre  => Text'Last <= Max_Index
-                   and then (if First <= Last then First >= Text'First and then Last <= Text'Last),
-           Post => Within (Trimmed'Result, Text)
    is
       Low  : Positive := First;
       High : Natural := Last;
    begin
       while Low <= High and then Text (Low) = ' ' loop
-         pragma Loop_Invariant (Low in First .. High and then High = Last);
-         pragma Loop_Variant (Increases => Low);
          Low := Low + 1;
       end loop;
       while High >= Low and then Text (High) = ' ' loop
-         pragma Loop_Invariant (High in Low .. Last and then Low >= First);
-         pragma Loop_Variant (Decreases => High);
          High := High - 1;
       end loop;
       return (First => Low, Last => High);
@@ -56,8 +49,6 @@ package body Sparrow.Http.Multipart_Scanning with SPARK_Mode is
       end if;
       Position := Value'First;
       while Position <= Value'Last loop
-         pragma Loop_Invariant (Position >= Value'First);
-         pragma Loop_Variant (Increases => Position);
          declare
             Semicolon : constant Natural := Find (Value (Position .. Value'Last), ";");
             First     : Positive;
@@ -66,8 +57,6 @@ package body Sparrow.Http.Multipart_Scanning with SPARK_Mode is
             exit when Semicolon = 0;
             First := Semicolon + 1;
             while First <= Value'Last and then Value (First) = ' ' loop
-               pragma Loop_Invariant (First in Semicolon + 1 .. Value'Last);
-               pragma Loop_Variant (Increases => First);
                First := First + 1;
             end loop;
             Equals := Find (Value (First .. Value'Last), "=");
@@ -99,8 +88,6 @@ package body Sparrow.Http.Multipart_Scanning with SPARK_Mode is
 
    --  The last path segment of the file name at Item.
    function Base_Name (Text : String; Item : Span) return Span
-      with Pre  => Text'Last <= Max_Index and then Within (Item, Text),
-           Post => Within (Base_Name'Result, Text)
    is
    begin
       for Index in reverse Item.First .. Item.Last loop
@@ -122,10 +109,6 @@ package body Sparrow.Http.Multipart_Scanning with SPARK_Mode is
       end if;
       Line_Start := Head'First;
       while Line_Start <= Head'Last loop
-         pragma Loop_Invariant (Line_Start >= Head'First and then Within (Disposition, Head)
-                                and then Within (Result.Kind, Head)
-                                and then Result.Name = Empty and then Result.File_Name = Empty);
-         pragma Loop_Variant (Increases => Line_Start);
          declare
             Break    : constant Natural := Find (Head (Line_Start .. Head'Last), CRLF);
             Line_End : constant Positive := (if Break = 0 then Head'Last + 1 else Break);
@@ -160,8 +143,6 @@ package body Sparrow.Http.Multipart_Scanning with SPARK_Mode is
       end if;
       --  Transport padding, then CRLF.
       while Place <= Data'Last and then Data (Place) in ' ' | ASCII.HT loop
-         pragma Loop_Invariant (Place in Position + Marker'Length .. Data'Last);
-         pragma Loop_Variant (Increases => Place);
          Place := Place + 1;
       end loop;
       if Place >= Data'Last or else Data (Place .. Place + 1) /= CRLF then

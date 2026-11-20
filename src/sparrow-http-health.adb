@@ -5,14 +5,12 @@ with Sparrow.Metrics;
 package body Sparrow.Http.Health is
 
    procedure Live (Request : Http_Request; Response : in out Http_Response) is
-      pragma Unreferenced (Request);
    begin
       Responses.Send (Response, OK, "ok");
       Responses.Set_Header (Response, "Cache-Control", "no-store");
    end Live;
 
    procedure Metrics (Request : Http_Request; Response : in out Http_Response) is
-      pragma Unreferenced (Request);
    begin
       Responses.Begin_Content (Response, OK, Sparrow.Metrics.Text_Media_Type);
       Sparrow.Metrics.Write_Text (Response.Content);

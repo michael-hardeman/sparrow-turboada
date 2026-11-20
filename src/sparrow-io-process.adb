@@ -7,7 +7,7 @@ with Sparrow.IO.Posix; use Sparrow.IO.Posix;
 with System.Multiprocessors;
 with System.Storage_Elements;
 
-package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_Up => null) is
+package body Sparrow.IO.Process is
 
    type Time_Spec is record
       Seconds     : long;
@@ -114,7 +114,6 @@ package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_
       Previous : System.Address;
    begin
       Previous := C_Signal (SIGPIPE, System.Storage_Elements.To_Address (SIG_IGN));
-      pragma Unreferenced (Previous);
       Ready := True;
    end Prepare_Networking;
 
@@ -149,7 +148,6 @@ package body Sparrow.IO.Process with SPARK_Mode => Off, Refined_State => (Start_
       Written : long;
    begin
       Written := C_Write (2, Line (Line'First)'Address, size_t (Line'Length));   --  one write: the line stays whole
-      pragma Unreferenced (Written);
    end Log;
 
    procedure Write_Error (Data : String) is

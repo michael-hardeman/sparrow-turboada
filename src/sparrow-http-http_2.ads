@@ -17,7 +17,7 @@ with Sparrow.Http.Hpack;
 with Sparrow.Http.Parser;
 with Sparrow.Times;
 
-package Sparrow.Http.Http_2 with SPARK_Mode is
+package Sparrow.Http.Http_2 is
 
    --  What a client sends first (RFC 9113 3.4), before its SETTINGS.
    Preface : constant String :=
@@ -32,8 +32,7 @@ package Sparrow.Http.Http_2 with SPARK_Mode is
    type Session is limited private;
 
    --  Ready a session for a new connection, and queue the server's SETTINGS (the server's preface) on Output.
-   procedure Start (This : in out Session; Limits : Parser.Limits; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output);
+   procedure Start (This : in out Session; Limits : Parser.Limits; Output : in out Buffer);
 
    --  Handle the whole frames at the start of Input: Used is how many bytes that was (the rest is an incomplete
    --  frame: keep it, and call again when more has come). Answers to the client (SETTINGS and PING
@@ -44,9 +43,7 @@ package Sparrow.Http.Http_2 with SPARK_Mode is
       Input  : String;
       Now    : Times.Milliseconds;
       Used   : out Natural;
-      Output : in out Buffer)
-      with Pre  => Valid (Output) and then Input'First >= 1 and then Input'Last in Input'First - 1 .. Positive'Last - 1,
-           Post => Valid (Output) and then Used <= Input'Length;
+      Output : in out Buffer);
 
    --  A connection error happened: GOAWAY is on Output. Send it, then close the connection.
    function Failed (This : Session) return Boolean;
@@ -78,8 +75,7 @@ package Sparrow.Http.Http_2 with SPARK_Mode is
    procedure Next_Event (This : in out Session; Item : out Event);
 
    --  The lane Stream holds; 0 when it holds none (it has closed).
-   function Place_Of (This : Session; Stream : Stream_Id) return Natural
-      with Post => Place_Of'Result <= Max_Streams;
+   function Place_Of (This : Session; Stream : Stream_Id) return Natural;
 
    --  Whether Stream still holds Place: an event or response for a stream that has closed meanwhile is dropped.
    function Holds (This : Session; Place : Lane; Stream : Stream_Id) return Boolean;
@@ -90,22 +86,19 @@ package Sparrow.Http.Http_2 with SPARK_Mode is
 
    --  Head_Ready: keep the body in memory, and say Request_Ready when it is whole (or Refused past
    --  Max_Body_Length).
-   procedure Buffer_Body (This : in out Session; Place : Lane; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output);
+   procedure Buffer_Body (This : in out Session; Place : Lane; Output : in out Buffer);
 
    --  Head_Ready: hand the body over as it comes (Body_Ready events), at most Max_Streamed_Length bytes.
    procedure Stream_Body (This : in out Session; Place : Lane);
 
    --  Request_Ready: the request in HTTP/1.1 form, moved into Into (which is emptied first).
-   procedure Take_Request (This : in out Session; Place : Lane; Into : in out Buffer)
-      with Pre => Valid (Into), Post => Valid (Into);
+   procedure Take_Request (This : in out Session; Place : Lane; Into : in out Buffer);
 
    --  A streamed body: the bytes received and not yet taken.
    function Received (This : Session; Place : Lane) return String;
 
    --  A streamed body: Count of the Received bytes were taken; the client may send that many more.
-   procedure Take_Body (This : in out Session; Place : Lane; Count : Natural; Output : in out Buffer)
-      with Pre => Valid (Output) and then Count <= Received (This, Place)'Length, Post => Valid (Output);
+   procedure Take_Body (This : in out Session; Place : Lane; Count : Natural; Output : in out Buffer);
 
    --  A streamed body: the client sent all of it and all of it was taken.
    function Body_Ended (This : Session; Place : Lane) return Boolean;
@@ -127,10 +120,7 @@ package Sparrow.Http.Http_2 with SPARK_Mode is
       Content        : in out Buffer;
       Content_Length : Long_Long_Integer;
       Finished       : Boolean;
-      Output         : in out Buffer)
-      with Pre  => Valid (Content) and then Valid (Output) and then Header_Lines'First >= 1
-                   and then Header_Lines'Last < Positive'Last - 2,
-           Post => Valid (Content) and then Valid (Output);
+      Output         : in out Buffer);
 
    --  More of an open response's body.
    procedure Push (This : in out Session; Place : Lane; Data : String);
@@ -143,12 +133,10 @@ package Sparrow.Http.Http_2 with SPARK_Mode is
 
    --  Move response bodies into Output as DATA frames, as far as the client's windows allow, until Output holds
    --  at least Limit bytes.
-   procedure Fill (This : in out Session; Output : in out Buffer; Limit : Natural)
-      with Pre => Valid (Output), Post => Valid (Output);
+   procedure Fill (This : in out Session; Output : in out Buffer; Limit : Natural);
 
    --  Shut down gracefully: GOAWAY (no error) naming the last stream that will be answered.
-   procedure Go_Away (This : in out Session; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output);
+   procedure Go_Away (This : in out Session; Output : in out Buffer);
 
    --  Release every buffer.
    procedure Free (This : in out Session);
@@ -158,7 +146,7 @@ private
    type Body_Handling is (Undecided, Buffered, Streamed);
 
    --  A buffer the session holds: always Valid, which every Buffers operation keeps.
-   subtype Held_Buffer is Buffer with Dynamic_Predicate => Valid (Held_Buffer);
+   subtype Held_Buffer is Buffer;
 
    Largest_Window    : constant := 2 ** 31 - 1;
    Connection_Window : constant := 16_777_216;   --  the connection's receive window, raised to this at the start

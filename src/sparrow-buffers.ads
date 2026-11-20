@@ -8,14 +8,14 @@
 
 with Interfaces; use Interfaces;
 
-package Sparrow.Buffers with SPARK_Mode is
+package Sparrow.Buffers is
 
    type String_Access is access String;
-   procedure Free (Text : in out String_Access) with Post => Text = null;
+   procedure Free (Text : in out String_Access);
 
    type String_List is array (Positive range <>) of String_Access;
    type String_List_Access is access String_List;
-   procedure Free (List : in out String_List_Access) with Post => List = null;   --  the list and every string
+   procedure Free (List : in out String_List_Access);   --  the list and every string
 
    Max_Capacity : constant := 2 ** 30;
 
@@ -31,103 +31,49 @@ package Sparrow.Buffers with SPARK_Mode is
      (if This.Data = null then This.Length = 0
       else This.Data'First = 1 and then This.Data'Last <= Max_Capacity and then This.Length <= This.Data'Last);
 
-   function Capacity (This : Buffer) return Natural is (if This.Data = null then 0 else This.Data'Last)
-      with Pre => Valid (This);
+   function Capacity (This : Buffer) return Natural is (if This.Data = null then 0 else This.Data'Last);
 
-   function Content (This : Buffer) return String is (if This.Data = null then "" else This.Data (1 .. This.Length))
-      with Pre  => Valid (This),
-           Post => Content'Result'Length = This.Length;
+   function Content (This : Buffer) return String is (if This.Data = null then "" else This.Data (1 .. This.Length));
 
-   procedure Allocate (Into : in out Buffer; Capacity : Positive)
-      with Pre  => Valid (Into) and then Capacity <= Max_Capacity,
-           Post => Valid (Into) and then Into.Length = 0
-                   and then not Into.Overflowed
-                   and then Buffers.Capacity (Into) >= Capacity;
+   procedure Allocate (Into : in out Buffer; Capacity : Positive);
 
-   procedure Free (This : in out Buffer)
-      with Post => Valid (This) and then This.Data = null and then not This.Overflowed;
+   procedure Free (This : in out Buffer);
 
-   procedure Clear (This : in out Buffer)
-      with Inline,
-           Pre  => Valid (This),
-           Post => Valid (This) and then This.Length = 0 and then not This.Overflowed;
+   procedure Clear (This : in out Buffer);
 
    --  Room for Extra more bytes after the content, unless that would pass Max_Capacity.
-   procedure Reserve (This : in out Buffer; Extra : Natural)
-      with Inline,
-           Pre  => Valid (This),
-           Post => Valid (This) and then This.Length = This.Length'Old
-                   and then (if Extra <= Max_Capacity - This.Length then Capacity (This) - This.Length >= Extra);
+   procedure Reserve (This : in out Buffer; Extra : Natural);
 
    --  Count more bytes were written into the spare capacity (by a read from a socket).
-   procedure Extend (This : in out Buffer; Count : Natural)
-      with Pre  => Valid (This) and then Count <= Capacity (This) - This.Length,
-           Post => Valid (This) and then This.Length = This.Length'Old + Count;
+   procedure Extend (This : in out Buffer; Count : Natural);
 
    --  Shorten the content to Length bytes.
-   procedure Truncate (This : in out Buffer; Length : Natural)
-      with Pre  => Valid (This) and then Length <= This.Length,
-           Post => Valid (This) and then This.Length = Length;
+   procedure Truncate (This : in out Buffer; Length : Natural);
 
    --  Remove the first Count bytes, keeping the rest.
-   procedure Consume (This : in out Buffer; Count : Natural)
-      with Pre  => Valid (This) and then Count <= This.Length,
-           Post => Valid (This) and then This.Length = This.Length'Old - Count;
+   procedure Consume (This : in out Buffer; Count : Natural);
 
    --  Text, unless it does not fit under Max_Capacity: then nothing, and Overflowed.
-   procedure Append (To : in out Buffer; Text : String)
-      with Inline,
-           Pre  => Valid (To),
-           Post => Valid (To) and then (if Text'Length <= Max_Capacity - To.Length'Old
-                                        then To.Length = To.Length'Old + Text'Length
-                                        else To.Length = To.Length'Old and then To.Overflowed);
+   procedure Append (To : in out Buffer; Text : String);
 
    --  The same for text. It has a name of its own because a literal would fit either Append.
-   procedure Append_Text (To : in out Buffer; Text : UTF8_String)
-      with Inline,
-           Pre  => Valid (To),
-           Post => Valid (To) and then (if Text'Length <= Max_Capacity - To.Length'Old
-                                        then To.Length = To.Length'Old + Text'Length
-                                        else To.Length = To.Length'Old and then To.Overflowed);
+   procedure Append_Text (To : in out Buffer; Text : UTF8_String);
 
-   procedure Append (To : in out Buffer; Byte : Character)
-      with Inline,
-           Pre  => Valid (To),
-           Post => Valid (To) and then To.Length in To.Length'Old .. To.Length'Old + 1;
+   procedure Append (To : in out Buffer; Byte : Character);
 
    --  Decimal digits.
-   procedure Append_Integer (To : in out Buffer; Value : Long_Long_Integer)
-      with Pre  => Valid (To),
-           Post => Valid (To) and then To.Length >= To.Length'Old;
+   procedure Append_Integer (To : in out Buffer; Value : Long_Long_Integer);
 
    ---------------------------------------------------------------------------------------------------------------
    --  big-endian integers, for wire protocols. Exactly the bytes asked for, unless the buffer overflowed.
 
-   procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_16)
-      with Inline,
-           Pre  => Valid (To),
-           Post => Valid (To) and then (if not To.Overflowed
-                                        then To.Length = To.Length'Old + 2
-                                        else To.Length >= To.Length'Old);
+   procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_16);
 
-   procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_32)
-      with Inline,
-           Pre  => Valid (To),
-           Post => Valid (To) and then (if not To.Overflowed
-                                        then To.Length = To.Length'Old + 4
-                                        else To.Length >= To.Length'Old);
+   procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_32);
 
-   procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_64)
-      with Inline,
-           Pre  => Valid (To),
-           Post => Valid (To) and then (if not To.Overflowed
-                                        then To.Length = To.Length'Old + 8
-                                        else To.Length >= To.Length'Old);
+   procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_64);
 
    --  Replace the four bytes at Position (a length word written before the length was known).
-   procedure Overwrite_Big_Endian (This : in out Buffer; Position : Positive; Value : Unsigned_32)
-      with Inline,
-           Pre  => Valid (This) and then Position <= This.Length - 3,
-           Post => Valid (This) and then This.Length = This.Length'Old;
+   procedure Overwrite_Big_Endian (This : in out Buffer; Position : Positive; Value : Unsigned_32);
 
 end Sparrow.Buffers;

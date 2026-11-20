@@ -8,7 +8,7 @@
 --  because the parser checked it.
 --
 --  Writing JSON is Sparrow.Json.Writers.
-package Sparrow.Json with SPARK_Mode is
+package Sparrow.Json is
 
    type Kind is (Null_Kind, True_Kind, False_Kind, Number_Kind, String_Kind, Array_Kind, Object_Kind);
 
@@ -32,11 +32,7 @@ package Sparrow.Json with SPARK_Mode is
      (This    : in out Document;
       Source  : String;
       Valid   : out Boolean;
-      Options : Parse_Options := Default_Options)
-      with Pre => Source'First >= 1
-                  and then Source'Last < Positive'Last
-                  and then This.Text_Capacity < Positive'Last,
-           Post => Is_Valid (This) = Valid;
+      Options : Parse_Options := Default_Options);
 
    --  Whether the last Parse of This succeeded; False for a document never parsed.
    function Is_Valid (This : Document) return Boolean;
@@ -50,10 +46,8 @@ package Sparrow.Json with SPARK_Mode is
    function Member (This : Document; Object : Node_Count; Name : UTF8_String) return Node_Count;
 
    --  The children of an array or object, in source order.
-   function First_Child (This : Document; Item : Node_Count) return Node_Count
-      with Post => First_Child'Result = No_Node or else First_Child'Result > Item;
-   function Next_Sibling (This : Document; Item : Node_Count) return Node_Count
-      with Post => Next_Sibling'Result = No_Node or else Next_Sibling'Result > Item;
+   function First_Child (This : Document; Item : Node_Count) return Node_Count;
+   function Next_Sibling (This : Document; Item : Node_Count) return Node_Count;
    function Child_Count (This : Document; Item : Node_Count) return Natural;
 
    --  The member name of a child of an object; "" for other nodes.
@@ -65,11 +59,9 @@ package Sparrow.Json with SPARK_Mode is
    function Boolean_Value (This : Document; Item : Node_Count) return Boolean;   --  True only for true
 
    --  A number with no fraction or exponent that fits; Valid is False (and Value 0) otherwise.
-   procedure Get_Integer (This : Document; Item : Node_Count; Value : out Long_Long_Integer; Valid : out Boolean)
-      with Post => (if not Valid then Value = 0);
+   procedure Get_Integer (This : Document; Item : Node_Count; Value : out Long_Long_Integer; Valid : out Boolean);
 
-   procedure Get_Float (This : Document; Item : Node_Count; Value : out Long_Float; Valid : out Boolean)
-      with Post => (if not Valid then Value = 0.0);
+   procedure Get_Float (This : Document; Item : Node_Count; Value : out Long_Float; Valid : out Boolean);
 
    ---------------------------------------------------------------------------------------------------------------
    --  Paths. A path names a node below From: member names separated by '.', where a decimal step picks an
@@ -86,8 +78,7 @@ package Sparrow.Json with SPARK_Mode is
      (Find (This, Path, From) /= No_Node);
 
    --  The element at Position (from 0) of an array node; No_Node past its end or for other nodes.
-   function Element (This : Document; List : Node_Count; Position : Natural) return Node_Count
-      with Post => Element'Result = No_Node or else Element'Result > List;
+   function Element (This : Document; List : Node_Count; Position : Natural) return Node_Count;
 
    --  The value at Path, or Default when it is missing or of another kind. Text is for strings only;
    --  Integer_Value for numbers without fraction or exponent that fit; Float_Value for any number.
@@ -133,8 +124,7 @@ package Sparrow.Json with SPARK_Mode is
       Shortest : Natural := 0;
       Longest  : Natural := Natural'Last;
       Least    : Long_Long_Integer := Long_Long_Integer'First;
-      Most     : Long_Long_Integer := Long_Long_Integer'Last) return Rule
-      with Pre => Path'Length <= Max_Rule_Path;
+      Most     : Long_Long_Integer := Long_Long_Integer'Last) return Rule;
 
    --  The same, when the value is there.
    function Optional
@@ -143,8 +133,7 @@ package Sparrow.Json with SPARK_Mode is
       Shortest : Natural := 0;
       Longest  : Natural := Natural'Last;
       Least    : Long_Long_Integer := Long_Long_Integer'First;
-      Most     : Long_Long_Integer := Long_Long_Integer'Last) return Rule
-      with Pre => Path'Length <= Max_Rule_Path;
+      Most     : Long_Long_Integer := Long_Long_Integer'Last) return Rule;
 
    --  "" when From is an object and every rule holds; otherwise the first problem, worded for the client:
    --  "title: required", "count: must be an integer", "title: must have 1 to 200 bytes",
@@ -154,7 +143,7 @@ package Sparrow.Json with SPARK_Mode is
 private
 
    type Rule is record
-      Path        : String (1 .. Max_Rule_Path) := [others => ' '];
+      Path        : String (1 .. Max_Rule_Path) := (others => ' ');
       Path_Length : Natural range 0 .. Max_Rule_Path := 0;
       Needed      : Boolean := True;
       Of_Shape    : Shape := Any_Shape;
@@ -183,7 +172,7 @@ private
    type Document (Node_Capacity : Node_Index; Text_Capacity : Positive) is limited record
       Nodes       : Node_Array (1 .. Node_Capacity);
       Node_Total  : Node_Count := 0;
-      Text        : String (1 .. Text_Capacity) := [others => ' '];
+      Text        : String (1 .. Text_Capacity) := (others => ' ');
       Text_Length : Natural := 0;
       Parsed      : Boolean := False;   --  the last Parse succeeded
    end record;

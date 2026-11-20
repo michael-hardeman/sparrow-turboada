@@ -49,12 +49,10 @@ package Sparrow.Valkey is
 
    --  Connect, sign in and select the database (or ask for a PING): Connection_Error when any of it fails, so a
    --  server that is misconfigured or wants a password shows at once.
-   procedure Connect (This : in out Connection; Where : Server)
-      with Post => Is_Connected (This);
+   procedure Connect (This : in out Connection; Where : Server);
 
    --  Close the connection (also done when This goes out of scope). Commands not yet read are dropped.
-   procedure Close (This : in out Connection)
-      with Post => not Is_Connected (This);
+   procedure Close (This : in out Connection);
 
    ---------------------------------------------------------------------------------------------------------------
    --  The everyday commands. Lifetimes are in seconds. Each waits for its reply, so none can run while replies
@@ -64,62 +62,49 @@ package Sparrow.Valkey is
    function Ready (This : Connection) return Boolean is (Is_Connected (This) and then Replies_Due (This) = 0);
 
    --  The value of Key, or Default when there is none.
-   function Get (This : in out Connection; Key : String; Default : String := "") return String
-      with Pre => Ready (This);
+   function Get (This : in out Connection; Key : String; Default : String := "") return String;
 
    --  Keep Value under Key: for Lifetime seconds, or until deleted when Lifetime is 0.
-   procedure Set (This : in out Connection; Key : String; Value : String; Lifetime : Natural := 0)
-      with Pre => Ready (This);
+   procedure Set (This : in out Connection; Key : String; Value : String; Lifetime : Natural := 0);
 
-   procedure Delete (This : in out Connection; Key : String)
-      with Pre => Ready (This);
+   procedure Delete (This : in out Connection; Key : String);
 
-   function Exists (This : in out Connection; Key : String) return Boolean
-      with Pre => Ready (This);
+   function Exists (This : in out Connection; Key : String) return Boolean;
 
    --  Add By to the number under Key (0 when there is none) and return the sum: a counter.
-   function Increment (This : in out Connection; Key : String; By : Long_Long_Integer := 1) return Long_Long_Integer
-      with Pre => Ready (This);
+   function Increment (This : in out Connection; Key : String; By : Long_Long_Integer := 1) return Long_Long_Integer;
 
    --  Increment, and give Key a lifetime of Lifetime seconds when it has none, both at once: a counter for a
    --  window that starts at its first increment ("1000 calls an hour", failed logins in the last 15 minutes).
    function Increment
      (This : in out Connection; Key : String; By : Long_Long_Integer := 1; Lifetime : Positive)
-      return Long_Long_Integer
-      with Pre => Ready (This);
+      return Long_Long_Integer;
 
    --  Keep Value under Key only when Key does not exist; True when it did not and now holds Value. Run once
    --  (an idempotency key, a webhook already seen) or a short lock (Value: a token naming the holder).
    function Set_If_Absent
-     (This : in out Connection; Key : String; Value : String; Lifetime : Natural := 0) return Boolean
-      with Pre => Ready (This);
+     (This : in out Connection; Key : String; Value : String; Lifetime : Natural := 0) return Boolean;
 
    --  End Key after Lifetime seconds; False when there is no Key.
-   function Expire (This : in out Connection; Key : String; Lifetime : Positive) return Boolean
-      with Pre => Ready (This);
+   function Expire (This : in out Connection; Key : String; Lifetime : Positive) return Boolean;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Any command.
 
    --  Begin a command named Name ("HSET", "LPUSH", ...); Add gives its arguments, in order.
-   procedure Start (This : in out Connection; Name : String)
-      with Pre => Is_Connected (This) and then Name'Length > 0;
+   procedure Start (This : in out Connection; Name : String);
 
-   procedure Add (This : in out Connection; Argument : String)
-      with Pre => Is_Connected (This);
-   procedure Add (This : in out Connection; Argument : Long_Long_Integer)
-      with Pre => Is_Connected (This);
+   procedure Add (This : in out Connection; Argument : String);
+   procedure Add (This : in out Connection; Argument : Long_Long_Integer);
 
    --  Send the commands started so far without waiting for their replies (Read_Reply sends them too).
-   procedure Flush (This : in out Connection)
-      with Pre => Is_Connected (This);
+   procedure Flush (This : in out Connection);
 
    type Reply is private;
 
    --  The reply to the oldest command not yet read, after sending any started ones. It can be read until the
    --  next Read_Reply. A command the server refuses is not an exception but an Error reply.
-   procedure Read_Reply (This : in out Connection; Answer : out Reply)
-      with Pre => Is_Connected (This) and then Replies_Due (This) > 0;
+   procedure Read_Reply (This : in out Connection; Answer : out Reply);
 
    type Reply_Kind is
      (Status,    --  a short answer such as OK
@@ -131,17 +116,13 @@ package Sparrow.Valkey is
 
    function Kind (Answer : Reply) return Reply_Kind;
 
-   function Text (This : Connection; Answer : Reply) return String
-      with Pre => Kind (Answer) in Status | Error | Text;
+   function Text (This : Connection; Answer : Reply) return String;
 
-   function Number (Answer : Reply) return Long_Long_Integer
-      with Pre => Kind (Answer) = Number;
+   function Number (Answer : Reply) return Long_Long_Integer;
 
-   function Count (Answer : Reply) return Natural
-      with Pre => Kind (Answer) = List;
+   function Count (Answer : Reply) return Natural;
 
-   function Item (This : Connection; Answer : Reply; Index : Positive) return Reply
-      with Pre => Kind (Answer) = List and then Index <= Count (Answer);
+   function Item (This : Connection; Answer : Reply; Index : Positive) return Reply;
 
 private
 

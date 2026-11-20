@@ -3,7 +3,7 @@ with Interfaces.C; use Interfaces.C;
 with Interfaces.C.Strings;
 with System;
 
-package body Sparrow.Crypto with SPARK_Mode => Off is
+package body Sparrow.Crypto is
 
    function CRYPTO_memcmp (Left, Right : System.Address; Length : size_t) return int
       with Import, Convention => C, External_Name => "CRYPTO_memcmp";
@@ -39,7 +39,6 @@ begin
    begin
       if Problem /= "" then
          Written := GNAT.OS_Lib.Write (GNAT.OS_Lib.Standerr, Line'Address, Line'Length);
-         pragma Unreferenced (Written);
          GNAT.OS_Lib.OS_Exit (1);
       end if;
    end;

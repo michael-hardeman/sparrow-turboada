@@ -1,7 +1,7 @@
 with Ada.Text_IO;
 with Sparrow.Encoding;
 
-package body Sparrow.Json.Writers with SPARK_Mode is
+package body Sparrow.Json.Writers is
 
    Hex_Digits : constant String (1 .. 16) := "0123456789abcdef";
 
@@ -13,10 +13,6 @@ package body Sparrow.Json.Writers with SPARK_Mode is
       Start : Integer := Text'First;   --  of the run of characters that need no escape
 
       procedure Flush (Before : Integer)
-         with Pre  => Valid (To) and then Text'Length <= 2 ** 26 and then Start >= Text'First
-                      and then Start <= Before and then Before - 1 <= Text'Last,
-              Post => Valid (To) and then To.Length >= To.Length'Old
-                      and then To.Length <= To.Length'Old + (Before - Start)
       is begin
          if Before > Start then
             Append (To, String (Text (Start .. Before - 1)));
@@ -32,9 +28,6 @@ package body Sparrow.Json.Writers with SPARK_Mode is
       Append (To, '"');
 
       for Index in Text'Range loop
-         pragma Loop_Invariant (Valid (To) and then To.Length >= To.Length'Loop_Entry
-                                and then Start in Text'First .. Index
-                                and then To.Length - To.Length'Loop_Entry <= 6 * (Start - Text'First));
          declare
             Symbol : constant Character := Text (Index);
          begin
@@ -67,7 +60,6 @@ package body Sparrow.Json.Writers with SPARK_Mode is
    --  What comes before any value: nothing after a key or at the top, a comma between the items of an array.
    --  Fits is False where a value cannot go: after the top-level value is done, or in an object without a key.
    procedure Begin_Value (This : in out Writer; Into : in out Buffer; Fits : out Boolean)
-      with Pre => Valid (Into), Post => Valid (Into) and then This.Current = This.Current'Old
    is begin
       Fits := False;
       if not This.Sound or else This.Done then
@@ -112,7 +104,6 @@ package body Sparrow.Json.Writers with SPARK_Mode is
    ----------
 
    procedure Open (This : in out Writer; Into : in out Buffer; Bracket : Character; In_Object : Boolean)
-      with Pre => Valid (Into), Post => Valid (Into)
    is
       Fits : Boolean;
    begin
@@ -134,7 +125,6 @@ package body Sparrow.Json.Writers with SPARK_Mode is
    -----------
 
    procedure Close (This : in out Writer; Into : in out Buffer; Bracket : Character; In_Object : Boolean)
-      with Pre => Valid (Into), Post => Valid (Into)
    is begin
       if not This.Sound
         or else This.Current = 0
@@ -218,10 +208,9 @@ package body Sparrow.Json.Writers with SPARK_Mode is
 
    --  The shortest of 15, 16 or 17 significant digits that reads back as Number, in JSON's number syntax.
    --  Outside SPARK: text conversions of a floating-point type.
-   function Float_Image (Number : Long_Float) return String
-      with Post => Float_Image'Result'Length <= 64;
+   function Float_Image (Number : Long_Float) return String;
 
-   function Float_Image (Number : Long_Float) return String with SPARK_Mode => Off is
+   function Float_Image (Number : Long_Float) return String is
       package Float_Text is new Ada.Text_IO.Float_IO (Long_Float);
 
       --  "  -d.dddE+nn" the way JavaScript writes numbers: plain decimals for exponents from -6 to 20,
@@ -253,13 +242,13 @@ package body Sparrow.Json.Writers with SPARK_Mode is
          begin
             if Exponent in 0 .. 20 then
                if Rest'Length <= Exponent then
-                  return Sign & Figures & [1 .. Exponent - Rest'Length => '0'];
+                  return Sign & Figures & (1 .. Exponent - Rest'Length => '0');
                else
                   return Sign & Figures (Figures'First .. Figures'First + Exponent) & "."
                     & Figures (Figures'First + Exponent + 1 .. Figures'Last);
                end if;
             elsif Exponent in -6 .. -1 then
-               return Sign & "0." & [1 .. -Exponent - 1 => '0'] & Figures;
+               return Sign & "0." & (1 .. -Exponent - 1 => '0') & Figures;
             else
                return Sign & Image (Start) & (if Rest'Length > 0 then "." & Rest else "")
                  & "e" & Sparrow.Encoding.Decimal_Image (Long_Long_Integer (Exponent));
@@ -286,7 +275,7 @@ package body Sparrow.Json.Writers with SPARK_Mode is
    end Float_Image;
 
    function Is_Finite (Number : Long_Float) return Boolean;
-   function Is_Finite (Number : Long_Float) return Boolean is (Number'Valid) with SPARK_Mode => Off;
+   function Is_Finite (Number : Long_Float) return Boolean is (Number'Valid);
 
    procedure Value (This : in out Writer; Into : in out Buffer; Number : Long_Float) is
       Fits : Boolean;

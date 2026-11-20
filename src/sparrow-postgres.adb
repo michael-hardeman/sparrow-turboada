@@ -8,7 +8,7 @@ with Interfaces.C; use Interfaces.C;
 with Interfaces.C.Strings; use Interfaces.C.Strings;
 with Sparrow.Encoding;
 
-package body Sparrow.Postgres with SPARK_Mode => Off is
+package body Sparrow.Postgres is
 
    package Encoding renames Sparrow.Encoding;
 
@@ -118,14 +118,14 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
    end Remember;
 
    --  Record why, then raise Connection_Error.
-   procedure Fail (This : in out Connection; Message : String) with No_Return is
+   procedure Fail (This : in out Connection; Message : String) is
    begin
       Remember (This, Message);
       raise Connection_Error with Clip (Trimmed (Message));
    end Fail;
 
    --  Fail with libpq's own account of what went wrong.
-   procedure Fail_From_Library (This : in out Connection; What : String) with No_Return is begin
+   procedure Fail_From_Library (This : in out Connection; What : String) is begin
       Fail (This, What & ": " & Trimmed (To_Ada (PQerrorMessage (This.Handle))));
    end Fail_From_Library;
 
@@ -190,9 +190,9 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       Encoding : aliased constant String := "client_encoding" & ASCII.NUL;
       Utf8     : aliased constant String := "UTF8" & ASCII.NUL;
       Keywords : aliased Address_Array :=
-        [Name'Address, Auth'Address, Database'Address, Encoding'Address, System.Null_Address, System.Null_Address];
+        (Name'Address, Auth'Address, Database'Address, Encoding'Address, System.Null_Address, System.Null_Address);
       Values   : aliased Address_Array :=
-        [Name_Of'Address, Auth_Of'Address, Url_Text'Address, Utf8'Address, System.Null_Address, System.Null_Address];
+        (Name_Of'Address, Auth_Of'Address, Url_Text'Address, Utf8'Address, System.Null_Address, System.Null_Address);
    begin
       Disconnect (This);
       if Has_Nul (Url) then
@@ -290,7 +290,7 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
    procedure Prepare (This : in out Connection; Query : Statement) is
       Name  : aliased constant String := Query.Name & ASCII.NUL;
       Text  : aliased constant String := Query.Text & ASCII.NUL;
-      Types : aliased Oid_Array (1 .. Natural'Max (1, Query.Parameter_Count)) := [others => 0];
+      Types : aliased Oid_Array (1 .. Natural'Max (1, Query.Parameter_Count)) := (others => 0);
    begin
       Require_Connection (This);
       if Has_Nul (Query.Name) or else Has_Nul (Query.Text) then
@@ -611,9 +611,9 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       Count := Postgres_Wire.Short (Stream, Next + 1);
       Next  := Next + 3;
       declare
-         Values  : aliased Address_Array (1 .. Natural'Max (1, Count)) := [others => System.Null_Address];
-         Lengths : aliased Int_Array (1 .. Natural'Max (1, Count)) := [others => 0];
-         Formats : aliased constant Int_Array (1 .. Natural'Max (1, Count)) := [others => Binary_Format];
+         Values  : aliased Address_Array (1 .. Natural'Max (1, Count)) := (others => System.Null_Address);
+         Lengths : aliased Int_Array (1 .. Natural'Max (1, Count)) := (others => 0);
+         Formats : aliased constant Int_Array (1 .. Natural'Max (1, Count)) := (others => Binary_Format);
       begin
          for Index in 1 .. Count loop
             if Next > Stream'Last - 3 then
@@ -783,7 +783,7 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       Seen   : Boolean := False;    --  whether the current statement has given a result yet
       Answer : Handle;
    begin
-      Results := [others => <>];
+      Results := (others => <>);
       Require_Connection (This);
       if not Keep_Earlier then
          Clear (This.Incoming);
@@ -852,7 +852,7 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
       Received := True;
    exception
       when Connection_Error =>
-         Results  := [others => <>];
+         Results  := (others => <>);
          Received := False;
    end Try_Read_Results;
 
@@ -864,7 +864,7 @@ package body Sparrow.Postgres with SPARK_Mode => Off is
    function Data (This : Connection) return String is
      (if This.Incoming.Data = null then "" else This.Incoming.Data (1 .. This.Incoming.Length));
 
-   function Wire (Item : Field) return Postgres_Wire.Field is (Postgres_Wire.Field (Item)) with Inline;
+   function Wire (Item : Field) return Postgres_Wire.Field is (Postgres_Wire.Field (Item));
 
    function Column_Of (This : Connection; Result : Statement_Result; Name : String) return Natural is
    begin
@@ -978,7 +978,6 @@ begin
          Written : Integer;
       begin
          Written := GNAT.OS_Lib.Write (GNAT.OS_Lib.Standerr, Line'Address, Line'Length);
-         pragma Unreferenced (Written);
          GNAT.OS_Lib.OS_Exit (1);
       end;
    end if;

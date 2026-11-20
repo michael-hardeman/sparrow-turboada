@@ -1,7 +1,7 @@
 with Ada.Unchecked_Deallocation;
 with Sparrow.Encoding;
 
-package body Sparrow.Buffers with SPARK_Mode is
+package body Sparrow.Buffers is
 
    procedure Deallocate is new Ada.Unchecked_Deallocation (String, String_Access);
 
@@ -25,7 +25,6 @@ package body Sparrow.Buffers with SPARK_Mode is
       if List /= null then
          for Index in List'Range loop
             Free (List (Index));
-            pragma Loop_Invariant (for all Earlier in List'First .. Index => List (Earlier) = null);
          end loop;
          Deallocate (List);
       end if;
@@ -37,12 +36,7 @@ package body Sparrow.Buffers with SPARK_Mode is
 
    procedure Allocate (Into : in out Buffer; Capacity : Positive) is begin
       if Buffers.Capacity (Into) < Capacity then
-         pragma Warnings (GNATprove, Off, "statement has no effect",
-                          Reason => "frees the old block before replacing it");
-         pragma Warnings (GNATprove, Off, "* is set by * but not used after the call", Reason => "same");
          Free (Into.Data);
-         pragma Warnings (GNATprove, On, "statement has no effect");
-         pragma Warnings (GNATprove, On, "* is set by * but not used after the call");
          Into.Data := new String'(1 .. Capacity => ' ');
       end if;
 
@@ -75,16 +69,11 @@ package body Sparrow.Buffers with SPARK_Mode is
 
    --  A larger block holding the content: at least Needed bytes, doubling from the current capacity.
    procedure Grow (This : in out Buffer; Needed : Positive)
-   with
-     Pre  => Valid (This) and then Needed <= Max_Capacity and then Needed > Capacity (This),
-     Post => Valid (This) and then This.Length = This.Length'Old and then Capacity (This) >= Needed
    is
       New_Capacity : Positive := Positive'Max (Capacity (This), 256);
       Larger       : String_Access;
    begin
       while New_Capacity < Needed loop
-         pragma Loop_Invariant (New_Capacity < Needed);
-         pragma Loop_Variant (Increases => New_Capacity);
          New_Capacity := (if New_Capacity > Max_Capacity / 2 then Max_Capacity else New_Capacity * 2);
       end loop;
 
@@ -190,7 +179,7 @@ package body Sparrow.Buffers with SPARK_Mode is
    ----------
 
    function Byte (Value : Unsigned_64; Shift : Natural) return Character is
-     (Character'Val (Shift_Right (Value, Shift) and 255)) with Inline;
+     (Character'Val (Shift_Right (Value, Shift) and 255));
 
    --------------------
    -- Append_Exactly --
@@ -198,11 +187,6 @@ package body Sparrow.Buffers with SPARK_Mode is
 
    --  Bytes all at once, or none and Overflowed.
    procedure Append_Exactly (To : in out Buffer; Bytes : String)
-      with Inline,
-           Pre  => Valid (To) and then Bytes'Length in 1 .. 8,
-           Post => Valid (To) and then (if not To.Overflowed 
-                                        then To.Length = To.Length'Old + Bytes'Length 
-                                        else To.Length >= To.Length'Old)
    is begin
       Reserve (To, Bytes'Length);
       if Bytes'Length > Capacity (To) - To.Length then
@@ -219,7 +203,7 @@ package body Sparrow.Buffers with SPARK_Mode is
    -----------------------
 
    procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_16) is begin
-      Append_Exactly (To, [Byte (Unsigned_64 (Value), 8), Byte (Unsigned_64 (Value), 0)]);
+      Append_Exactly (To, (Byte (Unsigned_64 (Value), 8), Byte (Unsigned_64 (Value), 0)));
    end Append_Big_Endian;
 
    -----------------------
@@ -229,7 +213,7 @@ package body Sparrow.Buffers with SPARK_Mode is
    procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_32) is
       Wide : constant Unsigned_64 := Unsigned_64 (Value);
    begin
-      Append_Exactly (To, [Byte (Wide, 24), Byte (Wide, 16), Byte (Wide, 8), Byte (Wide, 0)]);
+      Append_Exactly (To, (Byte (Wide, 24), Byte (Wide, 16), Byte (Wide, 8), Byte (Wide, 0)));
    end Append_Big_Endian;
 
    -----------------------
@@ -237,8 +221,8 @@ package body Sparrow.Buffers with SPARK_Mode is
    -----------------------
 
    procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_64) is begin
-      Append_Exactly (To, [Byte (Value, 56), Byte (Value, 48), Byte (Value, 40), Byte (Value, 32),
-                           Byte (Value, 24), Byte (Value, 16), Byte (Value, 8), Byte (Value, 0)]);
+      Append_Exactly (To, (Byte (Value, 56), Byte (Value, 48), Byte (Value, 40), Byte (Value, 32),
+                           Byte (Value, 24), Byte (Value, 16), Byte (Value, 8), Byte (Value, 0)));
    end Append_Big_Endian;
 
    --------------------------
@@ -248,7 +232,7 @@ package body Sparrow.Buffers with SPARK_Mode is
    procedure Overwrite_Big_Endian (This : in out Buffer; Position : Positive; Value : Unsigned_32) is
       Wide : constant Unsigned_64 := Unsigned_64 (Value);
    begin
-      This.Data (Position .. Position + 3) := [Byte (Wide, 24), Byte (Wide, 16), Byte (Wide, 8), Byte (Wide, 0)];
+      This.Data (Position .. Position + 3) := (Byte (Wide, 24), Byte (Wide, 16), Byte (Wide, 8), Byte (Wide, 0));
    end Overwrite_Big_Endian;
 
 end Sparrow.Buffers;

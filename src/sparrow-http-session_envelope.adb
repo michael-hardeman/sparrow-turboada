@@ -1,4 +1,4 @@
-package body Sparrow.Http.Session_Envelope with SPARK_Mode is
+package body Sparrow.Http.Session_Envelope is
 
    procedure Read_Head
      (Text   : String;
@@ -39,8 +39,6 @@ package body Sparrow.Http.Session_Envelope with SPARK_Mode is
       Field := Empty;
       Valid := False;
       while Place <= Text'Last and then Text (Place) in '0' .. '9' loop
-         pragma Loop_Invariant (Place in Position .. Text'Last and then Length in 0 .. Long_Long_Integer (Text'Length));
-         pragma Loop_Variant (Increases => Place);
          Length := Length * 10 + Long_Long_Integer (Character'Pos (Text (Place)) - Character'Pos ('0'));
          if Length > Long_Long_Integer (Text'Length) then
             return;

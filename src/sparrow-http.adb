@@ -1,4 +1,4 @@
-package body Sparrow.Http with SPARK_Mode is
+package body Sparrow.Http is
 
    function Reason_Phrase (Status : Status_Code) return String is
      (case Status is

@@ -3,7 +3,7 @@
 --  so does a header this cannot read.
 --
 --  SPARK: no run-time errors, and a Part lies inside the representation.
-package Sparrow.Http.Ranges with SPARK_Mode is
+package Sparrow.Http.Ranges is
 
    subtype Byte_Count is Long_Long_Integer range 0 .. 2 ** 62;
 
@@ -19,8 +19,6 @@ package Sparrow.Http.Ranges with SPARK_Mode is
 
    --  Header: the Range header's value ("bytes=0-499", "bytes=500-", "bytes=-500"); Size: the representation's
    --  length in bytes.
-   function Parse (Header : String; Size : Byte_Count) return Byte_Range
-      with Post => (if Parse'Result.Kind = Part
-                    then Parse'Result.First <= Parse'Result.Last and then Parse'Result.Last < Size);
+   function Parse (Header : String; Size : Byte_Count) return Byte_Range;
 
 end Sparrow.Http.Ranges;

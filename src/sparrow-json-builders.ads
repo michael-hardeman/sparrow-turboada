@@ -17,7 +17,7 @@
 with Sparrow.Buffers; use Sparrow.Buffers;
 private with Sparrow.Json.Writers;
 
-package Sparrow.Json.Builders with SPARK_Mode => Off is
+package Sparrow.Json.Builders is
 
    type Builder (Into : not null access Buffer) is tagged limited private;
 

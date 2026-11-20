@@ -1,7 +1,7 @@
 with Sparrow.Base64;
 with Sparrow.Encoding;
 
-package body Sparrow.Crypto.Passwords with SPARK_Mode => Off is
+package body Sparrow.Crypto.Passwords is
 
    Hash_Bytes : constant := 32;
 
@@ -20,8 +20,8 @@ package body Sparrow.Crypto.Passwords with SPARK_Mode => Off is
 
    function Separators_Of (Kind : Algorithm) return Separator_List is
      (case Kind is
-         when Argon2id => [Argon2_Separator'Access, Lanes_Separator'Access, Salt_Separator'Access],
-         when Scrypt   => [Scrypt_Separator'Access, Lanes_Separator'Access, Salt_Separator'Access]);
+         when Argon2id => (Argon2_Separator'Access, Lanes_Separator'Access, Salt_Separator'Access),
+         when Scrypt   => (Scrypt_Separator'Access, Lanes_Separator'Access, Salt_Separator'Access));
 
    --  Standard Base64 without padding, as the PHC format writes it.
    function Unpadded (Data : String) return String is
@@ -93,7 +93,7 @@ package body Sparrow.Crypto.Passwords with SPARK_Mode => Off is
    function Parse (Stored : String) return Parsed is
       Kind   : Algorithm;
       Next   : Integer;
-      Values : array (1 .. 3) of Long_Long_Integer := [others => 0];
+      Values : array (1 .. 3) of Long_Long_Integer := (others => 0);
    begin
       if Stored'Length > 512 then
          return (Valid => False);

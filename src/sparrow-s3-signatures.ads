@@ -11,8 +11,7 @@ package Sparrow.S3.Signatures is
    function Uri_Encode (Text : String; Keep_Slash : Boolean := False) return String;
 
    --  20130524T000000Z
-   function Amz_Date (Time : Times.Unix_Seconds) return String
-      with Post => Amz_Date'Result'Length = 16;
+   function Amz_Date (Time : Times.Unix_Seconds) return String;
 
    --  The hex SHA-256 of Content, for the x-amz-content-sha256 header.
    function Payload_Hash (Content : String) return String;
@@ -33,11 +32,9 @@ package Sparrow.S3.Signatures is
       Region     : String;
       Service    : String;
       Stamp      : String;
-      Canonical  : String) return String
-      with Pre => Stamp'Length = 16;
+      Canonical  : String) return String;
 
    --  "20130524/us-east-1/s3/aws4_request"
-   function Scope (Stamp : String; Region : String; Service : String) return String
-      with Pre => Stamp'Length = 16;
+   function Scope (Stamp : String; Region : String; Service : String) return String;
 
 end Sparrow.S3.Signatures;

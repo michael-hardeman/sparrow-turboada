@@ -12,7 +12,7 @@
 --  End without its Begin) writes nothing and clears Well_Formed. Strings are escaped.
 with Sparrow.Buffers; use Sparrow.Buffers;
 
-package Sparrow.Json.Writers with SPARK_Mode is
+package Sparrow.Json.Writers is
 
    type Writer is private;
 
@@ -22,43 +22,30 @@ package Sparrow.Json.Writers with SPARK_Mode is
    --  Whether every value begun has been ended.
    function Complete (This : Writer) return Boolean;
 
-   procedure Begin_Object (This : in out Writer; Into : in out Buffer) with Pre => Valid (Into), Post => Valid (Into);
-   procedure End_Object (This : in out Writer; Into : in out Buffer)   with Pre => Valid (Into), Post => Valid (Into);
-   procedure Begin_Array (This : in out Writer; Into : in out Buffer)  with Pre => Valid (Into), Post => Valid (Into);
-   procedure End_Array (This : in out Writer; Into : in out Buffer)    with Pre => Valid (Into), Post => Valid (Into);
+   procedure Begin_Object (This : in out Writer; Into : in out Buffer);
+   procedure End_Object (This : in out Writer; Into : in out Buffer);
+   procedure Begin_Array (This : in out Writer; Into : in out Buffer);
+   procedure End_Array (This : in out Writer; Into : in out Buffer);
 
    --  A member name; the member's value comes next.
-   procedure Key (This : in out Writer; Into : in out Buffer; Name : UTF8_String)
-      with Pre => Valid (Into), Post => Valid (Into);
+   procedure Key (This : in out Writer; Into : in out Buffer; Name : UTF8_String);
 
-   procedure Value (This : in out Writer; Into : in out Buffer; Text : UTF8_String)
-      with Pre => Valid (Into), Post => Valid (Into);
-   procedure Value (This : in out Writer; Into : in out Buffer; Number : Long_Long_Integer)
-      with Pre => Valid (Into), Post => Valid (Into);
-   procedure Value (This : in out Writer; Into : in out Buffer; Number : Long_Float)   --  null when not finite
-      with Pre => Valid (Into), Post => Valid (Into);
-   procedure Value (This : in out Writer; Into : in out Buffer; Flag : Boolean)
-      with Pre => Valid (Into), Post => Valid (Into);
-   procedure Null_Value (This : in out Writer; Into : in out Buffer)
-      with Pre => Valid (Into), Post => Valid (Into);
+   procedure Value (This : in out Writer; Into : in out Buffer; Text : UTF8_String);
+   procedure Value (This : in out Writer; Into : in out Buffer; Number : Long_Long_Integer);
+   procedure Value (This : in out Writer; Into : in out Buffer; Number : Long_Float);
+   procedure Value (This : in out Writer; Into : in out Buffer; Flag : Boolean);
+   procedure Null_Value (This : in out Writer; Into : in out Buffer);
 
    --  Fragment is written as it is: a value rendered elsewhere (a cached fragment, a Postgres json column).
-   procedure Raw_Value (This : in out Writer; Into : in out Buffer; Fragment : UTF8_String)
-      with Pre => Valid (Into), Post => Valid (Into);
+   procedure Raw_Value (This : in out Writer; Into : in out Buffer; Fragment : UTF8_String);
 
    --  Key then Value.
-   procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Text : UTF8_String)
-      with Pre => Valid (Into), Post => Valid (Into);
-   procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Number : Long_Long_Integer)
-      with Pre => Valid (Into), Post => Valid (Into);
-   procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Flag : Boolean)
-      with Pre => Valid (Into), Post => Valid (Into);
+   procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Text : UTF8_String);
+   procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Number : Long_Long_Integer);
+   procedure Member (This : in out Writer; Into : in out Buffer; Name : UTF8_String; Flag : Boolean);
 
    --  A string literal on its own, quotes included, for code that builds JSON by hand.
-   procedure Append_String (To : in out Buffer; Text : UTF8_String)
-      with Pre  => Valid (To) and then Text'Length <= 2 ** 26 and then Text'Last < Integer'Last,
-           Post => Valid (To) and then To.Length >= To.Length'Old
-                   and then To.Length <= To.Length'Old + 6 * Text'Length + 2;   --  every byte escaped
+   procedure Append_String (To : in out Buffer; Text : UTF8_String);   --  every byte escaped
 
 private
 

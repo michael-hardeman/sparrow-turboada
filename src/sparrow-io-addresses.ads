@@ -5,7 +5,7 @@
 --  SPARK: parsing is total (text that is not an address gives Valid = False) and nothing here raises.
 with Interfaces; use Interfaces;
 
-package Sparrow.IO.Addresses with SPARK_Mode is
+package Sparrow.IO.Addresses is
 
    type Address_Family is (Version_4, Version_6);
 
@@ -20,17 +20,12 @@ package Sparrow.IO.Addresses with SPARK_Mode is
 
    function Family_Of (Address : IP_Address) return Address_Family;
 
-   function IPv4 (First, Second, Third, Fourth : Unsigned_8) return IP_Address
-      with Post => Family_Of (IPv4'Result) = Version_4;
+   function IPv4 (First, Second, Third, Fourth : Unsigned_8) return IP_Address;
 
    --  The address in network order: 4 bytes for IPv4, 16 for IPv6.
-   function Bytes (Address : IP_Address) return Byte_Array
-      with Post => Bytes'Result'First = 1
-                   and then Bytes'Result'Length = (if Family_Of (Address) = Version_4 then 4 else 16);
+   function Bytes (Address : IP_Address) return Byte_Array;
 
-   function From_Bytes (Raw : Byte_Array) return IP_Address
-      with Pre  => Raw'Length in 4 | 16,
-           Post => Family_Of (From_Bytes'Result) = (if Raw'Length = 4 then Version_4 else Version_6);
+   function From_Bytes (Raw : Byte_Array) return IP_Address;
 
    --  0.0.0.0 or ::.
    function Is_Any (Address : IP_Address) return Boolean;
@@ -40,12 +35,10 @@ package Sparrow.IO.Addresses with SPARK_Mode is
    function Unmapped (Address : IP_Address) return IP_Address;
 
    --  A dotted quad, or IPv6 text, optionally in brackets. Zone suffixes ("%eth0") are refused.
-   procedure Parse_Address (Text : String; Address : out IP_Address; Valid : out Boolean)
-      with Global => null;
+   procedure Parse_Address (Text : String; Address : out IP_Address; Valid : out Boolean);
 
    --  "192.168.0.1", "2001:db8::1", "::ffff:192.0.2.1".
-   function Image (Address : IP_Address) return String
-      with Post => Image'Result'First = 1 and then Image'Result'Length <= 39;
+   function Image (Address : IP_Address) return String;
 
 private
 
@@ -54,13 +47,13 @@ private
    --  An IPv4 address is held in Raw (1 .. 4), the rest zero, so that "=" is the comparison of addresses.
    type IP_Address is record
       Family : Address_Family := Version_4;
-      Raw    : Sixteen_Bytes := [others => 0];
+      Raw    : Sixteen_Bytes := (others => 0);
    end record;
 
-   Any_IPv4      : constant IP_Address := (Family => Version_4, Raw => [others => 0]);
-   Any_IPv6      : constant IP_Address := (Family => Version_6, Raw => [others => 0]);
-   Loopback      : constant IP_Address := (Family => Version_4, Raw => [1 => 127, 4 => 1, others => 0]);
-   Loopback_IPv6 : constant IP_Address := (Family => Version_6, Raw => [16 => 1, others => 0]);
+   Any_IPv4      : constant IP_Address := (Family => Version_4, Raw => (others => 0));
+   Any_IPv6      : constant IP_Address := (Family => Version_6, Raw => (others => 0));
+   Loopback      : constant IP_Address := (Family => Version_4, Raw => (1 => 127, 4 => 1, others => 0));
+   Loopback_IPv6 : constant IP_Address := (Family => Version_6, Raw => (16 => 1, others => 0));
 
    function Family_Of (Address : IP_Address) return Address_Family is (Address.Family);
 

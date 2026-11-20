@@ -1,11 +1,11 @@
-package body Sparrow.IO.Socket_Storage with SPARK_Mode is
+package body Sparrow.IO.Socket_Storage is
 
    procedure Encode
      (Address : IP_Address; Port : Unsigned_16; Using : Layout; Into : out Storage; Length : out Positive)
    is
       Raw : constant Byte_Array := Bytes (Address);
    begin
-      Into   := [others => 0];
+      Into   := (others => 0);
       Length := (if Raw'Length = 4 then 16 else 28);
       if Using.Length_Byte then
          Into (1) := Unsigned_8 (Length);

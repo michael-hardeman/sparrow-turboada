@@ -2,7 +2,7 @@ with Interfaces.C; use Interfaces.C;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
-package body Sparrow.Crypto.Signatures with SPARK_Mode => Off is
+package body Sparrow.Crypto.Signatures is
 
    EVP_PKEY_ED25519 : constant := 1087;
 

@@ -3,7 +3,7 @@
 --
 --  A nonce must never repeat under one key. Draw it with Sparrow.Crypto.Random.Fill and store it beside the
 --  sealed text; with random nonces, rotate a key before it has sealed about 2 ** 32 messages.
-package Sparrow.Crypto.Ciphers with SPARK_Mode is
+package Sparrow.Crypto.Ciphers is
 
    type Aead_Algorithm is (Aes_256_Gcm, Chacha20_Poly1305);
 
@@ -18,9 +18,7 @@ package Sparrow.Crypto.Ciphers with SPARK_Mode is
       Key        : Key_Bytes;
       Nonce      : Nonce_Bytes;
       Plain      : String;
-      Associated : String := "") return String
-      with Pre  => Plain'Length <= Max_Length and then Associated'Length <= Max_Length,
-           Post => Seal'Result'First = 1 and then Seal'Result'Length = Plain'Length + Tag_Length;
+      Associated : String := "") return String;
 
    --  The plain text of Sealed into Plain (First .. Last), or Valid = False when the tag does not match: the
    --  wrong key, nonce or associated data, or a changed text. Plain is cleared then.
@@ -32,9 +30,6 @@ package Sparrow.Crypto.Ciphers with SPARK_Mode is
       Plain      : out String;
       Last       : out Natural;
       Valid      : out Boolean;
-      Associated : String := "")
-      with Pre  => Sealed'Length <= Max_Length + Tag_Length and then Associated'Length <= Max_Length
-                   and then Plain'First = 1 and then Plain'Length >= Sealed'Length - Tag_Length,
-           Post => (if Valid then Last = Sealed'Length - Tag_Length else Last = 0);
+      Associated : String := "");
 
 end Sparrow.Crypto.Ciphers;

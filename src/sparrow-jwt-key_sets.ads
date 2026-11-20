@@ -27,8 +27,7 @@ package Sparrow.Jwt.Key_Sets is
    function Parse_Jwks (Text : String) return Key_Set;
 
    --  Add Key under Key_Id ("" for a key that tokens do not name: then it must be the set's only key).
-   procedure Add (Set : in out Key_Set; Key_Id : String; Key : Public_Key)
-      with Pre => Is_Valid (Key);
+   procedure Add (Set : in out Key_Set; Key_Id : String; Key : Public_Key);
 
    function Count (Set : Key_Set) return Natural;
    function Has_Key (Set : Key_Set; Key_Id : String) return Boolean;
@@ -45,17 +44,14 @@ package Sparrow.Jwt.Key_Sets is
       Now            : Unix_Seconds;
       Claims         : in out Json.Document;
       Valid          : out Boolean;
-      Require_Expiry : Boolean := True)
-      with Pre => Claims.Text_Capacity < Positive'Last;
+      Require_Expiry : Boolean := True);
 
    --  A token carrying Claims (a JSON object's text), signed with Key, naming Key_Id in its header: for others
    --  to verify with the public key alone.
-   function Sign (Key : Private_Key; Key_Id : String; Claims : UTF8_String) return String
-      with Pre => Is_Valid (Key) and then Key_Id'Length <= 256 and then Claims'Length <= 8192;
+   function Sign (Key : Private_Key; Key_Id : String; Claims : UTF8_String) return String;
 
    --  The algorithm a key of Kind signs with: "RS256", "ES256" or "EdDSA".
-   function Algorithm_Of (Kind : Key_Kind) return String
-      with Pre => Kind /= None;
+   function Algorithm_Of (Kind : Key_Kind) return String;
 
 private
 

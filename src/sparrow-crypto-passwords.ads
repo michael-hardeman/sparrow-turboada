@@ -12,7 +12,7 @@
 --  Hashing takes tens of milliseconds and tens of MiB: never call this on a reactor. Route it to a worker.
 with Sparrow.Crypto.Key_Derivation; use Sparrow.Crypto.Key_Derivation;
 
-package Sparrow.Crypto.Passwords with SPARK_Mode is
+package Sparrow.Crypto.Passwords is
 
    type Algorithm is (Argon2id, Scrypt);
 
@@ -23,8 +23,7 @@ package Sparrow.Crypto.Passwords with SPARK_Mode is
       Memory     : Argon2_Memory     := 19_456;   --  KiB; OWASP's minimum for Argon2id
       Iterations : Argon2_Iterations := 2;
       Lanes      : Argon2_Lanes      := 1;
-   end record
-      with Dynamic_Predicate => Cost.Memory >= 8 * Cost.Lanes;
+   end record;
 
    Default_Cost : constant Cost := (others => <>);
 
@@ -58,11 +57,7 @@ package Sparrow.Crypto.Passwords with SPARK_Mode is
       Salt     : Salt_Bytes;
       Using    : Cost          := Default_Cost;
       Fallback : Fallback_Cost := Default_Fallback;
-      Kind     : Algorithm     := Preferred) return String
-      with Pre  => Password'Length <= Max_Password_Length
-                   and then Using.Memory <= Max_Memory
-                   and then Memory_Of (Fallback) <= Long_Long_Integer (Max_Memory),
-           Post => Hash'Result'First = 1 and then Hash'Result'Length <= Max_Hash_Length;
+      Kind     : Algorithm     := Preferred) return String;
 
    --  Whether Password matches Stored, compared in constant time. False for a malformed hash or one whose
    --  parameters exceed Max_Memory. Raises Crypto_Error for an Argon2id hash where Argon2id is missing.

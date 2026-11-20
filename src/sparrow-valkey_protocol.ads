@@ -5,7 +5,7 @@
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Encoding; use Sparrow.Encoding;
 
-package Sparrow.Valkey_Protocol with SPARK_Mode is
+package Sparrow.Valkey_Protocol is
 
    Max_Elements    : constant := 1_000_000;          --  in one reply, nested arrays' included
    Max_Bulk_Length : constant := 512 * 1_048_576;    --  Valkey's own limit for one string
@@ -28,13 +28,7 @@ package Sparrow.Valkey_Protocol with SPARK_Mode is
    end record;
 
    --  The element at Position: its kind and where it ends. Complete elements end inside Data.
-   function Element_At (Data : String; Position : Positive) return Element
-      with Pre  => Data'Last < Positive'Last - 2 and then Position in Data'Range,
-           Post => (if Element_At'Result.Kind not in Incomplete | Malformed
-                    then Element_At'Result.Next in Position + 1 .. Data'Last + 1
-                         and then Within (Element_At'Result.Text, Data)
-                         and then (if Element_At'Result.Kind = List
-                                   then Element_At'Result.Number in 0 .. Max_Elements));
+   function Element_At (Data : String; Position : Positive) return Element;
 
    type Scan_Outcome is (Complete, Waiting, Refused);
 
@@ -46,13 +40,10 @@ package Sparrow.Valkey_Protocol with SPARK_Mode is
    end record;
 
    --  Whether Data starts with a whole reply (nested arrays and all), and how long it is.
-   function Scan (Data : String) return Scan_Result
-      with Pre  => Data'First >= 1 and then Data'Last < Positive'Last - 2,
-           Post => (if Scan'Result.Outcome = Complete then Scan'Result.Length <= Data'Length);
+   function Scan (Data : String) return Scan_Result;
 
    --  A command: Header (the argument count), then each argument.
    function Header (Count : Positive) return String;
-   procedure Append_Argument (To : in out Buffer; Argument : String)
-      with Pre => Sparrow.Buffers.Valid (To), Post => Sparrow.Buffers.Valid (To);
+   procedure Append_Argument (To : in out Buffer; Argument : String);
 
 end Sparrow.Valkey_Protocol;

@@ -163,7 +163,7 @@ package body Sparrow.Open_Telemetry is
       Json.Begin_Object;
       Json.Member ("traceId", UTF8_String (Http.Log.Trace_Id (Item.Trace)));
       Json.Member ("spanId", UTF8_String (Http.Log.Span_Id (Item.Trace)));
-      if Parent /= [Parent'Range => '0'] then
+      if Parent /= (Parent'Range => '0') then
          Json.Member ("parentSpanId", UTF8_String (Parent));
       end if;
       Json.Member ("name", UTF8_String (Item.Name (1 .. Item.Name_Length)));

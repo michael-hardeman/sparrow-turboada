@@ -2,7 +2,7 @@
 --  span frames (continuations, a message's total size, UTF-8 of text) are the server's.
 --
 --  SPARK: no input makes Read_Head or Unmasked raise or read outside the data.
-package Sparrow.Http.Frames with SPARK_Mode is
+package Sparrow.Http.Frames is
 
    subtype Opcode is Natural range 0 .. 15;
 
@@ -32,30 +32,14 @@ package Sparrow.Http.Frames with SPARK_Mode is
    end record;
 
    --  The head and payload together.
-   function Total_Length (Head : Frame_Head) return Positive is (Head.Payload_First - 1 + Head.Payload_Length)
-      with Pre => Head.Outcome = Whole_Head and then Head.Payload_First in 7 | 9 | 15
-                  and then Head.Payload_Length <= Natural'Last - Max_Head_Length;
+   function Total_Length (Head : Frame_Head) return Positive is (Head.Payload_First - 1 + Head.Payload_Length);
 
    --  The head of the frame at the start of Data. Refused: reserved bits set, an unmasked frame, a payload over
    --  Largest bytes (1009), a control frame that is fragmented or over 125 bytes. The payload need not have
    --  arrived: compare Total_Length with what has.
-   function Read_Head (Data : String; Largest : Natural) return Frame_Head
-      with Pre  => Data'First = 1 and then Largest <= Natural'Last - Max_Head_Length,
-           Post => (case Read_Head'Result.Outcome is
-                       when Whole_Head =>
-                          Read_Head'Result.Payload_First in 7 | 9 | 15
-                          and then Read_Head'Result.Payload_Length <= Largest
-                          and then (if Read_Head'Result.Kind >= Close
-                                    then Read_Head'Result.Final and then Read_Head'Result.Payload_Length <= 125),
-                       when Refused    => Read_Head'Result.Close_Code in 1002 | 1009,
-                       when Short      => True);
+   function Read_Head (Data : String; Largest : Natural) return Frame_Head;
 
    --  The frame's payload, unmasked.
-   function Unmasked (Data : String; Head : Frame_Head) return String
-      with Pre  => Data'First = 1 and then Head.Outcome = Whole_Head
-                   and then Head.Payload_First in 7 | 9 | 15
-                   and then Head.Payload_Length <= Natural'Last - Max_Head_Length
-                   and then Total_Length (Head) <= Data'Length,
-           Post => Unmasked'Result'First = 1 and then Unmasked'Result'Length = Head.Payload_Length;
+   function Unmasked (Data : String; Head : Frame_Head) return String;
 
 end Sparrow.Http.Frames;

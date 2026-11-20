@@ -1,6 +1,6 @@
 --  Keys from passwords and from other keys. For stored passwords use Sparrow.Crypto.Passwords, which wraps
 --  Argon2id in a self-describing string.
-package Sparrow.Crypto.Key_Derivation with SPARK_Mode is
+package Sparrow.Crypto.Key_Derivation is
 
    Max_Length : constant := 1024;
 
@@ -10,9 +10,7 @@ package Sparrow.Crypto.Key_Derivation with SPARK_Mode is
       Password   : String;
       Salt       : String;
       Iterations : Positive;
-      Length     : Positive) return String
-      with Pre  => Length <= Max_Length and then Password'Length <= 2 ** 30 and then Salt'Length <= 2 ** 30,
-           Post => Pbkdf2'Result'First = 1 and then Pbkdf2'Result'Length = Length;
+      Length     : Positive) return String;
 
    --  HKDF (RFC 5869), extract then expand: keys for separate purposes from one secret.
    function Hkdf
@@ -20,9 +18,7 @@ package Sparrow.Crypto.Key_Derivation with SPARK_Mode is
       Secret    : String;
       Salt      : String;
       Info      : String;
-      Length    : Positive) return String
-      with Pre  => Length <= Max_Length,
-           Post => Hkdf'Result'First = 1 and then Hkdf'Result'Length = Length;
+      Length    : Positive) return String;
 
    --  scrypt (RFC 7914) with N = 2 ** Cost. Memory is about 128 * Block_Size * 2 ** Cost bytes.
    subtype Scrypt_Cost is Positive range 1 .. 24;
@@ -32,9 +28,7 @@ package Sparrow.Crypto.Key_Derivation with SPARK_Mode is
       Length      : Positive;
       Cost        : Scrypt_Cost := 15;
       Block_Size  : Positive := 8;
-      Parallelism : Positive := 1) return String
-      with Pre  => Length <= Max_Length and then Block_Size <= 64 and then Parallelism <= 16,
-           Post => Scrypt'Result'First = 1 and then Scrypt'Result'Length = Length;
+      Parallelism : Positive := 1) return String;
 
    --  Whether OpenSSL has Argon2id: 3.2 and later do. Fixed for the life of the program.
    function Argon2_Available return Boolean;
@@ -50,8 +44,6 @@ package Sparrow.Crypto.Key_Derivation with SPARK_Mode is
       Length     : Positive;
       Memory     : Argon2_Memory;
       Iterations : Argon2_Iterations;
-      Lanes      : Argon2_Lanes := 1) return String
-      with Pre  => Length in 4 .. Max_Length and then Salt'Length >= 8 and then Memory >= 8 * Lanes,
-           Post => Argon2id'Result'First = 1 and then Argon2id'Result'Length = Length;
+      Lanes      : Argon2_Lanes := 1) return String;
 
 end Sparrow.Crypto.Key_Derivation;

@@ -23,8 +23,7 @@ package Sparrow.Open_Telemetry is
       Sample_Ratio : Long_Float := 1.0;
       Headers      : String := "";
       Queue_Limit  : Positive := 4096;
-      Batch_Size   : Positive := 512)
-     with Pre => Sample_Ratio in 0.0 .. 1.0 and then Batch_Size <= Queue_Limit;
+      Batch_Size   : Positive := 512);
 
    --  Start with the settings of the environment, when OTEL_EXPORTER_OTLP_TRACES_ENDPOINT or
    --  OTEL_EXPORTER_OTLP_ENDPOINT (to which "/v1/traces" is added) is set; otherwise Started is False and

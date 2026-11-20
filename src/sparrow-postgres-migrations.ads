@@ -9,7 +9,7 @@
 --  A database already past the last step (a newer program has run) is left alone.
 with Sparrow.Migrations;
 
-package Sparrow.Postgres.Migrations with SPARK_Mode => Off is
+package Sparrow.Postgres.Migrations is
 
    Migration_Error : exception;
 

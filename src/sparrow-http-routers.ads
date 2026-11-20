@@ -93,10 +93,8 @@ package Sparrow.Http.Routers is
    --  The routes added, for the server's metrics and traces.
    function Route_Count (This : Router) return Natural;
    function Has_Streamed_Body (This : Router) return Boolean;
-   function Pattern (This : Router; Index : Positive) return String
-     with Pre => Index <= Route_Count (This);
-   function Verb (This : Router; Index : Positive) return Method
-     with Pre => Index <= Route_Count (This);
+   function Pattern (This : Router; Index : Positive) return String;
+   function Verb (This : Router; Index : Positive) return Method;
 
    procedure Free (This : in out Router);
 

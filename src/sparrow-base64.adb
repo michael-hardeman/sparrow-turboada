@@ -1,11 +1,11 @@
-package body Sparrow.Base64 with SPARK_Mode is
+package body Sparrow.Base64 is
 
    subtype Sextet is Natural range 0 .. 63;
    type Character_Table is array (Sextet) of Character;
 
    Characters : constant array (Alphabet) of Character_Table :=
-     [Standard => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
-      Url_Safe => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"];
+     (Standard => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
+      Url_Safe => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_");
 
    ------------
    -- Encode --
@@ -15,22 +15,19 @@ package body Sparrow.Base64 with SPARK_Mode is
       Table  : Character_Table renames Characters (Using);
       Groups : constant Natural := Data'Length / 3;    --  whole three-byte groups
       Rest   : constant Natural := Data'Length mod 3;  --  bytes after them
-      Result : String (1 .. (Data'Length + 2) / 3 * 4) := [others => '='];
+      Result : String (1 .. (Data'Length + 2) / 3 * 4) := (others => '=');
       Last   : Natural := 0;
 
       ----------
       -- Byte --
       ----------
 
-      function Byte (Position : Positive) return Natural is (Character'Pos (Data (Position)))
-      with Pre => Position in Data'Range;
+      function Byte (Position : Positive) return Natural is (Character'Pos (Data (Position)));
    begin
       for Group in 0 .. Groups - 1 loop
-         pragma Loop_Invariant (Last = Group * 4);
          declare
             Next : constant Positive := Data'First + Group * 3;
          begin
-            pragma Assert (Next + 2 <= Data'Last);
             Result (Last + 1) := Table (Byte (Next) / 4);
             Result (Last + 2) := Table (Byte (Next) mod 4 * 16 + Byte (Next + 1) / 16);
             Result (Last + 3) := Table (Byte (Next + 1) mod 16 * 4 + Byte (Next + 2) / 64);
@@ -39,7 +36,6 @@ package body Sparrow.Base64 with SPARK_Mode is
          end;
       end loop;
 
-      pragma Assert (Last = Groups * 4);
       if Rest > 0 then
          declare
             Next : constant Positive := Data'First + Groups * 3;
@@ -70,7 +66,7 @@ package body Sparrow.Base64 with SPARK_Mode is
    ---------------
 
    function Values_Of (Table : Character_Table) return Value_Table is
-      Result : Value_Table := [others => No_Sextet];
+      Result : Value_Table := (others => No_Sextet);
    begin
       for Value in Table'Range loop
          Result (Table (Value)) := Value;
@@ -79,7 +75,7 @@ package body Sparrow.Base64 with SPARK_Mode is
    end Values_Of;
 
    Values : constant array (Alphabet) of Value_Table :=
-     [Standard => Values_Of (Characters (Standard)), Url_Safe => Values_Of (Characters (Url_Safe))];
+     (Standard => Values_Of (Characters (Standard)), Url_Safe => Values_Of (Characters (Url_Safe)));
 
    ------------
    -- Decode --
@@ -108,13 +104,11 @@ package body Sparrow.Base64 with SPARK_Mode is
             when 6      => Pending < 64,
             when others => False);
    begin
-      Data  := [others => ASCII.NUL];
+      Data  := (others => ASCII.NUL);
       Last  := Data'First - 1;
       Valid := False;
 
       while Length > 0 and then Text (Text'First + (Length - 1)) = '=' loop
-         pragma Loop_Invariant (Length <= Text'Length);
-         pragma Loop_Variant (Decreases => Length);
          Length := Length - 1;
       end loop;
 
@@ -123,7 +117,6 @@ package body Sparrow.Base64 with SPARK_Mode is
       end if;
 
       for Position in Text'First .. Text'First - 1 + Length loop
-         pragma Loop_Invariant (Holds_Bits and then (Last = Data'First - 1 or else Last in Data'Range));
          declare
             Value : constant Integer := Table (Text (Position));
             Byte  : Natural range 0 .. 255;

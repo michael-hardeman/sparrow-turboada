@@ -3,13 +3,13 @@ with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
 with System; use System;
 
-private package Sparrow.Crypto.Libcrypto with SPARK_Mode => Off is
+private package Sparrow.Crypto.Libcrypto is
 
    --  Where Data starts; a valid pointer even for an empty string, which C code may not be given as null.
    function Start_Of (Data : String) return Address;
 
    --  Raise Crypto_Error naming What and libcrypto's reason, and clear its error queue.
-   procedure Fail (What : String) with No_Return;
+   procedure Fail (What : String);
 
    --  Forget the reasons an expected refusal (a bad tag, a bad signature) left queued, so that they are not
    --  reported later as the cause of an unrelated failure on this thread (Sparrow.Tls reads the same queue).
@@ -37,8 +37,7 @@ private package Sparrow.Crypto.Libcrypto with SPARK_Mode => Off is
    function Has_Kdf (Name : String) return Boolean;
 
    --  Length bytes from the EVP_KDF Name (NUL-terminated) with Parameters (ending with a null key).
-   function Derive (Name : String; Parameters : Parameter_List; Length : Positive) return String
-      with Post => Derive'Result'First = 1 and then Derive'Result'Length = Length;
+   function Derive (Name : String; Parameters : Parameter_List; Length : Positive) return String;
 
    function EVP_MD_CTX_new return Address with Import, Convention => C, External_Name => "EVP_MD_CTX_new";
    procedure EVP_MD_CTX_free (Context : Address)

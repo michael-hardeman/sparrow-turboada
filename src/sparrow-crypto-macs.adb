@@ -3,7 +3,7 @@ with Sparrow.Crypto.Hashes;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
-package body Sparrow.Crypto.Macs with SPARK_Mode => Off is
+package body Sparrow.Crypto.Macs is
 
    function C_Hmac
      (Kind : Address; Key : Address; Key_Length : int; Data : Address; Count : size_t; Into : Address;

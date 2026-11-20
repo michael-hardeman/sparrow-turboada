@@ -3,26 +3,19 @@ with Sparrow.Encoding;
 with Sparrow.Gzip;
 with Sparrow.Http.Compression.Pool; use Sparrow.Http.Compression.Pool;
 
-package body Sparrow.Http.Compression with SPARK_Mode is
+package body Sparrow.Http.Compression is
 
    function Lower (Item : Character) return Character is
      (if Item in 'A' .. 'Z' then Character'Val (Character'Pos (Item) + 32) else Item);
 
    --  Text (First .. Last) without blanks at either end, as bounds.
    procedure Trim (Text : String; First : in out Positive; Last : in out Natural)
-      with Pre  => Text'Last < Positive'Last and then First >= Text'First and then Last <= Text'Last,
-           Post => First >= First'Old and then Last <= Last'Old
-                   and then (if First <= Last then First >= Text'First and then Last <= Text'Last)
    is
    begin
       while First <= Last and then Text (First) in ' ' | ASCII.HT loop
-         pragma Loop_Invariant (First >= First'Loop_Entry and then First <= Last);
-         pragma Loop_Variant (Increases => First);
          First := First + 1;
       end loop;
       while Last >= First and then Text (Last) in ' ' | ASCII.HT loop
-         pragma Loop_Invariant (Last <= Last'Loop_Entry and then Last >= First);
-         pragma Loop_Variant (Decreases => Last);
          Last := Last - 1;
       end loop;
    end Trim;
@@ -44,8 +37,6 @@ package body Sparrow.Http.Compression with SPARK_Mode is
       end if;
       Start := Accept_Encoding'First;
       while Start <= Accept_Encoding'Last loop
-         pragma Loop_Invariant (Start >= Accept_Encoding'First);
-         pragma Loop_Variant (Increases => Start);
          declare
             Stop      : Natural := Accept_Encoding'Last;
             Semicolon : Natural := 0;
@@ -55,14 +46,12 @@ package body Sparrow.Http.Compression with SPARK_Mode is
                   Stop := Index - 1;
                   exit;
                end if;
-               pragma Loop_Invariant (Stop = Accept_Encoding'Last);
             end loop;
             for Index in Start .. Stop loop
                if Accept_Encoding (Index) = ';' then
                   Semicolon := Index;
                   exit;
                end if;
-               pragma Loop_Invariant (Semicolon = 0);
             end loop;
             declare
                Name_First : Positive := Start;
@@ -131,7 +120,6 @@ package body Sparrow.Http.Compression with SPARK_Mode is
             Last := Index - 1;
             exit;
          end if;
-         pragma Loop_Invariant (Last = Media_Type'Last);
       end loop;
       Trim (Media_Type, First, Last);
       if First > Last then
@@ -156,7 +144,7 @@ package body Sparrow.Http.Compression with SPARK_Mode is
       end;
    end Compressible;
 
-   function Contains_Folded (Text, Part : String) return Boolean with SPARK_Mode => Off is
+   function Contains_Folded (Text, Part : String) return Boolean is
    begin
       for Start in Text'First .. Text'Last - Part'Length + 1 loop
          if Encoding.Equal_Ignoring_Case (Text (Start .. Start + Part'Length - 1), Part) then
@@ -166,7 +154,7 @@ package body Sparrow.Http.Compression with SPARK_Mode is
       return False;
    end Contains_Folded;
 
-   procedure Apply (Request : Requests.Request; Response : in out Responses.Response) with SPARK_Mode => Off is
+   procedure Apply (Request : Requests.Request; Response : in out Responses.Response) is
       Length : constant Natural := Response.Content.Length;
    begin
       --  The cheap tests first: most responses stop here.

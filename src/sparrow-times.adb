@@ -1,14 +1,12 @@
-package body Sparrow.Times with SPARK_Mode is
+package body Sparrow.Times is
 
    subtype Wide is Long_Long_Integer;
 
-   function Digit (Value : Wide) return Character is (Character'Val (Character'Pos ('0') + Natural (Value)))
-      with Pre => Value in 0 .. 9;
+   function Digit (Value : Wide) return Character is (Character'Val (Character'Pos ('0') + Natural (Value)));
 
    --  Floor division: Ada's "/" rounds toward zero.
    function Floor_Divide (Left : Wide; Right : Wide) return Wide is
-     (if Left >= 0 then Left / Right else -((-(Left + 1)) / Right) - 1)
-      with Pre => Right > 0;
+     (if Left >= 0 then Left / Right else -((-(Left + 1)) / Right) - 1);
 
    type Civil_Date is record
       Year  : Wide;
@@ -18,7 +16,6 @@ package body Sparrow.Times with SPARK_Mode is
 
    --  civil_from_days (Howard Hinnant's algorithm), for days since 1970-01-01.
    function To_Civil (Day : Wide) return Civil_Date
-      with Pre => Day in -(10 ** 14) .. 10 ** 14
    is
       Shifted      : constant Wide := Day + 719_468;
       Era          : constant Wide := Floor_Divide (Shifted, 146_097);
@@ -38,8 +35,6 @@ package body Sparrow.Times with SPARK_Mode is
 
    --  days_from_civil, the reverse.
    function From_Civil (Year : Wide; Month : Wide; Day : Wide) return Wide
-      with Pre  => Year in 0 .. 9999 and then Month in 1 .. 12 and then Day in 1 .. 31,
-           Post => From_Civil'Result in -800_000 .. 3_000_000   --  years 0 to 9999
    is
       Shifted_Year : constant Wide := (if Month <= 2 then Year - 1 else Year);
       Era          : constant Wide := Floor_Divide (Shifted_Year, 400);
@@ -55,8 +50,7 @@ package body Sparrow.Times with SPARK_Mode is
          when 4 | 6 | 9 | 11 => 30,
          when 2              => (if Year mod 4 = 0 and then (Year mod 100 /= 0 or else Year mod 400 = 0)
                                  then 29 else 28),
-         when others         => 31)
-      with Pre => Month in 1 .. 12;
+         when others         => 31);
 
    --  A time this unit formats as it is; anything outside is clamped to it first.
    Limit : constant := 10 ** 17;   --  seconds: far beyond year 9999 either way
@@ -77,7 +71,6 @@ package body Sparrow.Times with SPARK_Mode is
 
    --  The last Width decimal digits of Value (its magnitude) into Text at First.
    procedure Put (Text : in out String; First : Positive; Width : Positive; Value : Wide)
-      with Pre => Width <= 4 and then First in Text'Range and then Text'Last - First >= Width - 1
    is
       Remaining : Wide := Value;
    begin
@@ -144,15 +137,9 @@ package body Sparrow.Times with SPARK_Mode is
 
       --  Exactly Width digits at Next.
       procedure Number (Width : Positive; Value : out Wide)
-         with Pre  => Width <= 4 and then Source'Last < Integer'Last and then Next >= Source'First
-                      and then Next - 1 <= Source'Last,
-              Post => Next >= Next'Old and then Next - 1 <= Source'Last and then Value in 0 .. 9999
       is begin
          Value := 0;
          for Count in 1 .. Width loop
-            pragma Loop_Invariant
-              (Next >= Next'Loop_Entry and then Next - 1 <= Source'Last
-               and then Value in 0 .. (case Count is when 1 => 0, when 2 => 9, when 3 => 99, when others => 999));
             if Next > Source'Last or else Source (Next) not in '0' .. '9' then
                Bad := True;
                return;
@@ -163,8 +150,6 @@ package body Sparrow.Times with SPARK_Mode is
       end Number;
 
       procedure Expect (Symbols : String)
-         with Pre  => Source'Last < Integer'Last and then Next >= Source'First and then Next - 1 <= Source'Last,
-              Post => Next >= Next'Old and then Next - 1 <= Source'Last
       is begin
          if Next > Source'Last or else (for all Symbol of Symbols => Symbol /= Source (Next)) then
             Bad := True;
@@ -203,10 +188,6 @@ package body Sparrow.Times with SPARK_Mode is
             return;
          end if;
          while Next <= Source'Last and then Source (Next) in '0' .. '9' loop
-            pragma Loop_Invariant (Next >= Source'First and then Next < Source'Last + 1
-                                   and then Micros in 0 .. 999_999 and then Scale in 0 .. 100_000
-                                   and then Micros + Scale * 10 <= 1_000_000);
-            pragma Loop_Variant (Increases => Next);
             Micros := Micros + Scale * (Character'Pos (Source (Next)) - Character'Pos ('0'));
             Scale  := Scale / 10;   --  digits past the sixth are dropped
             Next   := Next + 1;

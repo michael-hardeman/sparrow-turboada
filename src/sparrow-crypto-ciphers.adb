@@ -2,7 +2,7 @@ with Interfaces.C; use Interfaces.C;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
-package body Sparrow.Crypto.Ciphers with SPARK_Mode => Off is
+package body Sparrow.Crypto.Ciphers is
 
    function EVP_aes_256_gcm return Address with Import, Convention => C, External_Name => "EVP_aes_256_gcm";
    function EVP_chacha20_poly1305 return Address
@@ -59,7 +59,7 @@ package body Sparrow.Crypto.Ciphers with SPARK_Mode => Off is
       Associated : String := "") return String
    is
       Context : constant Address := Start (Algorithm, Key, Nonce, Associated, Encrypt => True);
-      Result  : aliased String (1 .. Plain'Length + Tag_Length) := [others => ASCII.NUL];
+      Result  : aliased String (1 .. Plain'Length + Tag_Length) := (others => ASCII.NUL);
       Written : aliased int := 0;
       Final   : aliased int := 0;
    begin
@@ -94,7 +94,7 @@ package body Sparrow.Crypto.Ciphers with SPARK_Mode => Off is
       Final   : aliased int := 0;
       Spare   : aliased String (1 .. 16);   --  where a final block would go; AEAD ciphers write none
    begin
-      Plain := [others => ASCII.NUL];
+      Plain := (others => ASCII.NUL);
       Last  := 0;
       Valid := False;
       if Length < 0 then
@@ -112,7 +112,7 @@ package body Sparrow.Crypto.Ciphers with SPARK_Mode => Off is
       if Valid then
          Last := Length;
       else
-         Plain := [others => ASCII.NUL];   --  nothing unauthenticated leaves
+         Plain := (others => ASCII.NUL);   --  nothing unauthenticated leaves
          Clear_Errors;
       end if;
    end Open;

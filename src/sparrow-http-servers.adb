@@ -324,9 +324,9 @@ package body Sparrow.Http.Servers is
       Pending_Log   : Boolean := False;      --  a request whose access-log line is not written yet
       Parsed        : Boolean := False;      --  it got as far as a method and a path
       Log_Verb      : Method := Get;
-      Log_Path      : String (1 .. 200) := [others => ' '];
+      Log_Path      : String (1 .. 200) := (others => ' ');
       Path_Length   : Natural := 0;
-      Client        : String (1 .. 45) := [others => ' '];   --  the client's address (IPv6 when a proxy says so)
+      Client        : String (1 .. 45) := (others => ' ');   --  the client's address (IPv6 when a proxy says so)
       Client_Length : Natural := 0;
       Started       : Ada.Real_Time.Time := Ada.Real_Time.Time_First;
       Route_Index   : Natural := 0;          --  the matched route; 0: none
@@ -919,7 +919,7 @@ package body Sparrow.Http.Servers is
    end Append_Frame;
 
    function Close_Payload (Code : Natural) return String is
-     [Character'Val (Code / 256), Character'Val (Code mod 256)];
+     (Character'Val (Code / 256), Character'Val (Code mod 256));
 
    --  Start closing a socket: the close frame, then the connection once it is out.
    procedure Close_Socket (Owner : in out Reactor_State; Slot : Positive; Code : Natural) is
@@ -2493,7 +2493,7 @@ package body Sparrow.Http.Servers is
    --  The server's metrics, sparrow_http_*: declared on the first Run, found again on later ones.
    procedure Declare_Metrics (Routes : Routers.Router) is
       use Metrics;
-      Class_Names : constant array (Class_Counters'Range) of String (1 .. 3) := ["1xx", "2xx", "3xx", "4xx", "5xx"];
+      Class_Names : constant array (Class_Counters'Range) of String (1 .. 3) := ("1xx", "2xx", "3xx", "4xx", "5xx");
       Table       : constant Route_Metrics_Access := new Route_Metrics_Array (0 .. Routers.Route_Count (Routes));
    begin
       for Index in Table'Range loop
@@ -2515,11 +2515,11 @@ package body Sparrow.Http.Servers is
          end;
       end loop;
       Open_Connections :=
-        [Http_Mode   => New_Gauge ("sparrow_http_connections", "Open connections, by mode.", Label ("mode", "http")),
+        (Http_Mode   => New_Gauge ("sparrow_http_connections", "Open connections, by mode.", Label ("mode", "http")),
          Stream_Mode => New_Gauge ("sparrow_http_connections", "Open connections, by mode.", Label ("mode", "stream")),
          Socket_Mode => New_Gauge ("sparrow_http_connections", "Open connections, by mode.",
                                    Label ("mode", "websocket")),
-         Http_2_Mode => New_Gauge ("sparrow_http_connections", "Open connections, by mode.", Label ("mode", "http2"))];
+         Http_2_Mode => New_Gauge ("sparrow_http_connections", "Open connections, by mode.", Label ("mode", "http2")));
       Queue_Depth  := New_Gauge ("sparrow_http_queue_depth", "Requests and messages waiting for a worker.");
       Rejected     := New_Counter ("sparrow_http_rejected_total",
                                    "Requests (503) and WebSocket messages (1013) refused: the queue was full.");
@@ -2624,7 +2624,7 @@ package body Sparrow.Http.Servers is
       Pipes     := new Pipe_Table'(1 .. Reactor_Total => null);
       Lanes     := new Lane_Table'(1 .. Reactor_Total => null);
       for Index in Live'Range loop
-         Live (Index) := new Live_Array'[1 .. Settings.Max_Connections => 0];
+         Live (Index) := new Live_Array'(1 .. Settings.Max_Connections => 0);
       end loop;
       for Item of Wakers.all loop
          Open (Item, Failure);

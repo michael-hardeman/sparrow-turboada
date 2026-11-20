@@ -4,7 +4,7 @@ with Sparrow.IO.Posix; use Sparrow.IO.Posix;
 with Sparrow_Io_Config;
 with System;
 
-package body Sparrow.IO.Events with SPARK_Mode => Off is
+package body Sparrow.IO.Events is
 
    --  epoll keeps the watch list itself.
    type Watch_List is null record;
@@ -76,7 +76,7 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
    end Close;
 
    procedure Control (This : Poller; Operation : int; Item : Descriptor; Wanted : Interest) is
-      Event : aliased Word_Array (0 .. 3) := [others => 0];
+      Event : aliased Word_Array (0 .. 3) := (others => 0);
    begin
       Event (0) := EPOLLET or EPOLLRDHUP
         or (if Wanted.Readable then EPOLLIN else 0) or (if Wanted.Writable then EPOLLOUT else 0);
@@ -169,7 +169,6 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       Written : long;
    begin
       Written := C_Write (File, One'Address, 8);
-      pragma Unreferenced (Written);   --  a full counter is already signalled
    end Raise_Counter;
 
    ------------
@@ -189,7 +188,6 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       Got   : long;
    begin
       Got := C_Read (int (This.Read_End), Value'Address, 8);
-      pragma Unreferenced (Got);   --  nothing to read: already drained
    end Drain;
 
    ---------------------------
@@ -202,7 +200,6 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
    procedure On_Termination (Signal_Number : int) with Convention => C;
 
    procedure On_Termination (Signal_Number : int) is
-      pragma Unreferenced (Signal_Number);
       File : constant int := Termination_File;
    begin
       if File >= 0 then
@@ -216,7 +213,6 @@ package body Sparrow.IO.Events with SPARK_Mode => Off is
       Termination_File := int (This.Write_End);
       Old_Interrupt    := C_Signal (SIGINT, On_Termination'Address);
       Old_Terminate    := C_Signal (SIGTERM, On_Termination'Address);
-      pragma Unreferenced (Old_Interrupt, Old_Terminate);
    end Signal_On_Termination;
 
 end Sparrow.IO.Events;

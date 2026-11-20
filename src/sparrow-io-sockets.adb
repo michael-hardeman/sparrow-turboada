@@ -7,7 +7,7 @@ with Sparrow.IO.Posix; use Sparrow.IO.Posix;
 with Sparrow.IO.Socket_Storage;
 with System;
 
-package body Sparrow.IO.Sockets with SPARK_Mode => Off is
+package body Sparrow.IO.Sockets is
 
    AF_UNSPEC    : constant := 0;
    SOCK_STREAM  : constant := 1;
@@ -46,7 +46,7 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
 
    --  A socket address as the system takes it.
    type Raw_Address is record
-      Bytes  : aliased Socket_Storage.Storage := [others => 0];
+      Bytes  : aliased Socket_Storage.Storage := (others => 0);
       Length : aliased unsigned := Socket_Storage.Storage'Length;
    end record;
    for Raw_Address'Alignment use 8;
@@ -99,7 +99,7 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
       Entry_Now : Address_Info_Access;
       Found     : Boolean;
    begin
-      Addresses := [others => Loopback];
+      Addresses := (others => Loopback);
       Count     := 0;
       Parse_Address (Host, Addresses (Addresses'First), Found);
       if Found then
@@ -122,7 +122,7 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
             declare
                Given   : Byte_Array (1 .. Natural (Entry_Now.Address_Length))
                   with Import, Address => Entry_Now.Address;
-               Where   : Socket_Storage.Storage := [others => 0];
+               Where   : Socket_Storage.Storage := (others => 0);
                Port    : Unsigned_16;
                Decoded : IP_Address;
             begin
@@ -322,9 +322,9 @@ package body Sparrow.IO.Sockets with SPARK_Mode => Off is
 
    procedure Send_Pair (Socket : Descriptor; Head, Content : String; Count : out Integer; Failure : out Error) is
       Vectors : aliased array (1 .. 2) of IO_Vector :=
-        [(Head (Head'First)'Address, size_t (Head'Length)),
+        ((Head (Head'First)'Address, size_t (Head'Length)),
          ((if Content'Length = 0 then System.Null_Address else Content (Content'First)'Address),
-          size_t (Content'Length))];
+          size_t (Content'Length)));
    begin
       Report (C_Writev (int (Socket), Vectors'Address, (if Content'Length = 0 then 1 else 2)),
               Head'Length + Content'Length, Count, Failure);

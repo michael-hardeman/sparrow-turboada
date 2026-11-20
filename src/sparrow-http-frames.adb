@@ -1,6 +1,6 @@
 with Interfaces; use Interfaces;
 
-package body Sparrow.Http.Frames with SPARK_Mode is
+package body Sparrow.Http.Frames is
 
    function Read_Head (Data : String; Largest : Natural) return Frame_Head is
       First  : Natural;
@@ -37,7 +37,6 @@ package body Sparrow.Http.Frames with SPARK_Mode is
          begin
             for Index in 3 .. 10 loop
                exit when Wide > Unsigned_64 (Largest);   --  already too big: stop before it can overflow
-               pragma Loop_Invariant (Wide <= Unsigned_64 (Largest));
                Wide := Wide * 256 + Unsigned_64 (Character'Pos (Data (Index)));
             end loop;
             if Wide > Unsigned_64 (Largest) then

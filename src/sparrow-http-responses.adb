@@ -1,6 +1,6 @@
 with Sparrow.Encoding;
 
-package body Sparrow.Http.Responses with SPARK_Mode is
+package body Sparrow.Http.Responses is
 
    --  Whether Text can go in a header line as it is: no line break and no other control character, which is
    --  what keeps a value taken from a request from adding headers of its own.
@@ -36,8 +36,6 @@ package body Sparrow.Http.Responses with SPARK_Mode is
 
    --  Where the line starting at Start ends (its CR), or Text'Last + 1 when it has no CRLF.
    function Line_End (Text : String; Start : Positive) return Positive
-      with Pre  => Text'Last < Positive'Last and then Start >= Text'First and then Start <= Text'Last,
-           Post => Line_End'Result in Start .. Text'Last + 1
    is
    begin
       for Index in Start .. Text'Last - 1 loop
@@ -50,8 +48,6 @@ package body Sparrow.Http.Responses with SPARK_Mode is
 
    --  Whether the line Text (Start .. Stop - 1) is a header named Name; Colon is where its colon is, or 0.
    function Colon_Of (Text : String; Start, Stop : Positive) return Natural
-      with Pre  => Text'Last < Positive'Last and then Start >= Text'First and then Stop <= Text'Last + 1,
-           Post => Colon_Of'Result = 0 or else Colon_Of'Result in Start .. Stop - 1
    is
    begin
       for Index in Start .. Stop - 1 loop
@@ -67,7 +63,6 @@ package body Sparrow.Http.Responses with SPARK_Mode is
       Start : Positive := 1;
    begin
       while Start <= Text'Last loop
-         pragma Loop_Variant (Increases => Start);
          declare
             Stop  : constant Positive := Line_End (Text, Start);
             Colon : constant Natural := Colon_Of (Text, Start, Stop);
@@ -78,13 +73,9 @@ package body Sparrow.Http.Responses with SPARK_Mode is
                   Last  : Natural := Stop - 1;
                begin
                   while First <= Last and then Text (First) in ' ' | ASCII.HT loop
-                     pragma Loop_Invariant (First in Colon + 1 .. Last);
-                     pragma Loop_Variant (Increases => First);
                      First := First + 1;
                   end loop;
                   while Last >= First and then Text (Last) in ' ' | ASCII.HT loop
-                     pragma Loop_Invariant (Last in First .. Stop - 1);
-                     pragma Loop_Variant (Decreases => Last);
                      Last := Last - 1;
                   end loop;
                   return Text (First .. Last);
@@ -103,8 +94,6 @@ package body Sparrow.Http.Responses with SPARK_Mode is
    begin
       Clear (This.Headers);
       while Start <= Text'Last loop
-         pragma Loop_Invariant (Valid (This));
-         pragma Loop_Variant (Increases => Start);
          declare
             Stop  : constant Positive := Line_End (Text, Start);
             Colon : constant Natural := Colon_Of (Text, Start, Stop);

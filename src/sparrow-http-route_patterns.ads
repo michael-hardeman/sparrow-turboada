@@ -5,7 +5,7 @@
 with Sparrow.Encoding; use Sparrow.Encoding;
 with Sparrow.Http.Requests;
 
-package Sparrow.Http.Route_Patterns with SPARK_Mode is
+package Sparrow.Http.Route_Patterns is
 
    Max_Captures : constant := Requests.Max_Parameters;
 
@@ -20,14 +20,11 @@ package Sparrow.Http.Route_Patterns with SPARK_Mode is
       Too_Many_Captures,   --  more than Max_Captures
       Repeated_Name);      --  two captures of one name
 
-   function Check (Pattern : String) return Problem
-      with Pre => Pattern'Last <= Max_Index;
+   function Check (Pattern : String) return Problem;
 
    --  Whether Path matches Pattern (a checked one): literal segments match exactly, ":name" any one non-empty
    --  segment, "*name" the rest of the path, even nothing.
-   function Matches (Pattern, Path : String) return Boolean
-      with Pre => Pattern'First >= 1 and then Pattern'Last <= Max_Index and then Path'First >= 1
-                  and then Path'Last <= Max_Index;
+   function Matches (Pattern, Path : String) return Boolean;
 
    type Capture is record
       Name  : Span := Empty;   --  in the pattern, without its ':' or '*'
@@ -37,11 +34,6 @@ package Sparrow.Http.Route_Patterns with SPARK_Mode is
    type Capture_List is array (1 .. Max_Captures) of Capture;
 
    --  What each capture of Pattern matched in Path (which matches it), in order.
-   procedure Find_Captures (Pattern, Path : String; Captures : out Capture_List; Count : out Natural)
-      with Pre  => Pattern'First >= 1 and then Pattern'Last <= Max_Index and then Path'First >= 1
-                   and then Path'Last <= Max_Index,
-           Post => Count <= Max_Captures
-                   and then (for all Index in 1 .. Count =>
-                               Within (Captures (Index).Name, Pattern) and then Within (Captures (Index).Value, Path));
+   procedure Find_Captures (Pattern, Path : String; Captures : out Capture_List; Count : out Natural);
 
 end Sparrow.Http.Route_Patterns;

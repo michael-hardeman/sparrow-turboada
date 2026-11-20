@@ -5,7 +5,7 @@
 --  SPARK: no run-time errors, and nothing is written outside Output.
 with Interfaces; use Interfaces;
 
-package Sparrow.Deflate with SPARK_Mode is
+package Sparrow.Deflate is
 
    --  The working memory of one compression, about 200 KiB. Allocate one per task and reuse it: Compress
    --  resets what it needs.
@@ -19,11 +19,7 @@ package Sparrow.Deflate with SPARK_Mode is
       Input  : String;
       Output : in out String;
       Last   : out Natural;
-      Fits   : out Boolean)
-      with Pre  => Input'First >= 1 and then Input'Last < Positive'Last - 512 and then Input'Last >= Input'First - 1
-                   and then Output'First >= 1
-                   and then Output'Last < Positive'Last and then Output'Last >= Output'First - 1,
-           Post => Last in Output'First - 1 .. Output'Last;
+      Fits   : out Boolean);
 
 private
 
@@ -43,10 +39,10 @@ private
    type Symbol_Table is array (Symbol_Index) of Unsigned_16;
 
    type State is limited record
-      Head    : Head_Table   := [others => 0];
-      Chain   : Chain_Table  := [others => 0];
-      Lengths : Symbol_Table := [others => 0];   --  the block's symbols: 0 for a literal, else a match's length
-      Values  : Symbol_Table := [others => 0];   --  the literal's byte, or the match's distance
+      Head    : Head_Table   := (others => 0);
+      Chain   : Chain_Table  := (others => 0);
+      Lengths : Symbol_Table := (others => 0);   --  the block's symbols: 0 for a literal, else a match's length
+      Values  : Symbol_Table := (others => 0);   --  the literal's byte, or the match's distance
    end record;
 
 end Sparrow.Deflate;

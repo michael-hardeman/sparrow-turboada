@@ -11,10 +11,11 @@ DROPPED_ASPECTS = {
     "abstract_state", "initializes", "initial_condition", "refined_state", "refined_global", "refined_depends",
     "refined_post", "relaxed_initialization", "async_readers", "async_writers", "effective_reads",
     "effective_writes", "contract_cases", "pure", "preelaborate", "elaborate_body", "annotate", "no_return",
-    "unreferenced", "inline", "type_invariant", "nonblocking", "side_effects",
+    "unreferenced", "inline", "type_invariant", "nonblocking", "side_effects", "pre", "post",
+    "dynamic_predicate", "static_predicate", "predicate", "pre'class", "post'class",
 }
 DROPPED_PRAGMAS = {"loop_invariant", "loop_variant", "spark_mode", "annotate", "unreferenced", "warnings",
-                   "unreferenced_objects", "assume", "assert_and_cut", "preelaborate", "pure", "elaborate_body"}
+                   "unreferenced_objects", "assume", "assert_and_cut", "assert", "debug", "preelaborate", "pure", "elaborate_body"}
 
 
 def tokens(text):

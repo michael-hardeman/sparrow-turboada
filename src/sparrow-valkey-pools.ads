@@ -25,7 +25,7 @@ private
       entry Borrow (Index : out Positive);
       procedure Give_Back (Index : Positive);
    private
-      Lent      : Lent_Array (1 .. Size) := [others => False];
+      Lent      : Lent_Array (1 .. Size) := (others => False);
       Available : Natural := Size;
    end Lender;
 

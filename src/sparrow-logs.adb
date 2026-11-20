@@ -62,12 +62,12 @@ package body Sparrow.Logs is
 
    Hex : constant String := "0123456789abcdef";
 
-   procedure Put (Into : in out String; Last : in out Natural; Part : String) with Inline is begin
+   procedure Put (Into : in out String; Last : in out Natural; Part : String) is begin
       Into (Last + 1 .. Last + Part'Length) := Part;
       Last := Last + Part'Length;
    end Put;
 
-   procedure Put (Into : in out String; Last : in out Natural; Symbol : Character) with Inline is begin
+   procedure Put (Into : in out String; Last : in out Natural; Symbol : Character) is begin
       Last := Last + 1;
       Into (Last) := Symbol;
    end Put;
@@ -131,7 +131,7 @@ package body Sparrow.Logs is
      (case At_Level is when Debug => "debug", when Info => "info", when Warning => "warning", when Error => "error");
 
    Level_Columns : constant array (Level) of String (1 .. 8) :=
-     [Debug => "DEBUG   ", Info => "INFO    ", Warning => "WARNING ", Error => "ERROR   "];
+     (Debug => "DEBUG   ", Info => "INFO    ", Warning => "WARNING ", Error => "ERROR   ");
 
    --  The timestamp, from a per-task copy of all but its milliseconds, remade once a second.
    Cached_Second : Long_Long_Integer := Long_Long_Integer'First with Thread_Local_Storage;
@@ -153,8 +153,8 @@ package body Sparrow.Logs is
          Cached_Head   := Times.Rfc3339 (Times.Unix_Microseconds (Second) * 1_000_000) (1 .. 20);
          Cached_Second := Second;
       end if;
-      return Cached_Head & [Character'Val (48 + Millis / 100), Character'Val (48 + Millis / 10 mod 10),
-                            Character'Val (48 + Millis mod 10), 'Z'];
+      return Cached_Head & (Character'Val (48 + Millis / 100), Character'Val (48 + Millis / 10 mod 10),
+                            Character'Val (48 + Millis mod 10), 'Z');
    end Timestamp;
 
    procedure Format_Into
@@ -625,11 +625,10 @@ package body Sparrow.Logs is
    type Last_Flush is new Ada.Finalization.Limited_Controlled with null record;
    overriding procedure Finalize (This : in out Last_Flush);
    overriding procedure Finalize (This : in out Last_Flush) is
-      pragma Unreferenced (This);
    begin
       Flush;
    end Finalize;
-   At_The_End : Last_Flush with Unreferenced;
+   At_The_End : Last_Flush;
 
    procedure Write_Out (Line : String; Urgent : Boolean) is begin
       if not Buffered then

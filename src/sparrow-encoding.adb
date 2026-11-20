@@ -1,6 +1,6 @@
 with Interfaces; use Interfaces;
 
-package body Sparrow.Encoding with SPARK_Mode is
+package body Sparrow.Encoding is
 
    -----------
    -- Slice --
@@ -16,16 +16,13 @@ package body Sparrow.Encoding with SPARK_Mode is
    function Valid_Utf8 (Source : String) return Boolean is
       Next : Natural := 0;   --  offset of the next sequence
 
-      function Byte (Offset : Natural) return Natural is (Character'Pos (Source (Source'First + Offset)))
-         with Pre => Offset < Source'Length;
+      function Byte (Offset : Natural) return Natural is (Character'Pos (Source (Source'First + Offset)));
 
       --  Whether the byte at Offset exists and is a continuation byte (10xxxxxx).
       function Continues (Offset : Natural) return Boolean is
         (Offset < Source'Length and then Byte (Offset) in 16#80# .. 16#BF#);
    begin
       while Next < Source'Length loop
-         pragma Loop_Invariant (Next < Source'Length);
-         pragma Loop_Variant (Increases => Next);
 
          declare
             Lead : constant Natural := Byte (Next);
@@ -81,18 +78,16 @@ package body Sparrow.Encoding with SPARK_Mode is
    ------------------
 
    function From_Unicode (Source : Wide_Wide_String) return UTF8_String is
-      Result : String (1 .. 4 * Source'Length) := [others => ' '];
+      Result : String (1 .. 4 * Source'Length) := (others => ' ');
       Last   : Natural := 0;
 
       procedure Put (Code : Natural)
-         with Pre => Code <= 255 and then Last < Result'Last, Post => Last = Last'Old + 1
       is begin
          Last          := Last + 1;
          Result (Last) := Character'Val (Code);
       end Put;
    begin
       for Index in Source'Range loop
-         pragma Loop_Invariant (Last <= 4 * (Index - Source'First));
          declare
             Raw   : constant Natural := Wide_Wide_Character'Pos (Source (Index));
             Point : constant Natural :=
@@ -126,11 +121,10 @@ package body Sparrow.Encoding with SPARK_Mode is
    --------------------
 
    function Encode_Latin_1 (Source : String) return UTF8_String is
-      Result : String (1 .. 2 * Source'Length) := [others => ' '];
+      Result : String (1 .. 2 * Source'Length) := (others => ' ');
       Last   : Natural := 0;
    begin
       for Index in Source'Range loop
-         pragma Loop_Invariant (Last in Index - Source'First .. 2 * (Index - Source'First));
          declare
             Code : constant Natural := Character'Pos (Source (Index));
          begin
@@ -156,7 +150,7 @@ package body Sparrow.Encoding with SPARK_Mode is
    procedure Decode_Latin_1 (Source : UTF8_String; Into : out String; Last : out Natural; Valid : out Boolean) is
       Next : Integer := Source'First;
    begin
-      Into  := [others => ' '];
+      Into  := (others => ' ');
       Last  := Into'First - 1;
       Valid := False;
       if Source'Last = Integer'Last then
@@ -164,8 +158,6 @@ package body Sparrow.Encoding with SPARK_Mode is
       end if;
 
       while Next <= Source'Last loop
-         pragma Loop_Invariant (Next >= Source'First and then (Last = Into'First - 1 or else Last in Into'Range));
-         pragma Loop_Variant (Increases => Next);
 
          if Last >= Into'Last then
             return;
@@ -200,7 +192,6 @@ package body Sparrow.Encoding with SPARK_Mode is
 
    --  Item, indexed from 1.
    function From_One (Item : String) return String
-      with Post => From_One'Result'First = 1 and then From_One'Result = Item
    is
       Result : constant String (1 .. Item'Length) := Item;
    begin
@@ -208,7 +199,7 @@ package body Sparrow.Encoding with SPARK_Mode is
    end From_One;
 
    function Decimal_Image (Value : Long_Long_Integer) return String is
-      Text      : String (1 .. 20) := [others => '0'];
+      Text      : String (1 .. 20) := (others => '0');
       First     : Positive;
       Magnitude : Unsigned_64 := (if Value < 0 then Unsigned_64 (-(Value + 1)) + 1 else Unsigned_64 (Value));
    begin
@@ -247,7 +238,6 @@ package body Sparrow.Encoding with SPARK_Mode is
       end if;
 
       for Index in First .. Source'Last loop
-         pragma Loop_Invariant (Magnitude <= Limit);
          if Source (Index) not in '0' .. '9' then
             return;
          end if;
@@ -310,10 +300,9 @@ package body Sparrow.Encoding with SPARK_Mode is
             when '0' .. '9' => Character'Pos (Symbol) - Character'Pos ('0'),
             when 'a' .. 'f' => Character'Pos (Symbol) - Character'Pos ('a') + 10,
             when 'A' .. 'F' => Character'Pos (Symbol) - Character'Pos ('A') + 10,
-            when others     => -1)
-         with Post => Hex'Result in -1 .. 15;
+            when others     => -1);
    begin
-      Into  := [others => ' '];
+      Into  := (others => ' ');
       Last  := Into'First - 1;
       Valid := False;
       if Source'Last = Integer'Last then
@@ -321,8 +310,6 @@ package body Sparrow.Encoding with SPARK_Mode is
       end if;
 
       while Next <= Source'Last loop
-         pragma Loop_Invariant (Next >= Source'First and then (Last = Into'First - 1 or else Last in Into'Range));
-         pragma Loop_Variant (Increases => Next);
 
          if Last >= Into'Last then
             return;   --  Into is too short
@@ -356,22 +343,17 @@ package body Sparrow.Encoding with SPARK_Mode is
       end if;
 
       while Start <= Query'Last loop
-         pragma Loop_Invariant (Start >= Query'First);
-         pragma Loop_Variant (Increases => Start);
 
          declare
             Stop   : Integer := Start;   --  the '&' ending the pair, or one past the end
             Equals : Integer := 0;       --  the pair's first '=', 0 when it has none
          begin
             while Stop <= Query'Last and then Query (Stop) /= '&' loop
-               pragma Loop_Invariant (Stop >= Start and then (Equals = 0 or else Equals in Start .. Stop - 1));
-               pragma Loop_Variant (Increases => Stop);
                if Equals = 0 and then Query (Stop) = '=' then
                   Equals := Stop;
                end if;
                Stop := Stop + 1;
             end loop;
-            pragma Assert (Stop <= Query'Last + 1);
 
             if Equals = 0 then
                if Stop > Start and then Query (Start .. Stop - 1) = Name then

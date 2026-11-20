@@ -161,8 +161,8 @@ private package Sparrow.Http.Delivery is
    type Lane_Pipe_Array is array (1 .. Max_Lanes) of Pipe_Access with Atomic_Components;
 
    type Lane_Record is limited record
-      Streams : Lane_Stream_Array := [others => 0];
-      Pipes   : Lane_Pipe_Array := [others => null];
+      Streams : Lane_Stream_Array := (others => 0);
+      Pipes   : Lane_Pipe_Array := (others => null);
    end record;
 
    type Lane_Access is access Lane_Record;

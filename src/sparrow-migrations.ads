@@ -6,7 +6,7 @@
 --        Migrations.Step (2, "ALTER TABLE todos ADD COLUMN done INTEGER NOT NULL DEFAULT 0")];
 --
 --  Never change a step once it has run anywhere: add a new one.
-package Sparrow.Migrations with SPARK_Mode => Off is
+package Sparrow.Migrations is
 
    type Migration_Step is private;
    type Step_List is array (Positive range <>) of Migration_Step;
@@ -31,6 +31,6 @@ private
       Sql     : Text_Access;
    end record;
 
-   No_Steps : constant Step_List (1 .. 0) := [others => <>];
+   No_Steps : constant Step_List (1 .. 0) := (others => <>);
 
 end Sparrow.Migrations;

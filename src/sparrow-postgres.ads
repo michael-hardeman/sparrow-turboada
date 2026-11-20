@@ -28,12 +28,10 @@ with Sparrow.Times; use Sparrow.Times;
 private with System;
 
 --  GNAT 13 does not know Exceptional_Cases (it only matters to SPARK callers): keep its builds quiet.
-pragma Warnings (Off, """Exceptional_Cases"" is not a valid aspect identifier");
 
 --  Server is the database as proved callers see it: everything libpq sends and receives on the connections.
 --  It is external (another program changes it) and synchronized (each task uses its own connection).
 package Sparrow.Postgres
-  with SPARK_Mode, Abstract_State => (Server with Synchronous, External), Initializes => Server
 is
 
    Connection_Error : exception;
@@ -56,7 +54,7 @@ is
 
    type Type_Oid_Array is array (Positive range <>) of Type_Oid;
 
-   No_Parameters : constant Type_Oid_Array (1 .. 0) := [others => 0];
+   No_Parameters : constant Type_Oid_Array (1 .. 0) := (others => 0);
 
    subtype Parameter_Total is Natural range 0 .. 2 ** 16 - 1;
 
@@ -79,8 +77,7 @@ is
       Parameter_Count => Parameter_Types'Length,
       Name            => Name,
       Text            => Text,
-      Parameter_Types => Parameter_Types)
-      with Pre => Name'Length > 0 and then Text'Length > 0 and then Parameter_Types'Length <= Parameter_Total'Last;
+      Parameter_Types => Parameter_Types);
 
    type Statement_Access is access constant Statement;
    type Statement_List is array (Positive range <>) of Statement_Access;
@@ -122,28 +119,23 @@ is
    --  require_auth in the URL to choose otherwise); and with sslmode=verify-full and no sslrootcert, the
    --  operating system's trusted roots are used rather than ~/.postgresql/root.crt. sslmode defaults to prefer,
    --  as in libpq: use verify-full across any network that is not yours.
-   procedure Connect (This : in out Connection; Url : String)
-      with Global            => (In_Out => Server),
-           Exceptional_Cases => (Connection_Error => True);
+   procedure Connect (This : in out Connection; Url : String);
 
-   procedure Disconnect (This : in out Connection) with Global => (In_Out => Server);
+   procedure Disconnect (This : in out Connection);
 
    function Is_Connected (This : Connection) return Boolean;
 
    --  Parse a named statement on this connection and wait for it.
-   procedure Prepare (This : in out Connection; Query : Statement)
-      with Global => (In_Out => Server), Exceptional_Cases => (Connection_Error => True);
+   procedure Prepare (This : in out Connection; Query : Statement);
 
-   procedure Prepare (This : in out Connection; Queries : Statement_List)
-      with Global => (In_Out => Server), Exceptional_Cases => (Connection_Error => True);
+   procedure Prepare (This : in out Connection; Queries : Statement_List);
 
    --  Run SQL text as it is (the simple query protocol): schema set-up, migrations, BEGIN/COMMIT. Several
    --  statements may be separated by ';'. The last statement's rows can be read with Field_At until the next
    --  results, as text (read them with Text; cast in SQL: count(*)::text). Never build Sql from request data:
    --  that is what prepared statements and their parameters are for.
    --  Not while a flushed group's results are unread.
-   procedure Run_Script (This : in out Connection; Sql : String; Result : out Statement_Result)
-      with Global => (In_Out => Server), Exceptional_Cases => (Connection_Error => True);
+   procedure Run_Script (This : in out Connection; Sql : String; Result : out Statement_Result);
 
    ---------------------------------------------------------------------------------------------------------------
    --  Building a pipeline: Bind, one Add per parameter in order, Execute; Sync closes a group. A group is one
@@ -170,31 +162,26 @@ is
    procedure Sync (This : in out Connection);
 
    --  Send everything built so far.
-   procedure Flush (This : in out Connection)
-      with Global => (In_Out => Server), Exceptional_Cases => (Connection_Error => True);
+   procedure Flush (This : in out Connection);
 
    procedure Discard_Unsent (This : in out Connection);   --  after a Connection_Error
 
    --  Read one group's replies, up to its ReadyForQuery: one result per Execute, in order. A failed
    --  statement makes Postgres skip the rest of its group; those results stay not Succeeded. Rows of earlier
    --  groups stay readable when Keep_Earlier is set; otherwise they are dropped.
-   procedure Read_Results (This : in out Connection; Results : out Result_Array; Keep_Earlier : Boolean := False)
-      with Global => (In_Out => Server), Exceptional_Cases => (Connection_Error => True);
+   procedure Read_Results (This : in out Connection; Results : out Result_Array; Keep_Earlier : Boolean := False);
 
    --  Sync, Flush and Read_Results for a group of one Execute.
-   procedure Fetch (This : in out Connection; Result : out Statement_Result)
-      with Global => (In_Out => Server), Exceptional_Cases => (Connection_Error => True);
+   procedure Fetch (This : in out Connection; Result : out Statement_Result);
 
    --  The same without exceptions, for proved callers: Sent and Received are False where those raise
    --  Connection_Error, and Last_Failure says why.
-   procedure Try_Flush (This : in out Connection; Sent : out Boolean) with Global => (In_Out => Server);
+   procedure Try_Flush (This : in out Connection; Sent : out Boolean);
    procedure Try_Read_Results
-     (This : in out Connection; Results : out Result_Array; Received : out Boolean; Keep_Earlier : Boolean := False)
-      with Global => (In_Out => Server);
+     (This : in out Connection; Results : out Result_Array; Received : out Boolean; Keep_Earlier : Boolean := False);
 
    --  Why the last Connection_Error was raised, or the server's message for the last statement that failed.
-   function Last_Failure (This : Connection) return String
-      with Post => Last_Failure'Result'Length <= 512;
+   function Last_Failure (This : Connection) return String;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Values. All are total: a field outside the result, or one whose bytes do not fit what is asked, reads as
@@ -202,12 +189,11 @@ is
    --  bytea (and the raw bytes of anything else); cast other types in SQL (jsonb::text, uuid::text,
    --  numeric::float8).
 
-   function Field_At (This : Connection; Result : Statement_Result; Row, Column : Positive) return Field with Inline;
+   function Field_At (This : Connection; Result : Statement_Result; Row, Column : Positive) return Field;
 
    --  The position of the column called Name (as the query names it: use AS for expressions); 0 when there is
    --  none.
-   function Column_Of (This : Connection; Result : Statement_Result; Name : String) return Natural
-      with Post => Column_Of'Result <= Result.Column_Count;
+   function Column_Of (This : Connection; Result : Statement_Result; Name : String) return Natural;
 
    --  The name of a column, as the query names it; "" outside the result.
    function Column_Name (This : Connection; Result : Statement_Result; Column : Positive) return String;
@@ -220,8 +206,7 @@ is
    --     for Row in 1 .. Result.Row_Count loop
    --        Show (Integer_Value (Db, Field_At (Db, Result, Row, "id")), Text (Db, Field_At (Db, Result, Row, "name")));
    --     end loop;
-   function Field_At (This : Connection; Result : Statement_Result; Row : Positive; Column : String) return Field
-      with Pre => Column_Of (This, Result, Column) /= 0;
+   function Field_At (This : Connection; Result : Statement_Result; Row : Positive; Column : String) return Field;
 
    function Is_Null (Item : Field) return Boolean;
    function Text (This : Connection; Item : Field) return UTF8_String;
@@ -260,11 +245,10 @@ private
       Bound_Count        : Natural := 0;
       Element_Type       : Type_Oid := 0;                           --  of the array parameter being built
       Elements_Missing   : Natural := 0;
-      Reason             : String (1 .. 512) := [others => ' '];    --  see Last_Failure
+      Reason             : String (1 .. 512) := (others => ' ');    --  see Last_Failure
       Reason_Length      : Natural range 0 .. 512 := 0;
       Described          : Buffer;   --  parameter types the server inferred, by statement name (see Prepare)
-   end record
-   with Type_Invariant => Valid (Connection);
+   end record;
 
    function Valid (This : Connection) return Boolean is
      (Buffers.Valid (This.Outgoing) and then Buffers.Valid (This.Incoming) and then Buffers.Valid (This.Described)

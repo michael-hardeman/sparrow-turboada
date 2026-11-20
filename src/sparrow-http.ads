@@ -8,7 +8,7 @@
 --  through a checked conversion (Sparrow.Encoding.To_UTF8) or a parser that checks (Sparrow.Json.Parse).
 with Sparrow.Times;
 
-package Sparrow.Http with SPARK_Mode is
+package Sparrow.Http is
 
    type Status_Code is range 100 .. 599;
 
@@ -44,8 +44,7 @@ package Sparrow.Http with SPARK_Mode is
    Service_Unavailable     : constant Status_Code := 503;
 
    --  "Not Found" for 404; "Unknown" for a code without a registered phrase.
-   function Reason_Phrase (Status : Status_Code) return String
-      with Post => Reason_Phrase'Result'First = 1 and then Reason_Phrase'Result'Length in 1 .. 40;
+   function Reason_Phrase (Status : Status_Code) return String;
 
    type Method is (Get, Head, Post, Put, Patch, Delete, Options, Other);
 
@@ -99,11 +98,11 @@ private
    subtype Request_Id_Text is String (1 .. 64);
 
    type Trace_Context is record
-      Trace_Id   : String (1 .. 32) := [others => '0'];   --  lower-case hex; all zeros: none
-      Span_Id    : String (1 .. 16) := [others => '0'];
-      Parent_Id  : String (1 .. 16) := [others => '0'];   --  all zeros: the request started the trace
+      Trace_Id   : String (1 .. 32) := (others => '0');   --  lower-case hex; all zeros: none
+      Span_Id    : String (1 .. 16) := (others => '0');
+      Parent_Id  : String (1 .. 16) := (others => '0');   --  all zeros: the request started the trace
       Sampled    : Boolean := False;                      --  the caller's sampled flag, passed on
-      Id         : Request_Id_Text := [others => ' '];
+      Id         : Request_Id_Text := (others => ' ');
       Id_Length  : Natural range 0 .. Request_Id_Text'Length := 0;
    end record;
 

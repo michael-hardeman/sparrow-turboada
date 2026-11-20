@@ -1,4 +1,4 @@
-package body Sparrow.Gzip with SPARK_Mode is
+package body Sparrow.Gzip is
 
    type Crc_Table is array (Unsigned_8) of Unsigned_32;
 
@@ -57,15 +57,13 @@ package body Sparrow.Gzip with SPARK_Mode is
            & Character'Val (0) & Character'Val (0) & Character'Val (0) & Character'Val (0)   --  no time
            & Character'Val (0) & Character'Val (255);                  --  no flags; unknown system
          if Padding > 0 then
-            Output (Head + 10 .. Head + 9 + Padding) := [others => 'x'];
+            Output (Head + 10 .. Head + 9 + Padding) := (others => 'x');
             Output (Head + 10 + Padding) := Character'Val (0);
          end if;
          Deflate.Compress (Work, Input, Output (Head + Head_Length .. Tail - 1), Data_Last, Fits);
          if not Fits then
             return;
          end if;
-         pragma Assert (Data_Last <= Tail - 1 and then Data_Last + 8 <= Output'Last);
-         pragma Assert (Data_Last >= Output'First - 1);
          declare
             Check : constant Unsigned_32 := Crc_32 (Input);
             Size  : constant Unsigned_32 := Unsigned_32 (Input'Length mod 2 ** 32);

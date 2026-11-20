@@ -1,4 +1,4 @@
-package body Sparrow.Http.Requests with SPARK_Mode is
+package body Sparrow.Http.Requests is
 
    use type Parser.Parse_Outcome;
 
@@ -69,14 +69,10 @@ package body Sparrow.Http.Requests with SPARK_Mode is
          return False;
       end if;
       while First <= Source'Last loop
-         pragma Loop_Invariant (First >= Source'First);
-         pragma Loop_Variant (Increases => First);
          declare
             Last : Natural := First;
          begin
             while Last <= Source'Last and then Source (Last) /= '&' loop
-               pragma Loop_Invariant (Last >= First);
-               pragma Loop_Variant (Increases => Last);
                Last := Last + 1;
             end loop;
             declare
@@ -153,11 +149,7 @@ package body Sparrow.Http.Requests with SPARK_Mode is
          return "";
       end if;
       while First <= Source'Last loop
-         pragma Loop_Invariant (First >= Source'First);
-         pragma Loop_Variant (Increases => First);
          while First <= Source'Last and then Source (First) = ' ' loop
-            pragma Loop_Invariant (First >= First'Loop_Entry);
-            pragma Loop_Variant (Increases => First);
             First := First + 1;
          end loop;
          exit when First > Source'Last;
@@ -165,8 +157,6 @@ package body Sparrow.Http.Requests with SPARK_Mode is
             Last : Natural := First;
          begin
             while Last <= Source'Last and then Source (Last) /= ';' loop
-               pragma Loop_Invariant (Last >= First);
-               pragma Loop_Variant (Increases => Last);
                Last := Last + 1;
             end loop;
             if Last - First > Name'Length and then Source (First .. First + Name'Length - 1) = Name
@@ -249,7 +239,7 @@ package body Sparrow.Http.Requests with SPARK_Mode is
    procedure Add_Parameter (This : in out Request; Name : String; Value : Span) is begin
       if This.Parameter_Total < Max_Parameters and then Name'Length <= Parameter_Name'Length then
          This.Parameter_Total := This.Parameter_Total + 1;
-         This.Parameters (This.Parameter_Total) := (Name => [others => ' '], Name_Length => Name'Length,
+         This.Parameters (This.Parameter_Total) := (Name => (others => ' '), Name_Length => Name'Length,
                                                      Value => Value);
          This.Parameters (This.Parameter_Total).Name (1 .. Name'Length) := Name;
       end if;
@@ -277,7 +267,6 @@ package body Sparrow.Http.Requests with SPARK_Mode is
    --  JSON bodies
 
    function Json_Body (This : Request; Options : Json.Parse_Options := Json.Default_Options) return Json.Document
-     with SPARK_Mode => Off
    is
       use type Json.Node_Count;
       Source : constant String := Content (This);

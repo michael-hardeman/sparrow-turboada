@@ -1,12 +1,11 @@
-package body Sparrow.Chunked with SPARK_Mode is
+package body Sparrow.Chunked is
 
    function Hex_Value (Symbol : Character) return Natural is
      (case Symbol is
          when '0' .. '9' => Character'Pos (Symbol) - Character'Pos ('0'),
          when 'a' .. 'f' => Character'Pos (Symbol) - Character'Pos ('a') + 10,
          when 'A' .. 'F' => Character'Pos (Symbol) - Character'Pos ('A') + 10,
-         when others     => 0)
-     with Post => Hex_Value'Result <= 15;
+         when others     => 0);
 
    procedure Decode (This : in out Decoder; Received : String; Consumed : out Natural; Content : out Span) is
       Position : Positive;   --  the next byte to look at
@@ -23,8 +22,6 @@ package body Sparrow.Chunked with SPARK_Mode is
       end if;
       Position := Received'First;
       loop
-         pragma Loop_Invariant (Valid (This) and then Position in Received'Range and then Length (Content) = 0);
-         pragma Loop_Variant (Increases => Position);
 
          if This.State = Data then
             declare

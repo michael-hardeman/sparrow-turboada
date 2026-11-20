@@ -1,13 +1,9 @@
-package body Sparrow.Valkey_Protocol with SPARK_Mode is
+package body Sparrow.Valkey_Protocol is
 
-   CRLF : constant String := [ASCII.CR, ASCII.LF];
+   CRLF : constant String := (ASCII.CR, ASCII.LF);
 
    --  The CR of the first CRLF at or after From; 0 when there is none.
    function Line_End (Data : String; From : Positive) return Natural
-      with Pre  => Data'Last < Positive'Last - 2 and then From >= Data'First,
-           Post => Line_End'Result = 0
-                   or else (Line_End'Result in From .. Data'Last - 1 and then Data (Line_End'Result) = ASCII.CR
-                            and then Data (Line_End'Result + 1) = ASCII.LF)
    is begin
       if From > Data'Last then
          return 0;
@@ -29,7 +25,6 @@ package body Sparrow.Valkey_Protocol with SPARK_Mode is
 
    --  An optional '-' then 1 to 18 digits.
    function Number_Of (Text : String) return Parsed_Number
-      with Pre => Text'First >= 1 and then Text'Last < Positive'Last
    is
       Negative : constant Boolean := Text'Length > 0 and then Text (Text'First) = '-';
       First    : constant Natural := (if Negative then Text'First + 1 else Text'First);
@@ -39,7 +34,6 @@ package body Sparrow.Valkey_Protocol with SPARK_Mode is
          return (Valid => False);
       end if;
       for Index in First .. Text'Last loop
-         pragma Loop_Invariant (Value >= 0);
          if Text (Index) not in '0' .. '9' or else Value > (Long_Long_Integer'Last - 9) / 10 then
             return (Valid => False);
          end if;
@@ -120,9 +114,6 @@ package body Sparrow.Valkey_Protocol with SPARK_Mode is
          return (Outcome => Waiting);
       end if;
       loop
-         pragma Loop_Invariant (Position in Data'Range and then Pending in 1 .. Max_Elements + 1
-                                and then Total in 0 .. Max_Elements);
-         pragma Loop_Variant (Increases => Position);
          declare
             Item : constant Element := Element_At (Data, Position);
          begin

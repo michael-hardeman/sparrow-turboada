@@ -643,7 +643,7 @@ package body Sparrow.Client is
             Result (Last) := Symbol;
          else
             Result (Last + 1 .. Last + 3) :=
-              ['%', Hex (Character'Pos (Symbol) / 16 + 1), Hex (Character'Pos (Symbol) mod 16 + 1)];
+              ('%', Hex (Character'Pos (Symbol) / 16 + 1), Hex (Character'Pos (Symbol) mod 16 + 1));
             Last := Last + 3;
          end if;
       end loop;

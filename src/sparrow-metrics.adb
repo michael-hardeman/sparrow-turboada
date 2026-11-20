@@ -1,6 +1,6 @@
 with System.Atomic_Operations.Integer_Arithmetic;
 
-package body Sparrow.Metrics with SPARK_Mode => Off is
+package body Sparrow.Metrics is
 
    use Sparrow.Buffers;
 
@@ -28,7 +28,7 @@ package body Sparrow.Metrics with SPARK_Mode => Off is
    --  reader that takes the total first sees whole entries.
    Families     : array (1 .. Max_Families) of Family;
    Series_Table : array (1 .. Max_Series) of Series;
-   Cells        : array (1 .. Max_Cells) of aliased Cell := [others => 0];
+   Cells        : array (1 .. Max_Cells) of aliased Cell := (others => 0);
 
    Family_Total : Natural := 0 with Atomic;
    Series_Total : Natural := 0 with Atomic;
@@ -166,7 +166,7 @@ package body Sparrow.Metrics with SPARK_Mode => Off is
       Help   : String;
       Kind   : Metric_Kind;
       Set    : Labels;
-      Bounds : Bucket_Bounds := [1 .. 0 => 0.0]) return Positive
+      Bounds : Bucket_Bounds := (1 .. 0 => 0.0)) return Positive
    is
       First   : Positive;
       Of_Name : Positive;

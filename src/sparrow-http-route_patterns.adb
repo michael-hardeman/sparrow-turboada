@@ -1,23 +1,18 @@
-package body Sparrow.Http.Route_Patterns with SPARK_Mode is
+package body Sparrow.Http.Route_Patterns is
 
    --  The segment of Text starting at First: its last position, before the next '/' or the end.
    function Segment_End (Text : String; First : Positive) return Natural
-      with Pre  => First >= Text'First and then Text'Last <= Max_Index and then First <= Text'Last + 1,
-           Post => Segment_End'Result in First - 1 .. Text'Last
-                   and then (Segment_End'Result = Text'Last or else Text (Segment_End'Result + 1) = '/')
    is
       Last : Natural := First - 1;
    begin
       while Last < Text'Last and then Text (Last + 1) /= '/' loop
-         pragma Loop_Invariant (Last in First - 1 .. Text'Last - 1);
-         pragma Loop_Variant (Increases => Last);
          Last := Last + 1;
       end loop;
       return Last;
    end Segment_End;
 
    function Check (Pattern : String) return Problem is
-      Names : array (1 .. Max_Captures) of Span := [others => Empty];
+      Names : array (1 .. Max_Captures) of Span := (others => Empty);
       Count : Natural := 0;
       First : Positive;
       Last  : Natural;
@@ -27,9 +22,6 @@ package body Sparrow.Http.Route_Patterns with SPARK_Mode is
       end if;
       First := Pattern'First + 1;
       while First <= Pattern'Last loop
-         pragma Loop_Invariant (First > Pattern'First and then Count <= Max_Captures
-                                and then (for all Index in 1 .. Count => Within (Names (Index), Pattern)));
-         pragma Loop_Variant (Increases => First);
          Last := Segment_End (Pattern, First);
          if Last >= First and then Pattern (First) in ':' | '*' then
             if Last = First or else Last - First > 32 then
@@ -59,8 +51,6 @@ package body Sparrow.Http.Route_Patterns with SPARK_Mode is
       Path_Last     : Natural;
    begin
       loop
-         pragma Loop_Invariant (Pattern_First >= Pattern'First and then Path_First >= Path'First);
-         pragma Loop_Variant (Increases => Pattern_First);
          --  Both are at a '/' here.
          if Pattern_First > Pattern'Last or else Path_First > Path'Last then
             return Pattern_First > Pattern'Last and then Path_First > Path'Last;
@@ -90,15 +80,9 @@ package body Sparrow.Http.Route_Patterns with SPARK_Mode is
       Pattern_Last  : Natural;
       Path_Last     : Natural;
    begin
-      Captures := [others => (Name => Empty, Value => Empty)];
+      Captures := (others => (Name => Empty, Value => Empty));
       Count    := 0;
       while Pattern_First <= Pattern'Last and then Path_First <= Path'Last loop
-         pragma Loop_Invariant (Pattern_First >= Pattern'First and then Path_First >= Path'First
-                                and then Count <= Max_Captures
-                                and then (for all Index in 1 .. Count =>
-                                            Within (Captures (Index).Name, Pattern)
-                                            and then Within (Captures (Index).Value, Path)));
-         pragma Loop_Variant (Increases => Pattern_First);
          Pattern_Last := Segment_End (Pattern, Pattern_First + 1);
          Path_Last    := Segment_End (Path, Path_First + 1);
          if Pattern_Last >= Pattern_First + 1 and then Pattern (Pattern_First + 1) in ':' | '*' then

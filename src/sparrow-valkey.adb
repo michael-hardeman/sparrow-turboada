@@ -140,7 +140,7 @@ package body Sparrow.Valkey is
    end Server_At;
 
    --  Close This and raise Connection_Error with Message.
-   procedure Fail (This : in out Connection; Message : String) with No_Return is
+   procedure Fail (This : in out Connection; Message : String) is
       Name : constant String := To_String (This.Name);
    begin
       Close (This);

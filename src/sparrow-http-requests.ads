@@ -8,7 +8,7 @@ with Sparrow.Encoding; use Sparrow.Encoding;
 with Sparrow.Json;
 with Sparrow.Times;
 
-package Sparrow.Http.Requests with SPARK_Mode is
+package Sparrow.Http.Requests is
 
    type Request is limited private;
 
@@ -43,8 +43,7 @@ package Sparrow.Http.Requests with SPARK_Mode is
    --        Responses.Send (Response, Bad_Request, "the body is not JSON");
    --        return;
    --     end if;
-   function Json_Body (This : Request; Options : Json.Parse_Options := Json.Default_Options) return Json.Document
-      with SPARK_Mode => Off;
+   function Json_Body (This : Request; Options : Json.Parse_Options := Json.Default_Options) return Json.Document;
 
    --  What a route pattern's ":name" (or "*name") matched, percent-decoded.
    function Parameter (This : Request; Name : String) return String;
@@ -92,16 +91,13 @@ package Sparrow.Http.Requests with SPARK_Mode is
    --  Make This the request whose bytes are Bytes (head and body): This takes the buffer, Bytes is left empty.
    --  Valid is False when Bytes does not hold exactly one complete request; a chunked one comes decoded,
    --  every byte after the head being body.
-   procedure Load (This : in out Request; Bytes : in out Buffer; Valid : out Boolean)
-      with Pre => Sparrow.Buffers.Valid (Bytes);
+   procedure Load (This : in out Request; Bytes : in out Buffer; Valid : out Boolean);
 
    --  The same with only the head, for a request whose body is streamed.
-   procedure Load_Head (This : in out Request; Bytes : in out Buffer; Valid : out Boolean)
-      with Pre => Sparrow.Buffers.Valid (Bytes);
+   procedure Load_Head (This : in out Request; Bytes : in out Buffer; Valid : out Boolean);
 
    --  Record the client's address (at most 45 characters: the longest IPv6 text).
-   procedure Set_Client_Address (This : in out Request; Address : String)
-      with Pre => Address'Length <= 45;
+   procedure Set_Client_Address (This : in out Request; Address : String);
 
    --  Mark a request without a body as one whose (empty) body is streamed.
    procedure Set_Streamed (This : in out Request);
@@ -112,16 +108,16 @@ package Sparrow.Http.Requests with SPARK_Mode is
    function Path_First (This : Request) return Positive;
 
    --  Whether This holds no storage.
-   function Is_Empty (This : Request) return Boolean with Ghost;
+   function Is_Empty (This : Request) return Boolean;
 
-   procedure Free (This : in out Request) with Post => Is_Empty (This);
+   procedure Free (This : in out Request);
 
 private
 
    subtype Parameter_Name is String (1 .. 32);
 
    type Captured is record
-      Name        : Parameter_Name := [others => ' '];
+      Name        : Parameter_Name := (others => ' ');
       Name_Length : Natural range 0 .. 32 := 0;
       Value       : Span;                     --  inside Bytes, still encoded
    end record;
@@ -135,7 +131,7 @@ private
       Parameter_Total : Natural range 0 .. Max_Parameters := 0;
       Called          : Call_Context;
       Streamed        : Boolean := False;
-      Client          : String (1 .. 45) := [others => ' '];
+      Client          : String (1 .. 45) := (others => ' ');
       Client_Length   : Natural range 0 .. 45 := 0;
    end record;
    function Client_Address (This : Request) return String is (This.Client (1 .. This.Client_Length));

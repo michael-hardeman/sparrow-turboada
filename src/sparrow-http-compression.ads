@@ -21,7 +21,7 @@
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 
-package Sparrow.Http.Compression with SPARK_Mode is
+package Sparrow.Http.Compression is
 
    Minimum_Length : constant := 1024;   --  smaller bodies gain too little to be worth the time
 
@@ -33,7 +33,6 @@ package Sparrow.Http.Compression with SPARK_Mode is
    function Compressible (Media_Type : String) return Boolean;
 
    --  Compress Response for Request if all of the above hold; otherwise leave it as it is.
-   procedure Apply (Request : Requests.Request; Response : in out Responses.Response)
-      with SPARK_Mode => Off;
+   procedure Apply (Request : Requests.Request; Response : in out Responses.Response);
 
 end Sparrow.Http.Compression;

@@ -6,7 +6,7 @@
 --  SPARK: no run-time errors, and every span returned lies inside the text.
 with Sparrow.Encoding; use Sparrow.Encoding;
 
-package Sparrow.Http.Session_Envelope with SPARK_Mode is
+package Sparrow.Http.Session_Envelope is
 
    Token_Length : constant := 24;
 
@@ -19,15 +19,9 @@ package Sparrow.Http.Session_Envelope with SPARK_Mode is
       Issued : out Long_Long_Integer;
       Token  : out Span;
       Next   : out Positive;
-      Valid  : out Boolean)
-      with Pre  => Text'First >= 1 and then Text'Last <= Max_Index,
-           Post => (if Valid then Issued >= 0 and then Within (Token, Text) and then Length (Token) = Token_Length
-                                  and then Next in Text'First .. Text'Last + 1);
+      Valid  : out Boolean);
 
    --  The "length:bytes" field at Position, and Position past it.
-   procedure Read_Field (Text : String; Position : in out Positive; Field : out Span; Valid : out Boolean)
-      with Pre  => Text'Last <= Max_Index and then Position in Text'First .. Text'Last,
-           Post => (if Valid then Within (Field, Text) and then Position > Position'Old
-                                  and then Position <= Text'Last + 1);
+   procedure Read_Field (Text : String; Position : in out Positive; Field : out Span; Valid : out Boolean);
 
 end Sparrow.Http.Session_Envelope;

@@ -132,8 +132,8 @@ package Sparrow.Http.Sessions is
 private
 
    type Store is tagged record
-      Key         : Sparrow.Crypto.Ciphers.Key_Bytes := [others => ASCII.NUL];
-      Old_Key     : Sparrow.Crypto.Ciphers.Key_Bytes := [others => ASCII.NUL];
+      Key         : Sparrow.Crypto.Ciphers.Key_Bytes := (others => ASCII.NUL);
+      Old_Key     : Sparrow.Crypto.Ciphers.Key_Bytes := (others => ASCII.NUL);
       Has_Old_Key : Boolean := False;
       Table       : Session_Table_Access;   --  null: a Cookie_Store
       Cookie_Name : Sparrow.Buffers.String_Access;
@@ -148,12 +148,12 @@ private
 
    type Session is record
       Values   : Value_Maps.Map;
-      Token    : String (1 .. 24) := [others => ' '];   --  the CSRF token, 18 random bytes in Base64
+      Token    : String (1 .. 24) := (others => ' ');   --  the CSRF token, 18 random bytes in Base64
       Issued   : Long_Long_Integer := 0;                --  Unix seconds when the cookie was last sent
       Changed  : Boolean := True;
-      Id       : Session_Id := [others => ' '];        --  in a table
+      Id       : Session_Id := (others => ' ');        --  in a table
       Has_Id   : Boolean := False;
-      Old_Id   : Session_Id := [others => ' '];        --  to delete when saved: Renew drew a new one
+      Old_Id   : Session_Id := (others => ' ');        --  to delete when saved: Renew drew a new one
       Drop_Old : Boolean := False;
    end record;
 

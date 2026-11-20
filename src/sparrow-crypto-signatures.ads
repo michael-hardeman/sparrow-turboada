@@ -1,5 +1,5 @@
 --  Ed25519 signatures (RFC 8032): for tokens other services verify with only the public key.
-package Sparrow.Crypto.Signatures with SPARK_Mode is
+package Sparrow.Crypto.Signatures is
 
    subtype Private_Key is String (1 .. 32);   --  the seed; draw it with Sparrow.Crypto.Random.Fill
    subtype Public_Key is String (1 .. 32);

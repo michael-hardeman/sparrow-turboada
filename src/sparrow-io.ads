@@ -9,7 +9,6 @@
 --  synchronized (every task may use it: the kernel serializes what it must). The bodies are thin system calls
 --  outside SPARK. Nothing here raises: failures come back as values.
 package Sparrow.IO
-  with SPARK_Mode, Abstract_State => (Kernel with Synchronous, External), Initializes => Kernel
 is
 
    --  A socket or another waitable object of the system: a file descriptor, or a handle on Windows.
@@ -41,9 +40,8 @@ is
    function Succeeded (Result : Error) return Boolean is (Result.Kind = None);
 
    --  The system's description of Result, for the log.
-   function Message (Result : Error) return String
-      with Global => null, Post => Message'Result'Length <= 200;
+   function Message (Result : Error) return String;
 
-   procedure Close (Item : Descriptor) with Global => (In_Out => Kernel);
+   procedure Close (Item : Descriptor);
 
 end Sparrow.IO;

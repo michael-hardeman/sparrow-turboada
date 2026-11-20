@@ -2,7 +2,7 @@ with Interfaces.C; use Interfaces.C;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
-package body Sparrow.Crypto.Hashes with SPARK_Mode => Off is
+package body Sparrow.Crypto.Hashes is
 
    function EVP_Digest
      (Data : Address; Count : size_t; Into : Address; Size : access unsigned; Kind : Address; Engine : Address)

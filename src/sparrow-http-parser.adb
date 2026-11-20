@@ -1,4 +1,4 @@
-package body Sparrow.Http.Parser with SPARK_Mode is
+package body Sparrow.Http.Parser is
 
    function Lower (Symbol : Character) return Character is
      (if Symbol in 'A' .. 'Z' then Character'Val (Character'Pos (Symbol) + 32) else Symbol);
@@ -11,18 +11,13 @@ package body Sparrow.Http.Parser with SPARK_Mode is
 
    --  Whether Token is one of the comma-separated elements of Text, compared without case.
    function Contains_Token (Text : String; Token : String) return Boolean
-      with Pre => Text'Last < Positive'Last
    is
       First : Integer := Text'First;
       Last  : Natural;
    begin
       while First <= Text'Last loop
-         pragma Loop_Invariant (First >= Text'First);
-         pragma Loop_Variant (Increases => First);
          Last := First;
          while Last <= Text'Last and then Text (Last) /= ',' loop
-            pragma Loop_Invariant (Last in First .. Text'Last);
-            pragma Loop_Variant (Increases => Last);
             Last := Last + 1;
          end loop;
 
@@ -31,13 +26,9 @@ package body Sparrow.Http.Parser with SPARK_Mode is
             Element_Last  : Natural := Last - 1;
          begin
             while Element_First <= Element_Last and then Text (Element_First) in ' ' | ASCII.HT loop
-               pragma Loop_Invariant (Element_First in First .. Element_Last);
-               pragma Loop_Variant (Increases => Element_First);
                Element_First := Element_First + 1;
             end loop;
             while Element_Last >= Element_First and then Text (Element_Last) in ' ' | ASCII.HT loop
-               pragma Loop_Invariant (Element_Last in Element_First .. Last - 1);
-               pragma Loop_Variant (Decreases => Element_Last);
                Element_Last := Element_Last - 1;
             end loop;
             if Same_Name (Text (Element_First .. Element_Last), Token) then
@@ -52,14 +43,10 @@ package body Sparrow.Http.Parser with SPARK_Mode is
 
    --  The position of the first Symbol in Text (From .. Before - 1), or Before.
    function Find (Text : String; Symbol : Character; From, Before : Positive) return Positive
-      with Pre  => From >= Text'First and then From <= Before and then Before - 1 <= Text'Last,
-           Post => Find'Result in From .. Before and then (Find'Result = Before or else Text (Find'Result) = Symbol)
    is
       Position : Positive := From;
    begin
       while Position < Before and then Text (Position) /= Symbol loop
-         pragma Loop_Invariant (Position in From .. Before - 1);
-         pragma Loop_Variant (Increases => Position);
          Position := Position + 1;
       end loop;
       return Position;
@@ -97,7 +84,6 @@ package body Sparrow.Http.Parser with SPARK_Mode is
       end if;
 
       for Symbol of Text loop
-         pragma Loop_Invariant (Value <= Limit);
          if Value > (Body_Size'Last - 9) / 10 then
             return (Valid => False, Status => Payload_Too_Large);
          end if;
@@ -139,7 +125,6 @@ package body Sparrow.Http.Parser with SPARK_Mode is
    begin
       if Request'Length >= 4 and then Search_Last >= Request'First + 3 then
          for Position in Request'First .. Search_Last - 3 loop
-            pragma Loop_Invariant (Head_End = 0);
             if Request (Position .. Position + 3) = CRLF & CRLF then
                Head_End := Position + 3;
                exit;
@@ -151,7 +136,6 @@ package body Sparrow.Http.Parser with SPARK_Mode is
          return (if Request'Length >= Within_Limits.Max_Head_Length then Invalid (Header_Fields_Too_Large)
                  else (Outcome => Incomplete));
       end if;
-      pragma Assert (Head_End in Request'First + 3 .. Request'Last);
 
       --  A bare LF anywhere in the head: a line break some other parser on the path may read differently.
       for Position in Request'First .. Head_End loop
@@ -202,7 +186,7 @@ package body Sparrow.Http.Parser with SPARK_Mode is
                  Verb_Text    => (Request'First, First_Space - 1),
                  Path         => (First_Space + 1, Question - 1),
                  Query        => Query,
-                 Headers      => [others => (Name => (1, 0), Value => (1, 0))],
+                 Headers      => (others => (Name => (1, 0), Value => (1, 0))),
                  Header_Total => 0,
                  Head_Length  => Head_End - Request'First + 1,
                  Body_Length  => 0,
@@ -212,8 +196,6 @@ package body Sparrow.Http.Parser with SPARK_Mode is
       --  header lines, up to the blank one
       Line_First := Line_End + 2;
       while Line_First < Head_End - 1 loop
-         pragma Loop_Invariant (Line_First > Request'First and then Consistent (Result, Request));
-         pragma Loop_Variant (Increases => Line_First);
 
          declare
             Next_Line_End : constant Positive := Find (Request, ASCII.CR, Line_First, Head_End);
@@ -232,13 +214,9 @@ package body Sparrow.Http.Parser with SPARK_Mode is
             Value_First := Colon + 1;
             Value_Last  := Next_Line_End - 1;
             while Value_First <= Value_Last and then Request (Value_First) in ' ' | ASCII.HT loop
-               pragma Loop_Invariant (Value_First in Colon + 1 .. Value_Last);
-               pragma Loop_Variant (Increases => Value_First);
                Value_First := Value_First + 1;
             end loop;
             while Value_Last >= Value_First and then Request (Value_Last) in ' ' | ASCII.HT loop
-               pragma Loop_Invariant (Value_Last in Value_First .. Next_Line_End - 1);
-               pragma Loop_Variant (Decreases => Value_Last);
                Value_Last := Value_Last - 1;
             end loop;
 

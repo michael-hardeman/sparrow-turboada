@@ -115,7 +115,7 @@ package body Sparrow.Crypto.Public_Keys is
             end if;
          when EVP_PKEY_EC =>
             declare
-               Group  : aliased char_array (1 .. 32) := [others => nul];
+               Group  : aliased char_array (1 .. 32) := (others => nul);
                Length : aliased size_t := 0;
             begin
                if EVP_PKEY_get_utf8_string_param (Handle, To_C ("group"), Group'Address, Group'Length,
@@ -197,11 +197,11 @@ package body Sparrow.Crypto.Public_Keys is
       end if;
       return Public_From
         (From_Data ("RSA",
-                    [(Key => N_Name'Address, Data_Type => OSSL_PARAM_UNSIGNED_INTEGER, Data => N'Address,
+                    ((Key => N_Name'Address, Data_Type => OSSL_PARAM_UNSIGNED_INTEGER, Data => N'Address,
                       Data_Size => N'Length, others => <>),
                      (Key => E_Name'Address, Data_Type => OSSL_PARAM_UNSIGNED_INTEGER, Data => E'Address,
                       Data_Size => E'Length, others => <>),
-                     (others => <>)]));
+                     (others => <>))));
    end Rsa_Key;
 
    function Ec_P256_Key (X, Y : String) return Public_Key is
@@ -215,11 +215,11 @@ package body Sparrow.Crypto.Public_Keys is
       end if;
       return Public_From
         (From_Data ("EC",
-                    [(Key => Group_Name'Address, Data_Type => OSSL_PARAM_UTF8_STRING, Data => Group'Address,
+                    ((Key => Group_Name'Address, Data_Type => OSSL_PARAM_UTF8_STRING, Data => Group'Address,
                       Data_Size => Group'Length - 1, others => <>),
                      (Key => Point_Name'Address, Data_Type => OSSL_PARAM_OCTET_STRING, Data => Point'Address,
                       Data_Size => Point'Length, others => <>),
-                     (others => <>)]));
+                     (others => <>))));
    end Ec_P256_Key;
 
    function Ed25519_Key (X : String) return Public_Key is

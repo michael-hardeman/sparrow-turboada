@@ -43,14 +43,10 @@ package body Sparrow.IO.Posix is
       then
          return False;
       end if;
-      pragma Warnings (Off, "condition is always*");   --  on Linux there is no such option
-      pragma Warnings (Off, "if statement has no effect");
       if SO_NOSIGPIPE /= 0 and then C_Setsockopt (File, SOL_SOCKET, SO_NOSIGPIPE, Enabled'Address, int'Size / 8) < 0
       then
          null;   --  a pipe has no such option; and SIGPIPE is ignored process-wide as well
       end if;
-      pragma Warnings (On, "if statement has no effect");
-      pragma Warnings (On, "condition is always*");
       return True;
    end Prepare_Descriptor;
 

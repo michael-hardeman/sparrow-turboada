@@ -5,7 +5,7 @@
 with Sparrow.Chunked;
 with Sparrow.Encoding; use Sparrow.Encoding;
 
-package Sparrow.Http.Parser with SPARK_Mode is
+package Sparrow.Http.Parser is
 
    Max_Headers : constant := 64;
 
@@ -66,13 +66,9 @@ package Sparrow.Http.Parser with SPARK_Mode is
    --  Parse the head at the start of Request. Refused as Invalid: a head longer than the limit (431), more
    --  than Max_Headers headers (431), a body longer than both limits (413), a transfer coding other than chunked
    --  (501), both a length and chunked, or anything else malformed (400).
-   function Parse_Head (Request : String; Within_Limits : Limits := Default_Limits) return Request_Head
-      with Pre  => Request'Last < Positive'Last - 4,
-           Post => Consistent (Parse_Head'Result, Request);
+   function Parse_Head (Request : String; Within_Limits : Limits := Default_Limits) return Request_Head;
 
    --  The value of the first header called Name (compared without case); Empty when there is none.
-   function Header_Value (Request : String; Head : Request_Head; Name : String) return Span
-      with Pre  => Head.Outcome = Complete and then Consistent (Head, Request),
-           Post => Within (Header_Value'Result, Request);
+   function Header_Value (Request : String; Head : Request_Head; Name : String) return Span;
 
 end Sparrow.Http.Parser;

@@ -426,7 +426,7 @@ package body Sparrow.Templates is
    end Render_Template;
 
    procedure Render (This : Template; Data : Data_Source'Class; Into : in out Buffer) is
-      Stack : Scope_Stack := [1 => Data.Top, others => 0];
+      Stack : Scope_Stack := (1 => Data.Top, others => 0);
    begin
       Render_Template (This, null, Data, Stack, 1, Into, 0);
    end Render;
@@ -509,7 +509,7 @@ package body Sparrow.Templates is
    begin
       Loaded := 0;
       Failed := 0;
-      Start_Search (Search, Directory, "*" & Extension, [Ordinary_File => True, others => False]);
+      Start_Search (Search, Directory, "*" & Extension, (Ordinary_File => True, others => False));
       while More_Entries (Search) loop
          Get_Next_Entry (Search, Found);
          declare
@@ -547,7 +547,7 @@ package body Sparrow.Templates is
       Found : out Boolean)
    is
       Item  : constant Template_Access := Find (This, Name);
-      Stack : Scope_Stack := [1 => Data.Top, others => 0];
+      Stack : Scope_Stack := (1 => Data.Top, others => 0);
    begin
       Found := Item /= null;
       if Found then

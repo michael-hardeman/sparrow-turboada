@@ -3,7 +3,7 @@ with Interfaces.C; use Interfaces.C;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
-package body Sparrow.Crypto.Key_Derivation with SPARK_Mode => Off is
+package body Sparrow.Crypto.Key_Derivation is
 
    function PKCS5_PBKDF2_HMAC
      (Password : Address; Password_Length : int; Salt : Address; Salt_Length : int; Iterations : int;
@@ -67,8 +67,8 @@ package body Sparrow.Crypto.Key_Derivation with SPARK_Mode => Off is
       Name : aliased constant String := Name_Of (Algorithm);
    begin
       return Derive ("HKDF" & ASCII.NUL,
-                     [Text (Digest_Key, Name), Octets (Key_Key, Secret), Octets (Salt_Key, Salt),
-                      Octets (Info_Key, Info), End_Of_List],
+                     (Text (Digest_Key, Name), Octets (Key_Key, Secret), Octets (Salt_Key, Salt),
+                      Octets (Info_Key, Info), End_Of_List),
                      Length);
    end Hkdf;
 
@@ -108,8 +108,8 @@ package body Sparrow.Crypto.Key_Derivation with SPARK_Mode => Off is
    begin
       --  One thread computes all lanes: more needs OSSL_set_max_threads, and the server has its own workers.
       return Derive ("ARGON2ID" & ASCII.NUL,
-                     [Octets (Pass_Key, Password), Octets (Salt_Key, Salt), Number (Iter_Key, Iterations_Value),
-                      Number (Memcost_Key, Memory_Value), Number (Lanes_Key, Lanes_Value), End_Of_List],
+                     (Octets (Pass_Key, Password), Octets (Salt_Key, Salt), Number (Iter_Key, Iterations_Value),
+                      Number (Memcost_Key, Memory_Value), Number (Lanes_Key, Lanes_Value), End_Of_List),
                      Length);
    end Argon2id;
 

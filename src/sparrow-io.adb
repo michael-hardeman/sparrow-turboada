@@ -2,7 +2,7 @@ with GNAT.OS_Lib;
 with Interfaces.C; use Interfaces.C;
 with Sparrow.IO.Posix;
 
-package body Sparrow.IO with SPARK_Mode => Off, Refined_State => (Kernel => null) is
+package body Sparrow.IO is
 
    -------------
    -- Message --

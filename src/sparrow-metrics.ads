@@ -13,7 +13,7 @@
 --  Values are whole numbers; a histogram keeps its sum to a millionth (a microsecond, for seconds).
 with Sparrow.Buffers;
 
-package Sparrow.Metrics with SPARK_Mode => Off is
+package Sparrow.Metrics is
 
    --  name="value" pairs, joined with "&": Label ("route", "/users/:id") & Label ("status", "2xx").
    type Labels is new String;
@@ -54,7 +54,7 @@ package Sparrow.Metrics with SPARK_Mode => Off is
 
    type Bucket_Bounds is array (Positive range <>) of Long_Float;
 
-   Latency_Bounds : constant Bucket_Bounds := [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0];
+   Latency_Bounds : constant Bucket_Bounds := (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0);
 
    type Histogram is private;
    No_Histogram : constant Histogram;

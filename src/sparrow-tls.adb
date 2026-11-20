@@ -1,7 +1,7 @@
 --  Sparrow.Tls over OpenSSL 3 (or LibreSSL): libssl and libcrypto, through the handful of calls below.
 with Interfaces; use Interfaces;
 with Interfaces.C; use Interfaces.C;
-package body Sparrow.Tls with SPARK_Mode => Off is
+package body Sparrow.Tls is
 
 
    SSL_FILETYPE_PEM               : constant := 1;
@@ -92,9 +92,9 @@ package body Sparrow.Tls with SPARK_Mode => Off is
    --  Why the library's last call on this thread failed, behind What; its error queue is emptied.
    procedure Describe (What : String; Into : out Failure_Text; Length : out Natural) is
       Code   : constant unsigned_long := ERR_Get_Error;
-      Detail : aliased char_array (0 .. 159) := [others => nul];
+      Detail : aliased char_array (0 .. 159) := (others => nul);
    begin
-      Into := [others => ' '];
+      Into := (others => ' ');
       if Code /= 0 then
          ERR_Error_String_N (Code, Detail'Address, Detail'Length);
       end if;
@@ -134,7 +134,6 @@ package body Sparrow.Tls with SPARK_Mode => Off is
       --  A peer that closes the socket without close_notify ends the session like one that sends it. HTTP and
       --  the Postgres protocol both frame their messages, so a cut stream cannot pass for a whole one.
       Options := SSL_CTX_Set_Options (Handle, SSL_OP_IGNORE_UNEXPECTED_EOF);
-      pragma Unreferenced (Ignored, Options);
       return Handle;
    end New_Context;
 
@@ -144,7 +143,7 @@ package body Sparrow.Tls with SPARK_Mode => Off is
 
    --  ALPN (RFC 7301): the server's protocols in order of preference, in the extension's form.
    Server_Protocols : aliased constant char_array :=
-     [char'Val (2), 'h', '2', char'Val (8), 'h', 't', 't', 'p', '/', '1', '.', '1'];
+     (char'Val (2), 'h', '2', char'Val (8), 'h', 't', 't', 'p', '/', '1', '.', '1');
 
    SSL_TLSEXT_ERR_OK       : constant := 0;
    SSL_TLSEXT_ERR_NOACK    : constant := 3;
@@ -192,7 +191,6 @@ package body Sparrow.Tls with SPARK_Mode => Off is
       Offered_Length : unsigned;
       Argument      : System.Address) return int
    is
-      pragma Unreferenced (Session, Argument);
    begin
       if SSL_Select_Next_Proto (Chosen, Chosen_Length, Server_Protocols'Address, Server_Protocols'Length, Offered,
                                 Offered_Length) = OPENSSL_NPN_NEGOTIATED

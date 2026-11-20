@@ -18,7 +18,7 @@ with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.Http.Routers;
 
-package Sparrow.Http.Static with SPARK_Mode is
+package Sparrow.Http.Static is
 
    --  "text/css; charset=utf-8" for "site.css"; application/octet-stream for an unknown extension.
    function Media_Type_Of (File_Name : String) return String;
@@ -37,14 +37,13 @@ package Sparrow.Http.Static with SPARK_Mode is
       Response : in out Responses.Response;
       Root     : String;
       Relative : String;
-      Max_Age  : Natural := 0)
-      with SPARK_Mode => Off;
+      Max_Age  : Natural := 0);
 
    --  Largest file served whole; past it, 404 (stream big files from a CDN or a front proxy). Larger files are
    --  still served in ranges, up to this many bytes per response.
    Max_File_Size : constant := 64 * 1024 * 1024;
 
-   package Routes with SPARK_Mode => Off is
+   package Routes is
       --  A folder as a route's handler: Serve_File with the route's "*" capture as Relative.
       type Folder_Route is new Routers.Route_Handler with private;
       overriding procedure Handle
@@ -60,7 +59,6 @@ package Sparrow.Http.Static with SPARK_Mode is
 
    --  Root: the folder, absolute or relative to the working directory. Capture: the name of the route's "*"
    --  capture.
-   function Folder (Root : String; Capture : String := "file"; Max_Age : Natural := 0) return Routes.Folder_Route
-      with SPARK_Mode => Off;
+   function Folder (Root : String; Capture : String := "file"; Max_Age : Natural := 0) return Routes.Folder_Route;
 
 end Sparrow.Http.Static;

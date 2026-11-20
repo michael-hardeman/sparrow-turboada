@@ -6,7 +6,7 @@
 --  SPARK: the specs carry contracts SPARK callers can rely on; the bodies call C and are not proved. A call
 --  that libcrypto refuses for reasons outside the caller's control (no memory, a provider not loaded) raises
 --  Crypto_Error, as running out of memory raises Storage_Error.
-package Sparrow.Crypto with SPARK_Mode is
+package Sparrow.Crypto is
 
    Crypto_Error : exception;
 
@@ -37,12 +37,9 @@ package Sparrow.Crypto with SPARK_Mode is
 
    --  Equality that takes the same time wherever the first difference is (CRYPTO_memcmp). Lengths are not
    --  treated as secret.
-   function Constant_Time_Equal (Left, Right : String) return Boolean
-      with Post => Constant_Time_Equal'Result = (Left = Right);
+   function Constant_Time_Equal (Left, Right : String) return Boolean;
 
    --  Lower-case hexadecimal, for logs, ETags and test vectors.
-   function To_Hex (Data : String) return String
-      with Pre  => Data'Length <= 2 ** 24,
-           Post => To_Hex'Result'First = 1 and then To_Hex'Result'Length = 2 * Data'Length;
+   function To_Hex (Data : String) return String;
 
 end Sparrow.Crypto;

@@ -29,45 +29,36 @@ package Sparrow.S3 is
       Access_Key    : String;
       Secret_Key    : String;
       Session_Token : String := "";
-      Using         : Client.Settings := Client.Default_Settings) return Bucket
-      with Pre => Name'Length in 3 .. 63 and then Region'Length > 0;
+      Using         : Client.Settings := Client.Default_Settings) return Bucket;
 
    --  The same from AWS's variables: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, AWS_REGION
    --  (else us-east-1), and AWS_ENDPOINT_URL_S3 or AWS_ENDPOINT_URL (else AWS in that region).
    --  Constraint_Error when the keys are missing.
-   function Bucket_From_Environment (Name : String) return Bucket
-      with Pre => Name'Length in 3 .. 63;
+   function Bucket_From_Environment (Name : String) return Bucket;
 
    --  Store Content under Key, replacing what was there.
    procedure Put
      (Where      : Bucket;
       Key        : String;
       Content    : String;
-      Media_Type : String := "application/octet-stream")
-      with Pre => Key'Length in 1 .. 1024;
+      Media_Type : String := "application/octet-stream");
 
    --  The object under Key: S3_Error ("NoSuchKey: ...") when there is none.
-   function Get (Where : Bucket; Key : String) return String
-      with Pre => Key'Length in 1 .. 1024;
+   function Get (Where : Bucket; Key : String) return String;
 
-   function Exists (Where : Bucket; Key : String) return Boolean
-      with Pre => Key'Length in 1 .. 1024;
+   function Exists (Where : Bucket; Key : String) return Boolean;
 
    --  The size in bytes of the object under Key, or -1 when there is none (one HEAD request, as Exists).
-   function Size (Where : Bucket; Key : String) return Long_Long_Integer
-      with Pre => Key'Length in 1 .. 1024;
+   function Size (Where : Bucket; Key : String) return Long_Long_Integer;
 
    --  Delete Key; deleting what is not there is not an error.
-   procedure Delete (Where : Bucket; Key : String)
-      with Pre => Key'Length in 1 .. 1024;
+   procedure Delete (Where : Bucket; Key : String);
 
    --  A URL that lets whoever holds it GET Key, or PUT it, for Lifetime seconds (at most a week), without the
    --  keys. For a PUT URL, the uploader must send exactly Media_Type as Content-Type.
-   function Presigned_Get (Where : Bucket; Key : String; Lifetime : Positive := 900) return String
-      with Pre => Key'Length in 1 .. 1024 and then Lifetime <= 604_800;
+   function Presigned_Get (Where : Bucket; Key : String; Lifetime : Positive := 900) return String;
    function Presigned_Put
-     (Where : Bucket; Key : String; Media_Type : String := ""; Lifetime : Positive := 900) return String
-      with Pre => Key'Length in 1 .. 1024 and then Lifetime <= 604_800;
+     (Where : Bucket; Key : String; Media_Type : String := ""; Lifetime : Positive := 900) return String;
 
 private
 

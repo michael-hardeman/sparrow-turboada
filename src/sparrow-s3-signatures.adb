@@ -43,7 +43,7 @@ package body Sparrow.S3.Signatures is
 
    --  The pieces of Text between Separator.
    function Split (Text : String; Separator : Character) return Text_Array is
-      Count : constant Natural := Ada.Strings.Fixed.Count (Text, [1 => Separator]) + 1;
+      Count : constant Natural := Ada.Strings.Fixed.Count (Text, (1 => Separator)) + 1;
       Parts : Text_Array (1 .. Count);
       First : Positive := Text'First;
       Index : Positive := 1;

@@ -1,4 +1,4 @@
-package body Sparrow.Deflate with SPARK_Mode is
+package body Sparrow.Deflate is
 
    Min_Match   : constant := 3;
    Max_Match   : constant := 258;
@@ -25,25 +25,25 @@ package body Sparrow.Deflate with SPARK_Mode is
    subtype Match_Distance is Natural range 1 .. Window_Size;
 
    Length_Base  : constant array (Length_Symbol) of Match_Length :=
-     [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227,
-      258];
+     (3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227,
+      258);
    Length_Extra : constant array (Length_Symbol) of Natural range 0 .. 5 :=
-     [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+     (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0);
 
    Distance_Base  : constant array (Distance_Symbol) of Match_Distance :=
-     [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097,
-      6145, 8193, 12289, 16385, 24577];
+     (1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097,
+      6145, 8193, 12289, 16385, 24577);
    Distance_Extra : constant array (Distance_Symbol) of Natural range 0 .. 13 :=
-     [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+     (0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13);
 
    --  The order code length code lengths are sent in (3.2.7).
    Code_Length_Order : constant array (Code_Length_Symbol) of Code_Length_Symbol :=
-     [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+     (16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15);
 
    type Length_Code_Table is array (Match_Length) of Length_Symbol;
 
    function Make_Length_Codes return Length_Code_Table is
-      Result : Length_Code_Table := [others => 0];
+      Result : Length_Code_Table := (others => 0);
    begin
       for Length in Match_Length loop
          for Symbol in Length_Symbol loop
@@ -113,13 +113,12 @@ package body Sparrow.Deflate with SPARK_Mode is
    --  The canonical codes of 3.2.2 for Lengths, bit-reversed: DEFLATE sends Huffman codes from their top bit,
    --  into a stream filled from each byte's bottom bit.
    procedure Make_Codes (Lengths : Length_Array; Codes : out Code_Array)
-      with Pre => Codes'First = Lengths'First and then Codes'Last = Lengths'Last
    is
-      Count : array (Code_Length) of Unsigned_32 := [others => 0];
-      Next  : array (Code_Length) of Unsigned_32 := [others => 0];
+      Count : array (Code_Length) of Unsigned_32 := (others => 0);
+      Next  : array (Code_Length) of Unsigned_32 := (others => 0);
       Code  : Unsigned_32 := 0;
    begin
-      Codes := [others => 0];
+      Codes := (others => 0);
       for Length of Lengths loop
          Count (Length) := Count (Length) + 1;
       end loop;
@@ -142,20 +141,18 @@ package body Sparrow.Deflate with SPARK_Mode is
    --  Limit brought in while keeping the code complete (as miniz does). At least two symbols get codes, used or
    --  not: decoders refuse a code of one symbol.
    procedure Build_Lengths (Frequency : Count_Array; Limit : Code_Length; Lengths : out Length_Array)
-      with Pre => Frequency'First = 0 and then Frequency'Length in 2 .. Max_Alphabet
-                  and then Lengths'First = 0 and then Lengths'Last = Frequency'Last and then Limit >= 7
    is
       subtype Node is Positive range 1 .. 2 * Max_Alphabet;
-      Weights : array (Node) of Unsigned_64 := [others => 0];
-      Parent  : array (Node) of Node := [others => 1];
-      Depth   : array (Node) of Natural range 0 .. 2 * Max_Alphabet := [others => 0];
-      Sorted  : array (1 .. Max_Alphabet) of Natural := [others => 0];   --  symbols, least used first
+      Weights : array (Node) of Unsigned_64 := (others => 0);
+      Parent  : array (Node) of Node := (others => 1);
+      Depth   : array (Node) of Natural range 0 .. 2 * Max_Alphabet := (others => 0);
+      Sorted  : array (1 .. Max_Alphabet) of Natural := (others => 0);   --  symbols, least used first
       Used    : Natural range 0 .. Max_Alphabet := 0;
-      Counts  : array (Code_Length) of Unsigned_32 := [others => 0];
+      Counts  : array (Code_Length) of Unsigned_32 := (others => 0);
       Wanted  : Count_Array := Frequency;
       Extra   : Natural := 0;
    begin
-      Lengths := [others => 0];
+      Lengths := (others => 0);
       for Symbol in Wanted'Range loop
          if Wanted (Symbol) > 0 then
             Extra := Extra + (if Extra < 2 then 1 else 0);
@@ -176,8 +173,6 @@ package body Sparrow.Deflate with SPARK_Mode is
                Place : Positive := Used + 1;
             begin
                while Place > 1 and then Wanted (Sorted (Place - 1)) > Wanted (Symbol) loop
-                  pragma Loop_Invariant (Place in 2 .. Used + 1);
-                  pragma Loop_Invariant (for all Index in 1 .. Max_Alphabet => Sorted (Index) in Wanted'Range);
                   Sorted (Place) := Sorted (Place - 1);
                   Place := Place - 1;
                end loop;
@@ -185,7 +180,6 @@ package body Sparrow.Deflate with SPARK_Mode is
                Used := Used + 1;
             end;
          end if;
-         pragma Loop_Invariant (for all Index in 1 .. Max_Alphabet => Sorted (Index) in Wanted'Range);
       end loop;
       if Used < 2 then
          return;   --  not reached: two symbols were made used above
@@ -200,9 +194,7 @@ package body Sparrow.Deflate with SPARK_Mode is
          Inner : Positive := Used + 1;
       begin
          for Made in Used + 1 .. 2 * Used - 1 loop
-            pragma Loop_Invariant (Leaf in 1 .. Used + 1 and then Inner in Used + 1 .. Made);
             for Pick in 1 .. 2 loop
-               pragma Loop_Invariant (Leaf in 1 .. Used + 1 and then Inner in Used + 1 .. Made);
                declare
                   Child : Node;
                begin
@@ -258,9 +250,7 @@ package body Sparrow.Deflate with SPARK_Mode is
          Next : Natural := Used;
       begin
          for Length in 1 .. Limit loop
-            pragma Loop_Invariant (Next <= Used);
             for Times in 1 .. Counts (Length) loop
-               pragma Loop_Invariant (Next <= Used);
                exit when Next = 0;
                Lengths (Sorted (Next)) := Length;
                Next := Next - 1;
@@ -270,14 +260,13 @@ package body Sparrow.Deflate with SPARK_Mode is
    end Build_Lengths;
 
    function Fixed_Litlen_Lengths return Length_Array is
-     ([for Symbol in 0 .. 287 => (if Symbol <= 143 then 8 elsif Symbol <= 255 then 9 elsif Symbol <= 279 then 7
-                                   else 8)]);
+     ((for Symbol in 0 .. 287 => (if Symbol <= 143 then 8 elsif Symbol <= 255 then 9 elsif Symbol <= 279 then 7
+                                   else 8)));
 
    Fixed_Litlen_Length   : constant Length_Array (0 .. 287) := Fixed_Litlen_Lengths;
-   Fixed_Distance_Length : constant Length_Array (Distance_Symbol) := [others => 5];
+   Fixed_Distance_Length : constant Length_Array (Distance_Symbol) := (others => 5);
 
    function Codes_Of (Lengths : Length_Array) return Code_Array
-      with Post => Codes_Of'Result'First = Lengths'First and then Codes_Of'Result'Last = Lengths'Last
    is
       Result : Code_Array (Lengths'Range);
    begin
@@ -299,19 +288,12 @@ package body Sparrow.Deflate with SPARK_Mode is
    end record;
 
    procedure Put (Into : in out Writer; Output : in out String; Value : Unsigned_32; Width : Natural)
-      with Pre  => Output'Last < Positive'Last and then Width <= 32
-                   and then Into.Next in Output'First .. Output'Last + 1,
-           Post => Into.Next in Output'First .. Output'Last + 1
-                   and then Into.Count = (Into.Count'Old + Width) mod 8,
-           Inline
    is
       Total   : constant Natural := Into.Count + Width;
       Pending : Natural := Total;
    begin
       Into.Bits := Into.Bits or Shift_Left (Unsigned_64 (Value), Into.Count);
       while Pending >= 8 loop
-         pragma Loop_Invariant (Pending <= 39 and then Pending mod 8 = Total mod 8
-                                and then Into.Next in Output'First .. Output'Last + 1);
          if Into.Next <= Output'Last then
             Output (Into.Next) := Character'Val (Into.Bits and 16#FF#);
             Into.Next := Into.Next + 1;
@@ -326,8 +308,6 @@ package body Sparrow.Deflate with SPARK_Mode is
 
    --  Zero bits to the next byte boundary.
    procedure Align (Into : in out Writer; Output : in out String)
-      with Pre  => Output'Last < Positive'Last and then Into.Next in Output'First .. Output'Last + 1,
-           Post => Into.Next in Output'First .. Output'Last + 1 and then Into.Count = 0
    is
    begin
       if Into.Count > 0 then
@@ -342,15 +322,10 @@ package body Sparrow.Deflate with SPARK_Mode is
 
    procedure Put_Stored
      (Into : in out Writer; Output : in out String; Data : String; Final : Boolean)
-      with Pre  => Output'Last < Positive'Last and then Into.Next in Output'First .. Output'Last + 1
-                   and then Data'First >= 1 and then Data'Last < Positive'Last and then Data'Last >= Data'First - 1,
-           Post => Into.Next in Output'First .. Output'Last + 1
    is
       Start : Positive := Data'First;
    begin
       loop
-         pragma Loop_Invariant (Into.Next in Output'First .. Output'Last + 1 and then Start >= Data'First
-                                and then Start <= Data'Last + 1);
          declare
             Size : constant Natural := Natural'Min (Data'Last - Start + 1, 65_535);
             Last : constant Boolean := Size = Data'Last - Start + 1;
@@ -361,7 +336,6 @@ package body Sparrow.Deflate with SPARK_Mode is
             Put (Into, Output, Unsigned_32 (Size), 16);
             Put (Into, Output, Unsigned_32 (Size) xor 16#FFFF#, 16);
             for Index in Start .. Start + Size - 1 loop
-               pragma Loop_Invariant (Into.Next in Output'First .. Output'Last + 1);
                exit when Into.Full;
                Put (Into, Output, Character'Pos (Data (Index)), 8);
             end loop;
@@ -379,13 +353,9 @@ package body Sparrow.Deflate with SPARK_Mode is
       Final  : Boolean;
       Into   : in out Writer;
       Output : in out String)
-      with Pre  => Output'Last < Positive'Last and then Count <= Block_Symbols
-                   and then Into.Next in Output'First .. Output'Last + 1
-                   and then Data'First >= 1 and then Data'Last < Positive'Last and then Data'Last >= Data'First - 1,
-           Post => Into.Next in Output'First .. Output'Last + 1
    is
-      Litlen_Count   : Count_Array (Litlen_Symbol) := [others => 0];
-      Distance_Count : Count_Array (Distance_Symbol) := [others => 0];
+      Litlen_Count   : Count_Array (Litlen_Symbol) := (others => 0);
+      Distance_Count : Count_Array (Distance_Symbol) := (others => 0);
 
       Litlen_Length   : Length_Array (Litlen_Symbol);
       Distance_Length : Length_Array (Distance_Symbol);
@@ -394,10 +364,10 @@ package body Sparrow.Deflate with SPARK_Mode is
 
       --  The code lengths of both trees, run-length coded with symbols 16, 17 and 18 (3.2.7).
       Max_Runs   : constant := 286 + 30;
-      Run_Symbol : array (1 .. Max_Runs) of Code_Length_Symbol := [others => 0];
-      Run_Extra  : array (1 .. Max_Runs) of Unsigned_32 := [others => 0];
+      Run_Symbol : array (1 .. Max_Runs) of Code_Length_Symbol := (others => 0);
+      Run_Extra  : array (1 .. Max_Runs) of Unsigned_32 := (others => 0);
       Runs       : Natural range 0 .. Max_Runs := 0;
-      Lengths_Count  : Count_Array (Code_Length_Symbol) := [others => 0];
+      Lengths_Count  : Count_Array (Code_Length_Symbol) := (others => 0);
       Lengths_Length : Length_Array (Code_Length_Symbol);
       Lengths_Code   : Code_Array (Code_Length_Symbol);
 
@@ -409,8 +379,6 @@ package body Sparrow.Deflate with SPARK_Mode is
 
       --  Bits to write the symbols with these lengths, extra bits included.
       function Data_Cost (Litlens : Length_Array; Distances : Length_Array) return Unsigned_64
-         with Pre => Litlens'First = 0 and then Litlens'Last >= 285 and then Distances'First = 0
-                     and then Distances'Last >= 29
       is
          Result : Unsigned_64 := 0;
       begin
@@ -439,16 +407,9 @@ package body Sparrow.Deflate with SPARK_Mode is
 
       procedure Put_Symbols (Litlens : Code_Array; Litlen_Widths : Length_Array;
                              Distances : Code_Array; Distance_Widths : Length_Array)
-         with Pre => Litlens'First = 0 and then Litlens'Last >= 285 and then Litlen_Widths'First = 0
-                     and then Litlen_Widths'Last >= 285 and then Distances'First = 0 and then Distances'Last >= 29
-                     and then Distance_Widths'First = 0 and then Distance_Widths'Last >= 29
-                     and then Output'Last < Positive'Last and then Count <= Block_Symbols
-                     and then Into.Next in Output'First .. Output'Last + 1,
-              Post => Into.Next in Output'First .. Output'Last + 1
       is
       begin
          for Index in 1 .. Count loop
-            pragma Loop_Invariant (Into.Next in Output'First .. Output'Last + 1);
             exit when Into.Full;
             declare
                Length : constant Unsigned_16 := Work.Lengths (Index);
@@ -520,8 +481,6 @@ package body Sparrow.Deflate with SPARK_Mode is
          Index : Natural := 0;
       begin
          while Index < Total loop
-            pragma Loop_Invariant (Index < Total);
-            pragma Loop_Variant (Increases => Index);
             declare
                Length : constant Code_Length := Length_At (Index);
                Run    : Positive := 1;
@@ -529,7 +488,6 @@ package body Sparrow.Deflate with SPARK_Mode is
                while Index + Run < Total and then Length_At (Index + Run) = Length
                  and then Run < (if Length = 0 then 138 else 7)
                loop
-                  pragma Loop_Invariant (Run in 1 .. 137 and then Index + Run < Total);
                   Run := Run + 1;
                end loop;
                if Length = 0 and then Run >= 11 then
@@ -587,11 +545,9 @@ package body Sparrow.Deflate with SPARK_Mode is
             Put (Into, Output, Unsigned_32 (Distance_Total - 1), 5);
             Put (Into, Output, Unsigned_32 (Order_Total - 4), 4);
             for Index in 0 .. Order_Total - 1 loop
-               pragma Loop_Invariant (Into.Next in Output'First .. Output'Last + 1);
                Put (Into, Output, Unsigned_32 (Lengths_Length (Code_Length_Order (Index))), 3);
             end loop;
             for Index in 1 .. Runs loop
-               pragma Loop_Invariant (Into.Next in Output'First .. Output'Last + 1);
                declare
                   Symbol : constant Code_Length_Symbol := Run_Symbol (Index);
                begin
@@ -615,7 +571,6 @@ package body Sparrow.Deflate with SPARK_Mode is
    subtype Hash_Width is Natural range 8 .. Hash_Bits;
 
    function Hash_At (Input : String; Position : Positive; Width : Hash_Width) return Hash_Index
-      with Pre => Input'Length >= 3 and then Position >= Input'First and then Position <= Input'Last - 2, Inline
    is
       Value : constant Unsigned_32 :=
         Unsigned_32 (Character'Pos (Input (Position)))
@@ -627,11 +582,9 @@ package body Sparrow.Deflate with SPARK_Mode is
 
    --  The offset of Position from Input's start, counting from 1.
    function Offset_Of (Input : String; Position : Positive) return Unsigned_32 is
-     (Unsigned_32 (Position - Input'First + 1))
-      with Pre => Position in Input'Range;
+     (Unsigned_32 (Position - Input'First + 1));
 
    procedure Insert (Work : in out State; Input : String; Position : Positive; Hash : Hash_Index)
-      with Pre => Position in Input'Range, Inline
    is
       Offset : constant Unsigned_32 := Offset_Of (Input, Position);
       Latest : constant Unsigned_32 := Work.Head (Hash);
@@ -650,10 +603,6 @@ package body Sparrow.Deflate with SPARK_Mode is
       Hash     : Hash_Index;
       Length   : out Natural;
       Distance : out Natural)
-      with Pre  => Input'Length >= 3 and then Position >= Input'First and then Position <= Input'Last - 2,
-           Post => (Length = 0 or else (Length in Min_Match .. Max_Match
-                                        and then Length <= Input'Last - Position + 1
-                                        and then Distance in 1 .. Window_Size - 1))
    is
       Room      : constant Natural := Natural'Min (Max_Match, Input'Last - Position + 1);
       Offset    : constant Unsigned_32 := Offset_Of (Input, Position);
@@ -663,10 +612,6 @@ package body Sparrow.Deflate with SPARK_Mode is
       Length   := 0;
       Distance := 0;
       for Tries in 1 .. Max_Chain loop
-         pragma Loop_Invariant (Room <= Max_Match and then Room <= Input'Last - Position + 1);
-         pragma Loop_Invariant (Best in Min_Match - 1 .. Room
-                                and then (Length = 0 or else (Length = Best and then Length >= Min_Match
-                                                              and then Distance in 1 .. Window_Size - 1)));
          exit when Candidate = 0 or else Candidate >= Offset or else Offset - Candidate >= Window_Size
            or else Best >= Room;
          declare
@@ -675,11 +620,9 @@ package body Sparrow.Deflate with SPARK_Mode is
          begin
             if Input (Start + Best) = Input (Position + Best) then
                while Run < Room and then Input (Start + Run) = Input (Position + Run) loop
-                  pragma Loop_Invariant (Run < Room);
                   Run := Run + 1;
                end loop;
                if Run > Best then
-                  pragma Assert (Start < Position and then Position - Start = Natural (Offset - Candidate));
                   Best     := Run;
                   Length   := Run;
                   Distance := Position - Start;
@@ -707,16 +650,12 @@ package body Sparrow.Deflate with SPARK_Mode is
    is
       Into        : Writer := (Bits => 0, Count => 0, Next => Output'First, Full => False);
       Top         : constant array (Hash_Width) of Hash_Index :=
-        [8 => 255, 9 => 511, 10 => 1023, 11 => 2047, 12 => 4095, 13 => 8191, 14 => 16383, 15 => 32767];
+        (8 => 255, 9 => 511, 10 => 1023, 11 => 2047, 12 => 4095, 13 => 8191, 14 => 16383, 15 => 32767);
       Count       : Natural range 0 .. Block_Symbols := 0;   --  symbols in the block so far
       Block_Start : Positive := Input'First;                 --  the first byte the block stands for
 
       --  Write the block, which stands for the bytes before Next.
       procedure Flush (Next : Positive; Final : Boolean)
-         with Pre  => Input'First >= 1 and then Input'Last < Positive'Last - 512 and then Output'Last < Positive'Last
-                      and then Block_Start >= Input'First and then Next >= Block_Start and then Next <= Input'Last + 1
-                      and then Into.Next in Output'First .. Output'Last + 1,
-              Post => Count = 0 and then Into.Next in Output'First .. Output'Last + 1 and then Block_Start = Next
       is
       begin
          Put_Block (Work, Count, Input (Block_Start .. Next - 1), Final, Into, Output);
@@ -726,13 +665,6 @@ package body Sparrow.Deflate with SPARK_Mode is
 
       --  A symbol standing for the bytes before Next; the block is written when full.
       procedure Add (Length : Natural; Value : Natural; Next : Positive)
-         with Pre  => Input'First >= 1 and then Input'Last < Positive'Last - 512 and then Output'Last < Positive'Last
-                      and then Length <= Max_Match and then Value <= Window_Size
-                      and then Block_Start >= Input'First and then Next >= Block_Start
-                      and then Next <= Input'Last + 1 and then Count < Block_Symbols
-                      and then Into.Next in Output'First .. Output'Last + 1,
-              Post => Count < Block_Symbols and then Into.Next in Output'First .. Output'Last + 1
-                      and then Block_Start <= Next and then Block_Start >= Input'First
       is
       begin
          Count := Count + 1;
@@ -752,18 +684,8 @@ package body Sparrow.Deflate with SPARK_Mode is
       while Width < Hash_Bits and then 2 ** Width < Input'Length loop
          Width := Width + 1;
       end loop;
-      Work.Head (0 .. Top (Width)) := [others => 0];
+      Work.Head (0 .. Top (Width)) := (others => 0);
       while Position <= Input'Last loop
-         pragma Loop_Invariant (Position >= Input'First and then Position <= Input'Last + 1);
-         pragma Loop_Invariant (Position > Input'First or else not Pending);
-         pragma Loop_Invariant (Block_Start >= Input'First);
-         pragma Loop_Invariant (Block_Start <= (if Pending then Position - 1 else Position));
-         pragma Loop_Invariant (Count < Block_Symbols and then Into.Next in Output'First .. Output'Last + 1);
-         pragma Loop_Invariant
-           (Held_Length = 0 or else (Pending and then Held_Length in Min_Match .. Max_Match
-                                     and then Held_Length <= Input'Last - Position + 2
-                                     and then Held_Distance in 1 .. Window_Size - 1));
-         pragma Loop_Variant (Increases => Position);
          exit when Into.Full;
          declare
             Length   : Natural := 0;
@@ -783,7 +705,6 @@ package body Sparrow.Deflate with SPARK_Mode is
                --  The held match is at least as good: take it, and index the positions it covers.
                Add (Held_Length, Held_Distance, Position - 1 + Held_Length);
                for Covered in Position + 1 .. Position - 2 + Held_Length loop
-                  pragma Loop_Invariant (Count < Block_Symbols);
                   if Input'Length >= 3 and then Covered <= Input'Last - 2 then
                      Insert (Work, Input, Covered, Hash_At (Input, Covered, Width));
                   end if;
@@ -810,10 +731,7 @@ package body Sparrow.Deflate with SPARK_Mode is
                Add (0, Character'Pos (Input (Input'Last)), Input'Last + 1);
             end if;
          end if;
-         pragma Warnings (GNATprove, Off, "* is set by * but not used after the call",
-                          Reason => "the last block: what Flush resets is not needed again");
          Flush (Input'Last + 1, Final => True);
-         pragma Warnings (GNATprove, On, "* is set by * but not used after the call");
          Align (Into, Output);
       end if;
       Fits := not Into.Full;

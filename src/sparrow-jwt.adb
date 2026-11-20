@@ -3,7 +3,7 @@ with Sparrow.Buffers;
 with Sparrow.Json.Writers;
 with Sparrow.Encoding;
 
-package body Sparrow.Jwt with SPARK_Mode is
+package body Sparrow.Jwt is
 
    use Sparrow.Json;
 
@@ -46,11 +46,7 @@ package body Sparrow.Jwt with SPARK_Mode is
             & ",""iat"":" & Encoding.Decimal_Image (Long_Long_Integer (Now))
             & ",""exp"":" & Encoding.Decimal_Image (Long_Long_Integer (Now) + Long_Long_Integer (Lifetime)) & "}");
       begin
-         pragma Warnings (GNATprove, Off, "statement has no effect", Reason => "Free releases the storage");
-         pragma Warnings (GNATprove, Off, """Quoted"" is set by*", Reason => "Free releases the storage");
          Free (Quoted);
-         pragma Warnings (GNATprove, On, """Quoted"" is set by*");
-         pragma Warnings (GNATprove, On, "statement has no effect");
          return Sign (Using, Claims);
       end;
    end Sign_Subject;
@@ -92,8 +88,7 @@ package body Sparrow.Jwt with SPARK_Mode is
       -- Digit --
       -----------
 
-      function Digit return Natural is (Character'Pos (Text (Text'First + Position)) - Character'Pos ('0'))
-         with Pre => Position < Text'Length and then Text (Text'First + Position) in '0' .. '9';
+      function Digit return Natural is (Character'Pos (Text (Text'First + Position)) - Character'Pos ('0'));
 
       --------------
       -- Is_Digit --
@@ -107,8 +102,6 @@ package body Sparrow.Jwt with SPARK_Mode is
       end if;
 
       while Is_Digit loop   --  whole part
-         pragma Loop_Invariant (Significand in 0 .. Precision * 10 - 1 and then Scale in 0 .. Max_Scale);
-         pragma Loop_Variant (Increases => Position);
          Seen := True;
          if Significand < Precision then
             Significand := Significand * 10 + Long_Long_Integer (Digit);
@@ -129,8 +122,6 @@ package body Sparrow.Jwt with SPARK_Mode is
             return (Valid => False);
          end if;
          while Is_Digit loop
-            pragma Loop_Invariant (Significand in 0 .. Precision * 10 - 1 and then Scale in -Max_Scale .. Max_Scale);
-            pragma Loop_Variant (Increases => Position);
             if Significand < Precision and then Scale > -Max_Scale then
                Significand := Significand * 10 + Long_Long_Integer (Digit);
                Scale       := Scale - 1;
@@ -153,8 +144,6 @@ package body Sparrow.Jwt with SPARK_Mode is
                return (Valid => False);
             end if;
             while Is_Digit loop
-               pragma Loop_Invariant (Exponent <= Max_Scale and then Scale in -Max_Scale .. Max_Scale);
-               pragma Loop_Variant (Increases => Position);
                Exponent := Integer'Min (Exponent * 10 + Digit, Max_Scale);
                Position := Position + 1;
             end loop;
@@ -169,13 +158,11 @@ package body Sparrow.Jwt with SPARK_Mode is
       Magnitude := Significand;
       if Scale > 0 then
          for Step in 1 .. Scale loop
-            pragma Loop_Invariant (Magnitude in 0 .. Precision * 10 - 1);
             exit when Magnitude = 0 or else Magnitude > Limit;
             Magnitude := Magnitude * 10;
          end loop;
       else
          for Step in 1 .. -Scale loop
-            pragma Loop_Invariant (Magnitude in 0 .. Precision * 10 - 1);
             exit when Magnitude = 0;
             Inexact   := Inexact or else Magnitude mod 10 /= 0;
             Magnitude := Magnitude / 10;
@@ -293,10 +280,6 @@ package body Sparrow.Jwt with SPARK_Mode is
       end if;
 
       for Position in Token'Range loop
-         pragma Loop_Invariant
-           (First_Dot in 0 | Token'First .. Position - 1
-            and then Second_Dot in 0 | First_Dot + 1 .. Position - 1
-            and then (if Second_Dot /= 0 then First_Dot /= 0));
          if Token (Position) = '.' then
             if First_Dot = 0 then
                First_Dot := Position;

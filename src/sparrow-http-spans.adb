@@ -54,7 +54,7 @@ package body Sparrow.Http.Spans is
 
    procedure Put (Into : out String; Length : out Natural; Text : String) is begin
       Length := Natural'Min (Text'Length, Into'Length);
-      Into := [others => ' '];
+      Into := (others => ' ');
       Into (Into'First .. Into'First + Length - 1) := Text (Text'First .. Text'First + Length - 1);
    end Put;
 

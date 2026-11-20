@@ -10,7 +10,7 @@
 --  encoder holds.
 with Sparrow.Buffers; use Sparrow.Buffers;
 
-package Sparrow.Http.Hpack with SPARK_Mode is
+package Sparrow.Http.Hpack is
 
    Table_Capacity : constant := 4096;   --  SETTINGS_HEADER_TABLE_SIZE as the server announces it
 
@@ -50,30 +50,18 @@ package Sparrow.Http.Hpack with SPARK_Mode is
       Text_Last : out Natural;
       Fields    : out Field_Array;
       Count     : out Natural;
-      Result    : out Outcome)
-      with Pre  => Text'First = 1 and then Text'Last in 0 .. Positive'Last - 1 and then Fields'First = 1
-                   and then Fields'Last in 0 .. Positive'Last - 1
-                   and then Block'First >= 1 and then Block'Last < Positive'Last,
-           Post => Text_Last <= Text'Last and then Count <= Fields'Last
-                   and then (for all Index in 1 .. Count => Within (Fields (Index), Text_Last));
+      Result    : out Outcome);
 
    --  The encoder. Name must already be lower case, as HTTP/2 requires.
-   procedure Encode_Status (Into : in out Buffer; Status : Status_Code)
-      with Pre => Valid (Into), Post => Valid (Into);
+   procedure Encode_Status (Into : in out Buffer; Status : Status_Code);
 
-   procedure Encode_Field (Into : in out Buffer; Name, Value : String)
-      with Pre => Valid (Into) and then Name'Length <= 2 ** 20 and then Value'Length <= 2 ** 24,
-           Post => Valid (Into);
+   procedure Encode_Field (Into : in out Buffer; Name, Value : String);
 
    --  Primitives, also for tests: an integer with an N-bit prefix (RFC 7541 5.1) whose first byte carries Flags
    --  above the prefix, and Huffman decoding (5.2).
-   procedure Encode_Integer (Into : in out Buffer; Value : Natural; Prefix_Bits : Positive; Flags : Natural)
-      with Pre  => Valid (Into) and then Prefix_Bits <= 8 and then Flags < 256,
-           Post => Valid (Into);
+   procedure Encode_Integer (Into : in out Buffer; Value : Natural; Prefix_Bits : Positive; Flags : Natural);
 
-   procedure Decode_Huffman (Source : String; Text : in out String; Last : in out Natural; Result : out Outcome)
-      with Pre  => Text'First = 1 and then Last <= Text'Last,
-           Post => Last in Last'Old .. Text'Last;
+   procedure Decode_Huffman (Source : String; Text : in out String; Last : in out Natural; Result : out Outcome);
 
 private
 
@@ -95,7 +83,7 @@ private
    --  The entries are a queue: Count of them, the newest at Newest, older ones before it round the ring. Their
    --  text is a queue in Bytes too, Next_Byte where the next entry's goes.
    type Decoder is record
-      Bytes     : Byte_Ring := [others => ' '];
+      Bytes     : Byte_Ring := (others => ' ');
       Next_Byte : Ring_Position := 0;
       Entries   : Entry_Ring;
       Newest    : Entry_Position := Entry_Position'Last;

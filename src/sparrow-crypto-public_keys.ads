@@ -51,12 +51,10 @@ package Sparrow.Crypto.Public_Keys is
    --  From an Ed25519 seed (32 bytes, as Sparrow.Crypto.Signatures takes).
    function Ed25519_Private (Seed : String) return Private_Key;
 
-   function Public_Of (Key : Private_Key) return Public_Key
-      with Pre => Is_Valid (Key);
+   function Public_Of (Key : Private_Key) return Public_Key;
 
    --  Key's signature of Message, in the form Verify takes. Crypto_Error when OpenSSL fails.
-   function Sign (Key : Private_Key; Message : String) return String
-      with Pre => Is_Valid (Key);
+   function Sign (Key : Private_Key; Message : String) return String;
 
 private
 

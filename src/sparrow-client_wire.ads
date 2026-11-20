@@ -6,7 +6,7 @@
 with Sparrow.Chunked;
 with Sparrow.Encoding; use Sparrow.Encoding;
 
-package Sparrow.Client_Wire with SPARK_Mode is
+package Sparrow.Client_Wire is
 
    ---------------------------------------------------------------------------------------------------------------
    --  URLs
@@ -37,9 +37,7 @@ package Sparrow.Client_Wire with SPARK_Mode is
    --  An absolute http or https URL, its scheme in any case. Not valid: another scheme, credentials ("user@"),
    --  an empty host, a host other than a name or an address, port 0 or past 65535, and a space or control byte
    --  in the path or query. A fragment ("#...") is dropped.
-   function Split_Url (Url : String) return Url_Parts
-      with Pre  => Url'Last < Positive'Last,
-           Post => Consistent (Split_Url'Result, Url);
+   function Split_Url (Url : String) return Url_Parts;
 
    ---------------------------------------------------------------------------------------------------------------
    --  response heads (RFC 9112 2 to 6)
@@ -95,13 +93,9 @@ package Sparrow.Client_Wire with SPARK_Mode is
    --  until its blank line arrives. Invalid: longer than Max_Head_Length, more than Max_Headers headers, a
    --  version other than 1.0 and 1.1, a malformed line, a folded header, or a Content-Length that is not one
    --  number.
-   function Parse_Head (Answer : String; Asked_Head : Boolean; Max_Head_Length : Positive) return Response_Head
-      with Pre  => Answer'Last < Positive'Last - 4,
-           Post => Consistent (Parse_Head'Result, Answer);
+   function Parse_Head (Answer : String; Asked_Head : Boolean; Max_Head_Length : Positive) return Response_Head;
 
    --  The value of the first header called Name (compared without case); Empty when there is none.
-   function Header_Value (Answer : String; Head : Response_Head; Name : String) return Span
-      with Pre  => Head.Outcome = Complete and then Consistent (Head, Answer),
-           Post => Within (Header_Value'Result, Answer);
+   function Header_Value (Answer : String; Head : Response_Head; Name : String) return Span;
 
 end Sparrow.Client_Wire;

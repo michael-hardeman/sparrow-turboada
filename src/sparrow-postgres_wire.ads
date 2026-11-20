@@ -7,7 +7,7 @@
 --  SPARK: free of run-time errors, whatever bytes arrive.
 with Interfaces; use Interfaces;
 
-package Sparrow.Postgres_Wire with SPARK_Mode is
+package Sparrow.Postgres_Wire is
 
    Null_Length : constant := -1;
 
@@ -28,15 +28,12 @@ package Sparrow.Postgres_Wire with SPARK_Mode is
 
    --  Whether Item is a value whose bytes lie inside Data.
    function Inside (Data : String; Item : Field) return Boolean is
-     (Item.Length >= 0 and then Item.Position >= Data'First and then Item.Length <= Data'Last - Item.Position + 1)
-      with Pre => Framed (Data);
+     (Item.Length >= 0 and then Item.Position >= Data'First and then Item.Length <= Data'Last - Item.Position + 1);
 
    --  Big-endian integers at Position.
-   function Word (Data : String; Position : Positive) return Unsigned_32
-      with Pre => Framed (Data) and then Position <= Data'Last - 3;
+   function Word (Data : String; Position : Positive) return Unsigned_32;
 
-   function Short (Data : String; Position : Positive) return Natural
-      with Pre => Framed (Data) and then Position <= Data'Last - 1, Post => Short'Result < 2 ** 16;
+   function Short (Data : String; Position : Positive) return Natural;
 
    --  The next column of a DataRow at Position: a signed length (-1 for NULL), then the bytes. Valid when the
    --  length is -1 or more and the bytes end by Last; Position then moves past them.
@@ -45,40 +42,27 @@ package Sparrow.Postgres_Wire with SPARK_Mode is
       Last     : Natural;
       Position : in out Positive;
       Item     : out Field;
-      Valid    : out Boolean)
-      with Pre  => Framed (Data) and then Last <= Data'Last,
-           Post => (if Valid
-                    then (Is_Null (Item) or else Inside (Data, Item))
-                          and then Position <= Last + 1
-                          and then Position > Position'Old);
+      Valid    : out Boolean);
 
    --  Field Code ('C' the SQLSTATE, 'M' the message) of an ErrorResponse whose fields are Data (First .. Last).
-   function Error_Field (Data : String; First : Positive; Last : Natural; Code : Character) return String
-      with Pre => Framed (Data) and then Last <= Data'Last;
+   function Error_Field (Data : String; First : Positive; Last : Natural; Code : Character) return String;
 
    --  Values: total over any field.
-   function Text (Data : String; Item : Field) return String
-      with Pre => Framed (Data);
+   function Text (Data : String; Item : Field) return String;
 
    --  int2, int4 or int8 by the field's length; 0 for any other length.
-   function Integer_Value (Data : String; Item : Field) return Long_Long_Integer
-      with Pre => Framed (Data);
+   function Integer_Value (Data : String; Item : Field) return Long_Long_Integer;
 
-   function Boolean_Value (Data : String; Item : Field) return Boolean
-      with Pre => Framed (Data);
+   function Boolean_Value (Data : String; Item : Field) return Boolean;
 
    --  float4 or float8 by the field's length; 0.0 for any other length or a value that is not finite.
-   function Float_Value (Data : String; Item : Field) return Long_Float
-      with Pre => Framed (Data);
+   function Float_Value (Data : String; Item : Field) return Long_Float;
 
    --  Binary arrays (one dimension): dimensions, has-nulls flag, element type, then length and lower bound, then
    --  each element as a length and its bytes.
-   function Element_Count (Data : String; Item : Field) return Natural
-      with Pre => Framed (Data);
+   function Element_Count (Data : String; Item : Field) return Natural;
 
    --  Element Index (from 1); a NULL field when the array has no such element or its framing is broken.
-   function Element (Data : String; Item : Field; Index : Positive) return Field
-      with Pre  => Framed (Data),
-           Post => Is_Null (Element'Result) or else Inside (Data, Element'Result);
+   function Element (Data : String; Item : Field; Index : Positive) return Field;
 
 end Sparrow.Postgres_Wire;

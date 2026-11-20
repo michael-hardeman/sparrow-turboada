@@ -12,7 +12,7 @@
 --  Not SPARK (Ada iterators are not); the proved walk underneath is First_Child and Next_Sibling.
 with Ada.Iterator_Interfaces;
 
-package Sparrow.Json.Iteration with SPARK_Mode => Off is
+package Sparrow.Json.Iteration is
 
    function Has_Element (Position : Node_Count) return Boolean is (Position /= No_Node);
 

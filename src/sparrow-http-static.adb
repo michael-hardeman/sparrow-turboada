@@ -8,7 +8,7 @@ with Sparrow.Http.Compression;
 with Sparrow.Http.Ranges;
 with Sparrow.Times;
 
-package body Sparrow.Http.Static with SPARK_Mode is
+package body Sparrow.Http.Static is
 
    -------------------
    -- Media_Type_Of --
@@ -79,7 +79,6 @@ package body Sparrow.Http.Static with SPARK_Mode is
       --  Each segment: not empty (which also refuses a leading '/') and not starting with '.' (which refuses
       --  "." and ".." and hidden files such as .env and .git).
       for Index in Relative'Range loop
-         pragma Loop_Invariant (Start in Relative'First .. Index);
          if Relative (Index) = '/' then
             if Index = Start or else Relative (Start) = '.' then
                return False;
@@ -100,7 +99,6 @@ package body Sparrow.Http.Static with SPARK_Mode is
       Root     : String;
       Relative : String;
       Max_Age  : Natural := 0)
-   with SPARK_Mode => Off
    is
       use Ada.Directories;
       use type Ada.Calendar.Time;
@@ -264,7 +262,7 @@ package body Sparrow.Http.Static with SPARK_Mode is
    -- Folder --
    ------------
 
-   package body Routes with SPARK_Mode => Off is
+   package body Routes is
 
       overriding procedure Handle
         (This : Folder_Route; Request : Requests.Request; Response : in out Responses.Response)
@@ -278,7 +276,6 @@ package body Sparrow.Http.Static with SPARK_Mode is
    end Routes;
 
    function Folder (Root : String; Capture : String := "file"; Max_Age : Natural := 0) return Routes.Folder_Route
-   is (Routes.Make (Root, Capture, Max_Age))
-   with SPARK_Mode => Off;
+   is (Routes.Make (Root, Capture, Max_Age));
 
 end Sparrow.Http.Static;

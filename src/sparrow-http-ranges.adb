@@ -1,6 +1,6 @@
 with Sparrow.Encoding;
 
-package body Sparrow.Http.Ranges with SPARK_Mode is
+package body Sparrow.Http.Ranges is
 
    --  Digits as a number, held at Byte_Count'Last when larger; Valid is False for anything but digits.
    procedure Read_Number (Text : String; Value : out Byte_Count; Valid : out Boolean) is
@@ -29,13 +29,9 @@ package body Sparrow.Http.Ranges with SPARK_Mode is
       First := Header'First;
       Last  := Header'Last;
       while First <= Last and then Header (First) = ' ' loop
-         pragma Loop_Invariant (First in Header'First .. Last);
-         pragma Loop_Variant (Increases => First);
          First := First + 1;
       end loop;
       while Last >= First and then Header (Last) = ' ' loop
-         pragma Loop_Invariant (Last in First .. Header'Last);
-         pragma Loop_Variant (Decreases => Last);
          Last := Last - 1;
       end loop;
       if Last - First + 1 < Unit'Length + 1
@@ -54,7 +50,6 @@ package body Sparrow.Http.Ranges with SPARK_Mode is
             elsif Spec (Index) = '-' and then Dash = 0 then
                Dash := Index;
             end if;
-            pragma Loop_Invariant (Dash = 0 or else Dash in Spec'First .. Index);
          end loop;
          if Dash = 0 then
             return (Kind => Whole, others => 0);
@@ -78,7 +73,6 @@ package body Sparrow.Http.Ranges with SPARK_Mode is
                declare
                   From : constant Byte_Count := (if Stop >= Size then 0 else Size - Stop);
                begin
-                  pragma Assert (From <= Size - 1);
                   return (Kind => Part, First => From, Last => Size - 1);
                end;
             elsif not Start_Valid or else (End_Text'Length > 0 and then (not Stop_Valid or else Stop < Start)) then
@@ -89,8 +83,6 @@ package body Sparrow.Http.Ranges with SPARK_Mode is
             declare
                To : constant Byte_Count := (if End_Text'Length = 0 or else Stop >= Size then Size - 1 else Stop);
             begin
-               pragma Assert (Start < Size and then To < Size);
-               pragma Assert (Start <= To);
                return (Kind => Part, First => Start, Last => To);
             end;
          end;

@@ -33,16 +33,16 @@ package Sparrow.Http.Spans is
    type Finished_Span is record
       Trace         : Trace_Context;   --  its ids: Sparrow.Http.Log's Trace_Id, Span_Id and Parent_Id
       Kind          : Span_Kind := Internal;
-      Name          : String (1 .. Max_Text) := [others => ' '];
+      Name          : String (1 .. Max_Text) := (others => ' ');
       Name_Length   : Natural range 0 .. Max_Text := 0;
       Started       : Unix_Nanoseconds := 0;
       Ended         : Unix_Nanoseconds := 0;
       Failed        : Boolean := False;   --  answered with 5xx, or Fail was called
       --  server spans
       Verb          : Method := Get;
-      Route         : String (1 .. Max_Text) := [others => ' '];   --  the matched pattern; empty when none
+      Route         : String (1 .. Max_Text) := (others => ' ');   --  the matched pattern; empty when none
       Route_Length  : Natural range 0 .. Max_Text := 0;
-      Path          : String (1 .. Max_Text) := [others => ' '];   --  without the query
+      Path          : String (1 .. Max_Text) := (others => ' ');   --  without the query
       Path_Length   : Natural range 0 .. Max_Text := 0;
       Status        : Natural := 0;
    end record;
@@ -52,8 +52,7 @@ package Sparrow.Http.Spans is
    type Exporter is access procedure (Item : Finished_Span);
 
    --  From now on, hand spans to Export (null: to nobody), and sample Sample_Ratio of the traces that start here.
-   procedure Set_Exporter (Export : Exporter; Sample_Ratio : Long_Float := 1.0)
-     with Pre => Sample_Ratio in 0.0 .. 1.0;
+   procedure Set_Exporter (Export : Exporter; Sample_Ratio : Long_Float := 1.0);
 
    --  Whether Trace's spans go to an exporter.
    function Recording (Trace : Trace_Context) return Boolean;
@@ -83,8 +82,7 @@ package Sparrow.Http.Spans is
    procedure Finish (Item : Finished_Span);
 
    --  Text cut to Max_Text, into Into, setting Length.
-   procedure Put (Into : out String; Length : out Natural; Text : String)
-     with Pre => Into'Length = Max_Text;
+   procedure Put (Into : out String; Length : out Natural; Text : String);
 
 private
 
@@ -97,6 +95,5 @@ private
    overriding procedure Finalize (This : in out Span);
 
    --  A span is a scope guard: declaring it is the use.
-   pragma Unreferenced_Objects (Span);
 
 end Sparrow.Http.Spans;

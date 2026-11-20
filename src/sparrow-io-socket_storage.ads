@@ -10,7 +10,7 @@
 with Interfaces; use Interfaces;
 with Sparrow.IO.Addresses; use Sparrow.IO.Addresses;
 
-private package Sparrow.IO.Socket_Storage with SPARK_Mode is
+private package Sparrow.IO.Socket_Storage is
 
    AF_INET : constant := 2;
 
@@ -23,8 +23,7 @@ private package Sparrow.IO.Socket_Storage with SPARK_Mode is
    subtype Storage is Byte_Array (1 .. 128);
 
    procedure Encode
-     (Address : IP_Address; Port : Unsigned_16; Using : Layout; Into : out Storage; Length : out Positive)
-      with Post => Length in 16 | 28;
+     (Address : IP_Address; Port : Unsigned_16; Using : Layout; Into : out Storage; Length : out Positive);
 
    --  Known is False for any family but the two.
    procedure Decode

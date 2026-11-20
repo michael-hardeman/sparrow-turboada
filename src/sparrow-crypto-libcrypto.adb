@@ -1,6 +1,6 @@
 package body Sparrow.Crypto.Libcrypto is
 
-   Empty : aliased constant String (1 .. 1) := [1 => ASCII.NUL];
+   Empty : aliased constant String (1 .. 1) := (1 => ASCII.NUL);
 
    function Start_Of (Data : String) return Address is
      (if Data'Length = 0 then Empty'Address else Data (Data'First)'Address);
@@ -16,7 +16,7 @@ package body Sparrow.Crypto.Libcrypto is
 
    procedure Fail (What : String) is
       Code   : constant unsigned_long := ERR_get_error;
-      Detail : aliased String (1 .. 256) := [others => ASCII.NUL];
+      Detail : aliased String (1 .. 256) := (others => ASCII.NUL);
       Last   : Natural := 0;
    begin
       if Code /= 0 then

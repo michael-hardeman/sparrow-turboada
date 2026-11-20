@@ -77,8 +77,7 @@ package Sparrow.Logs is
    procedure Configure_Output
      (Buffered       : Boolean := True;
       Flush_Interval : Duration := 0.05;
-      On_Overflow    : Overflow_Policy := Wait)
-     with Pre => Flush_Interval in 0.001 .. 60.0;
+      On_Overflow    : Overflow_Policy := Wait);
 
    --  Write every line buffered so far, and return once they are out.
    procedure Flush;

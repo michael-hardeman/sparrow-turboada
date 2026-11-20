@@ -15,11 +15,11 @@
 --  SPARK spec, system-call bodies (see Sparrow.IO).
 with Sparrow.Times; use Sparrow.Times;
 
-package Sparrow.IO.Events with SPARK_Mode is
+package Sparrow.IO.Events is
 
    --  True: a descriptor is reported once each time it becomes ready (edge-triggered). False: on every Wait
    --  while it is ready (level-triggered). Fixed for a platform, so a test of it costs nothing.
-   function Reports_Changes return Boolean with Global => null;
+   function Reports_Changes return Boolean;
 
    type Interest is record
       Readable : Boolean := True;
@@ -42,31 +42,21 @@ package Sparrow.IO.Events with SPARK_Mode is
 
    function Is_Open (This : Poller) return Boolean;
 
-   procedure Open (This : in out Poller; Failure : out Error)
-      with Global => (In_Out => Kernel),
-           Pre    => not Is_Open (This),
-           Post   => Is_Open (This) = Succeeded (Failure);
+   procedure Open (This : in out Poller; Failure : out Error);
 
-   procedure Close (This : in out Poller)
-      with Global => (In_Out => Kernel), Post => not Is_Open (This);
+   procedure Close (This : in out Poller);
 
-   procedure Watch (This : in out Poller; Item : Descriptor; Wanted : Interest := (others => <>))
-      with Global => (In_Out => Kernel), Pre => Is_Open (This), Post => Is_Open (This);
+   procedure Watch (This : in out Poller; Item : Descriptor; Wanted : Interest := (others => <>));
 
    --  Change what a watched descriptor is watched for.
-   procedure Rewatch (This : in out Poller; Item : Descriptor; Wanted : Interest)
-      with Global => (In_Out => Kernel), Pre => Is_Open (This), Post => Is_Open (This);
+   procedure Rewatch (This : in out Poller; Item : Descriptor; Wanted : Interest);
 
    --  Call it before closing the descriptor.
-   procedure Unwatch (This : in out Poller; Item : Descriptor)
-      with Global => (In_Out => Kernel), Pre => Is_Open (This), Post => Is_Open (This);
+   procedure Unwatch (This : in out Poller; Item : Descriptor);
 
    --  Wait for events into Into (Into'First .. Into'First + Count - 1). Timeout < 0 waits forever, 0 only
    --  polls. Count is 0 on a timeout or an interrupted wait.
-   procedure Wait (This : in out Poller; Into : in out Event_Array; Timeout : Milliseconds; Count : out Natural)
-      with Global => (In_Out => Kernel),
-           Pre    => Is_Open (This) and then Into'Length in 1 .. 4096,
-           Post   => Is_Open (This) and then Count <= Into'Length;
+   procedure Wait (This : in out Poller; Into : in out Event_Array; Timeout : Milliseconds; Count : out Natural);
 
    ---------------------------------------------------------------------------------------------------------------
    --  A Waker is watched by one Poller and signalled by any task.
@@ -75,30 +65,24 @@ package Sparrow.IO.Events with SPARK_Mode is
 
    function Is_Open (This : Waker) return Boolean;
 
-   procedure Open (This : in out Waker; Failure : out Error)
-      with Global => (In_Out => Kernel),
-           Pre    => not Is_Open (This),
-           Post   => Is_Open (This) = Succeeded (Failure);
+   procedure Open (This : in out Waker; Failure : out Error);
 
-   procedure Close (This : in out Waker)
-      with Global => (In_Out => Kernel), Post => not Is_Open (This);
+   procedure Close (This : in out Waker);
 
    --  What to Watch; it becomes readable when signalled.
    function Watched_End (This : Waker) return Descriptor;
 
-   procedure Signal (This : Waker) with Global => (In_Out => Kernel);
+   procedure Signal (This : Waker);
 
    --  Make it unreadable again (after the event was seen, before looking at whatever it announced).
-   procedure Drain (This : Waker) with Global => (In_Out => Kernel);
+   procedure Drain (This : Waker);
 
    --  From now on the system's requests to end the process (SIGINT and SIGTERM; Ctrl-C, Ctrl-Break and a
    --  closed console on Windows) signal This instead of ending it. One Waker per process; call it before
    --  starting tasks.
-   procedure Signal_On_Termination (This : Waker)
-      with Global => (In_Out => Kernel), Pre => Is_Open (This);
+   procedure Signal_On_Termination (This : Waker);
 
 private
-   pragma SPARK_Mode (Off);
 
    --  Where the system keeps the watch list itself (epoll, kqueue), Handle is all there is. Where it does not
    --  (WSAPoll), the body keeps the list in storage Watched points to.

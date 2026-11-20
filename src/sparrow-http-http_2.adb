@@ -1,10 +1,7 @@
 with Interfaces; use Interfaces;
 
-package body Sparrow.Http.Http_2 with SPARK_Mode is
+package body Sparrow.Http.Http_2 is
 
-   pragma Warnings (GNATprove, Off, "statement has no effect", Reason => "Free releases the storage");
-   pragma Warnings (GNATprove, Off, "* is set by ""Free"" but not used after the call",
-                    Reason => "Free releases the storage");
 
    use type Hpack.Outcome;
 
@@ -47,23 +44,20 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
 
    type Byte is mod 256;
 
-   function Byte_At (Text : String; Position : Positive) return Byte is (Character'Pos (Text (Position)))
-      with Pre => Position in Text'Range;
+   function Byte_At (Text : String; Position : Positive) return Byte is (Character'Pos (Text (Position)));
 
    --  The 31-bit number at Text (Position .. Position + 3), the reserved bit dropped.
    function Number_At (Text : String; Position : Positive) return Unsigned_32 is
      (Shift_Left (Unsigned_32 (Byte_At (Text, Position)) and 16#7F#, 24)
       or Shift_Left (Unsigned_32 (Byte_At (Text, Position + 1)), 16)
       or Shift_Left (Unsigned_32 (Byte_At (Text, Position + 2)), 8)
-      or Unsigned_32 (Byte_At (Text, Position + 3)))
-      with Pre => Position in Text'Range and then Position <= Text'Last - 3;
+      or Unsigned_32 (Byte_At (Text, Position + 3)));
 
    ---------------------------------------------------------------------------------------------------------------
    --  writing frames
 
    procedure Append_Frame_Head
      (Output : in out Buffer; Length : Natural; Kind : Byte; Flags : Byte; Stream : Stream_Id)
-      with Pre => Valid (Output) and then Length < 2 ** 24, Post => Valid (Output)
    is
    begin
       Append (Output, Character'Val (Length / 2 ** 16));
@@ -75,7 +69,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
    end Append_Frame_Head;
 
    procedure Append_Reset (Output : in out Buffer; Stream : Stream_Id; Code : Error_Code)
-      with Pre => Valid (Output), Post => Valid (Output)
    is
    begin
       Append_Frame_Head (Output, 4, Reset_Frame, 0, Stream);
@@ -83,7 +76,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
    end Append_Reset;
 
    procedure Append_Window_Update (Output : in out Buffer; Stream : Stream_Id; Increment : Positive)
-      with Pre => Valid (Output) and then Increment <= Largest_Window, Post => Valid (Output)
    is
    begin
       Append_Frame_Head (Output, 4, Window_Update_Frame, 0, Stream);
@@ -91,7 +83,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
    end Append_Window_Update;
 
    procedure Append_Goaway (Output : in out Buffer; Last_Stream : Stream_Id; Code : Error_Code)
-      with Pre => Valid (Output), Post => Valid (Output)
    is
    begin
       Append_Frame_Head (Output, 8, Goaway_Frame, 0, 0);
@@ -102,12 +93,10 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
    ---------------------------------------------------------------------------------------------------------------
    --  lanes and events
 
-   procedure Push_Event (This : in out Session; Item : Event; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output);
+   procedure Push_Event (This : in out Session; Item : Event; Output : in out Buffer);
 
    --  A connection error (RFC 9113 5.4.1).
    procedure Fail (This : in out Session; Code : Error_Code; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output) and then This.Failed
    is
    begin
       if not This.Failed then
@@ -127,7 +116,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
    end Push_Event;
 
    function Find (This : Session; Stream : Stream_Id) return Natural
-      with Post => Find'Result = 0 or else (Find'Result in Lane and then This.Streams (Find'Result).Id = Stream)
    is
    begin
       if Stream = 0 then
@@ -148,7 +136,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
 
    --  Free the lane; the server hears of it when it knew of the stream and Notify.
    procedure Close_Lane (This : in out Session; Place : Lane; Notify : Boolean; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output)
    is
       Item : Stream_Record renames This.Streams (Place);
    begin
@@ -169,7 +156,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
 
    --  A stream error (RFC 9113 5.4.2).
    procedure Reset_Stream (This : in out Session; Stream : Stream_Id; Code : Error_Code; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output)
    is
       Place : constant Natural := Find (This, Stream);
    begin
@@ -181,7 +167,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
 
    --  The response has ended: the stream closes, at once if the request had ended too.
    procedure Response_Done (This : in out Session; Place : Lane; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output)
    is
    begin
       This.Streams (Place).Sending := False;
@@ -194,7 +179,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
 
    --  Answer the request with Status without a handler; its body, if more comes, is thrown away.
    procedure Refuse (This : in out Session; Place : Lane; Status : Status_Code; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output)
    is
       Item : Stream_Record renames This.Streams (Place);
    begin
@@ -206,7 +190,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
 
    --  Give the client back Count bytes of the stream's window.
    procedure Credit_Stream (This : in out Session; Place : Lane; Count : Natural; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output)
    is
       Item : Stream_Record renames This.Streams (Place);
    begin
@@ -220,7 +203,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
 
    --  The client has sent the whole request.
    procedure End_Request (This : in out Session; Place : Lane; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output)
    is
       Item : Stream_Record renames This.Streams (Place);
    begin
@@ -272,9 +254,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
       Count     : Natural;
       Valid     : out Boolean;
       Too_Large : out Boolean)
-      with Pre => Count <= Fields'Last and then Count <= 4096 and then Fields'First = 1 and then Text'First = 1
-                  and then Text'Last in 0 .. 2 ** 26
-                  and then (for all Index in 1 .. Count => Hpack.Within (Fields (Index), Text'Last))
    is
       Item          : Stream_Record renames This.Streams (Place);
       Method_First  : Positive := 1;
@@ -296,8 +275,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
       Valid     := False;
       Too_Large := False;
       for Index in 1 .. Count loop
-         pragma Loop_Invariant (Method_Last <= Text'Last and then Path_Last <= Text'Last
-                                and then Host_Last <= Text'Last and then Line_Count < Index);
          declare
             Name  : constant String := Text (Fields (Index).Name_First .. Fields (Index).Name_Last);
             Value : constant String := Text (Fields (Index).Value_First .. Fields (Index).Value_Last);
@@ -372,7 +349,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
                         return;
                      end if;
                      for Symbol of Value loop
-                        pragma Loop_Invariant (Length in 0 .. 10 ** 17 - 1);
                         Length := Length * 10 + Long_Long_Integer (Character'Pos (Symbol) - Character'Pos ('0'));
                         exit when Length >= 10 ** 17;
                      end loop;
@@ -420,7 +396,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
 
    --  A whole header block has arrived for Block_Stream: decode it, then act on it.
    procedure Finish_Block (This : in out Session; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output)
    is
       Stream  : constant Stream_Id := This.Block_Stream;
       Place   : constant Natural := Find (This, Stream);
@@ -504,7 +479,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
    --  frames
 
    procedure Add_To_Block (This : in out Session; Fragment : String; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output)
    is
    begin
       if Long_Long_Integer (Fragment'Length)
@@ -518,10 +492,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
 
    procedure On_Headers
      (This : in out Session; Stream : Stream_Id; Flags : Byte; Payload : String; Output : in out Buffer)
-      with Pre  => Valid (Output) and then Payload'First >= 1
-                   and then Payload'Last in Payload'First - 1 .. Positive'Last - 1
-                   and then Payload'Length <= Frame_Size,
-           Post => Valid (Output)
    is
       First   : Natural := Payload'First;
       Last    : Natural := Payload'Last;
@@ -607,10 +577,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
 
    procedure On_Data
      (This : in out Session; Stream : Stream_Id; Flags : Byte; Payload : String; Output : in out Buffer)
-      with Pre  => Valid (Output) and then Payload'First >= 1
-                   and then Payload'Last in Payload'First - 1 .. Positive'Last - 1
-                   and then Payload'Length <= Frame_Size,
-           Post => Valid (Output)
    is
       First : Natural := Payload'First;
       Last  : Natural := Payload'Last;
@@ -708,10 +674,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
    end On_Data;
 
    procedure On_Settings (This : in out Session; Flags : Byte; Payload : String; Output : in out Buffer)
-      with Pre  => Valid (Output) and then Payload'First >= 1
-                   and then Payload'Last in Payload'First - 1 .. Positive'Last - 1
-                   and then Payload'Length <= Frame_Size,
-           Post => Valid (Output)
    is
    begin
       if (Flags and Ack_Flag) /= 0 then
@@ -725,7 +687,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
          return;
       end if;
       for Entry_Index in 0 .. Payload'Length / 6 - 1 loop
-         pragma Loop_Invariant (Valid (Output));
          declare
             Position   : constant Positive := Payload'First + 6 * Entry_Index;
             Identifier : constant Natural :=
@@ -751,7 +712,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
                      Difference : constant Long_Long_Integer := Long_Long_Integer (Value) - This.Peer_Initial;
                   begin
                      for Place in Lane loop
-                        pragma Loop_Invariant (Valid (Output));
                         if This.Streams (Place).Id /= 0 then
                            if This.Streams (Place).Send_Window + Difference not in Window_Size then
                               Fail (This, Flow_Control_Error, Output);
@@ -777,9 +737,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
    end On_Settings;
 
    procedure On_Window_Update (This : in out Session; Stream : Stream_Id; Payload : String; Output : in out Buffer)
-      with Pre  => Valid (Output) and then Payload'First >= 1 and then Payload'Last < Positive'Last
-                   and then Payload'Length = 4,
-           Post => Valid (Output)
    is
       Increment : constant Long_Long_Integer := Long_Long_Integer (Number_At (Payload, Payload'First));
       Place     : Natural;
@@ -812,7 +769,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
 
    procedure On_Reset
      (This : in out Session; Stream : Stream_Id; Now : Times.Milliseconds; Output : in out Buffer)
-      with Pre => Valid (Output), Post => Valid (Output)
    is
       use type Times.Milliseconds;
       Place : constant Natural := Find (This, Stream);
@@ -890,7 +846,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
       end if;
 
       while not This.Failed and then Input'Last - Position + 1 >= 9 loop
-         pragma Loop_Invariant (Valid (Output) and then Position >= Input'First and then Position - 1 <= Input'Last);
          declare
             Length : constant Natural :=
               Natural (Byte_At (Input, Position)) * 2 ** 16 + Natural (Byte_At (Input, Position + 1)) * 2 ** 8
@@ -1063,26 +1018,20 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
 
    --  Header_Lines as HPACK fields into Into: lower-case names, connection-specific ones left out.
    procedure Encode_Lines (Into : in out Buffer; Header_Lines : String)
-      with Pre  => Valid (Into) and then Header_Lines'First >= 1 and then Header_Lines'Last < Positive'Last - 2,
-           Post => Valid (Into)
    is
       Line_First : Positive := Header_Lines'First;
    begin
       while Line_First <= Header_Lines'Last loop
-         pragma Loop_Invariant (Valid (Into) and then Line_First >= Header_Lines'First);
          declare
             Line_Last : Natural := Line_First;
             Colon     : Natural := 0;
          begin
             while Line_Last <= Header_Lines'Last and then Header_Lines (Line_Last) /= ASCII.CR loop
-               pragma Loop_Invariant (Line_Last in Line_First .. Header_Lines'Last
-                                      and then (Colon = 0 or else Colon in Line_First .. Line_Last - 1));
                if Colon = 0 and then Header_Lines (Line_Last) = ':' then
                   Colon := Line_Last;
                end if;
                Line_Last := Line_Last + 1;
             end loop;
-            pragma Assert (Line_Last <= Header_Lines'Last + 1);
             --  Header_Lines (Line_First .. Line_Last - 1) is one line.
             if Colon > Line_First then
                declare
@@ -1097,7 +1046,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
                      end if;
                   end loop;
                   while Value_First < Line_Last and then Header_Lines (Value_First) = ' ' loop
-                     pragma Loop_Invariant (Value_First in Colon + 1 .. Line_Last - 1);
                      Value_First := Value_First + 1;
                   end loop;
                   if not Is_Connection_Specific (Name) and then Name'Length <= 2 ** 20
@@ -1151,7 +1099,6 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
          Size : Natural;
       begin
          loop
-            pragma Loop_Invariant (Valid (Output) and then Sent <= Block.Length);
             Size := Natural'Min (Frame_Size, Block.Length - Sent);
             Append_Frame_Head
               (Output, Size, (if Sent = 0 then Headers_Frame else Continuation_Frame),
@@ -1215,10 +1162,8 @@ package body Sparrow.Http.Http_2 with SPARK_Mode is
       Progress : Boolean := True;
    begin
       while Progress and then Output.Length < Limit loop
-         pragma Loop_Invariant (Valid (Output));
          Progress := False;
          for Turn in 0 .. Max_Streams - 1 loop
-            pragma Loop_Invariant (Valid (Output));
             exit when Output.Length >= Limit;
             declare
                Place : constant Lane := (This.Next_Lane - 1 + Turn) mod Max_Streams + 1;

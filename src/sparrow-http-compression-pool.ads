@@ -4,7 +4,7 @@ with Interfaces; use Interfaces;
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Deflate;
 
-private package Sparrow.Http.Compression.Pool with SPARK_Mode => Off is
+private package Sparrow.Http.Compression.Pool is
 
    type Compressor is record
       Work   : Deflate.State;
@@ -15,15 +15,15 @@ private package Sparrow.Http.Compression.Pool with SPARK_Mode => Off is
    type Compressor_Access is access Compressor;
 
    --  One from the pool, or a new one when it is empty.
-   procedure Take (Item : out Compressor_Access) with Post => Item /= null;
+   procedure Take (Item : out Compressor_Access);
 
    --  Back to the pool (or freed when the pool is full); Item is null after.
-   procedure Give (Item : in out Compressor_Access) with Post => Item = null;
+   procedure Give (Item : in out Compressor_Access);
 
    --  Freed, not kept: after a failure.
-   procedure Discard (Item : in out Compressor_Access) with Post => Item = null;
+   procedure Discard (Item : in out Compressor_Access);
 
    --  1 to 32 bytes of padding for the next response.
-   procedure Draw_Padding (Item : in out Compressor; Padding : out Natural) with Post => Padding in 1 .. 32;
+   procedure Draw_Padding (Item : in out Compressor; Padding : out Natural);
 
 end Sparrow.Http.Compression.Pool;

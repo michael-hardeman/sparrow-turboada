@@ -24,8 +24,7 @@ package Sparrow.Valkey.Limits is
       Name        : String;
       Prefix      : String := "sparrow:";
       Connections : Positive := 4;
-      Trust_File  : String := "") return Stores.Bucket_Store_Access
-     with Pre => Name'Length > 0;
+      Trust_File  : String := "") return Stores.Bucket_Store_Access;
 
    overriding procedure Take
      (This        : in out Valkey_Buckets;

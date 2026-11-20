@@ -181,7 +181,7 @@ package body Sparrow.Http.Sessions is
          raise Program_Error with "a session secret needs at least 32 bytes";
       end if;
       return (Key         => Key_Of (Secret, Cookie_Name),
-              Old_Key     => (if Previous_Secret = "" then [others => ASCII.NUL]
+              Old_Key     => (if Previous_Secret = "" then (others => ASCII.NUL)
                               else Key_Of (Previous_Secret, Cookie_Name)),
               Has_Old_Key => Previous_Secret /= "",
               Table       => null,
@@ -198,8 +198,8 @@ package body Sparrow.Http.Sessions is
       Secure      : Boolean := True;
       Same_Site   : Responses.Same_Site_Policy := Responses.Lax) return Store
    is
-     ((Key         => [others => ASCII.NUL],
-       Old_Key     => [others => ASCII.NUL],
+     ((Key         => (others => ASCII.NUL),
+       Old_Key     => (others => ASCII.NUL),
        Has_Old_Key => False,
        Table       => Table,
        Cookie_Name => new String'(Cookie_Name),

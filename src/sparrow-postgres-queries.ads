@@ -13,7 +13,7 @@
 with Ada.Iterator_Interfaces;
 private with Ada.Strings.Unbounded;
 
-package Sparrow.Postgres.Queries with SPARK_Mode => Off is
+package Sparrow.Postgres.Queries is
 
    ---------------------------------------------------------------------------------------------------------------
    --  Parameters
@@ -111,7 +111,7 @@ private
       Real    : Long_Float := 0.0;
    end record;
 
-   No_Parameter_Values : constant Parameter_List (1 .. 0) := [others => <>];
+   No_Parameter_Values : constant Parameter_List (1 .. 0) := (others => <>);
 
    type Connection_View is access constant Connection;
 

@@ -106,7 +106,7 @@ package body Sparrow.Sqlite is
    function Has_Nul (Text : String) return Boolean is (for some Symbol of Text => Symbol = ASCII.NUL);
 
    --  Raise for Code (not OK), with the connection's message when there is a connection.
-   procedure Fail (Handle : System.Address; Code : int; What : String) with No_Return is
+   procedure Fail (Handle : System.Address; Code : int; What : String) is
       Message : constant String :=
         (if Handle /= System.Null_Address then Strings.Value (C_Errmsg (Handle)) else Strings.Value (C_Errstr (Code)));
    begin
@@ -191,7 +191,6 @@ package body Sparrow.Sqlite is
    begin
       if This.Handle /= System.Null_Address then
          Code := C_Close (This.Handle);   --  v2: deferred while statements remain, so nothing leaks
-         pragma Unreferenced (Code);
          This.Handle := System.Null_Address;
       end if;
    end Close;
@@ -288,7 +287,6 @@ package body Sparrow.Sqlite is
    begin
       if This.Handle /= System.Null_Address then
          Code := C_Finalize (This.Handle);
-         pragma Unreferenced (Code);
          This.Handle  := System.Null_Address;
          This.Has_Row := False;
       end if;
@@ -359,7 +357,6 @@ package body Sparrow.Sqlite is
       if Code /= SQLITE_ROW and then Code /= SQLITE_DONE then
          declare
             Ignored : constant int := C_Reset (This.Handle);   --  ready for another try
-            pragma Unreferenced (Ignored);
          begin
             Fail (Connection (This), Code, "step");
          end;
@@ -385,7 +382,6 @@ package body Sparrow.Sqlite is
    begin
       Require_Prepared (This);
       Code := C_Reset (This.Handle);   --  repeats the last step's error, already raised then
-      pragma Unreferenced (Code);
       Check (Connection (This), C_Clear_Bindings (This.Handle), "reset");
       This.Has_Row := False;
    end Reset;
