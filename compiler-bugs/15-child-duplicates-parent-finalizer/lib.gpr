@@ -1,0 +1,10 @@
+-- Expected: lib/liblib.a is built. Instead: "Linking globals named 'p___fin': symbol multiply defined!"
+-- while linking: the child's module copies P's body and defines P's finalizer as a strong symbol, beside
+-- P's own; the other copied symbols are linkonce_odr. A non-generic child of P fails the same way.
+project Lib is
+  for Object_Dir   use "obj";
+  for Library_Name use "lib";
+  for Library_Dir  use "lib";
+  for Library_Kind use "static";
+  for Create_Missing_Dirs use "True";
+end Lib;

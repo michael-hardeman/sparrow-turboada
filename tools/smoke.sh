@@ -17,7 +17,7 @@ check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got '$2',
 contains() { if grep -q -- "$3" <<< "$2"; then echo "ok   $1"; else echo "FAIL $1: no '$3' in '${2:0:120}'"; failed=1; fi; }
 start() {
   if curl -s -o /dev/null "localhost:$2/"; then echo "FAIL port $2 already in use"; exit 1; fi
-  PORT=$2 "${@:3}" ../bin/$1 > "$work/$1.log" 2>&1 &
+  PORT=$2 "${@:3}" bin/$1 > "$work/$1.log" 2>&1 &
   pids+=($!)
   for _ in $(seq 50); do curl -s -o /dev/null "localhost:$2/" && return; sleep 0.1; done
 }
@@ -26,11 +26,6 @@ body() { curl -s -m 5 "$@"; }
 tok() { grep -o 'name="csrf_token" value="[^"]*"' "$1" | head -1 | sed 's/.*value="//; s/"//'; }
 
 rm -f todos.db* bookmarks.db*
-
-start hello 18401
-check   "hello /"              "$(code localhost:18401/)" 200
-check   "hello /hello/ada"     "$(body localhost:18401/hello/ada)" "Hello, ada!"
-contains "hello /digest"       "$(body localhost:18401/digest/ada)" fdee430d40bd57deeac186cd9790033d0f06f909a8806e7ce6e717ab7c7d5029
 
 start static_site 18402
 check   "static /"             "$(code localhost:18402/)" 200

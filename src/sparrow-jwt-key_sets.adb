@@ -1,8 +1,9 @@
-with Unchecked_Deallocation;
-with Sparrow.Base64;      use Sparrow.Base64;
+with Sparrow.Base64;  use Sparrow.Base64;
 with Sparrow.Buffers;
 with Sparrow.Json.Writers;
-with Sparrow.Strings;     use Sparrow.Strings;
+with Sparrow.Jwt;
+with Sparrow.Strings; use Sparrow.Strings;
+with Unchecked_Deallocation;
 
 package body Sparrow.Jwt.Key_Sets is
 

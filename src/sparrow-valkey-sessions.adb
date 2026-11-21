@@ -1,5 +1,6 @@
 with Unchecked_Conversion;
 with System;
+with Sparrow.Valkey;
 with Sparrow.Valkey.Pools;
 with Sparrow.Strings;      use Sparrow.Strings;
 

@@ -30,9 +30,12 @@ out once the compiler is fixed.
 
 ## Build
 
-- `ta -P sparrow.gpr` compiles every unit, but the link loses `Sparrow.IO`'s body symbols
-  (`undefined reference to sparrow__io__close_s2769315645`, `message`, `succeeded`); the objects call them as a
-  "SEPARATE-boundary callee". `tools/build.sh` builds each program from source in one compile instead.
+Build folder 14 with `ta -P main.gpr` and folder 15 with `ta -P lib.gpr` instead.
+
+| # | Bug | Seen as | Workaround in Sparrow |
+|---|-----|---------|-----------------------|
+| 14 | A project build links a main from the units its `.ali` files name in `W` lines, and no unit records its parent. A parent body reached only through a child (`with P.Child`, then a call of `P.Greet`, or a call from `P.Child`'s body) is compiled into `obj/` but left out of the link: `undefined reference to p__greet_...`. | `ta -P sparrow.gpr`: `undefined reference to sparrow__io__close_...` in hello (from `Sparrow.Http.Servers`), and `sparrow__valkey__...` in the forum (from `Sparrow.Valkey.Limits` and `.Sessions`). | An explicit `with` of the parent: `Sparrow.IO` in `Sparrow.Http.Servers`, `Sparrow.Valkey` in `Sparrow.Valkey.Limits` and `.Sessions`, `Sparrow.Jwt` in `Sparrow.Jwt.Key_Sets`. |
+| 15 | A child unit's module carries a copy of its parent's body; the copied symbols are `linkonce_odr` except the parent's finalizer, which is defined strongly beside the parent's own. Merging the modules fails: `Linking globals named 'p___fin': symbol multiply defined!`. A parent has a finalizer when it holds a library-level controlled object or an access type to a controlled type (its collection). | `ta -P examples/examples.gpr`, and a static library of Sparrow: `sparrow__sqlite___fin` from `Sparrow.Sqlite.Migrations` and `.Per_Worker` (the collection of `Statement_View`). | None yet: `tools/build.sh` builds each program from source in one compile. |
 
 ## Rejected or miscompiled Ada, worked around while porting
 

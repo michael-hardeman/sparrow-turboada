@@ -11,6 +11,7 @@ with Sparrow.Http.Log;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.Http.Spans;
+with Sparrow.IO;
 with Sparrow.IO.Addresses;
 with Sparrow.IO.Events; use Sparrow.IO.Events;
 with Sparrow.IO.Process;
