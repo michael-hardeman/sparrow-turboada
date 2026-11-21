@@ -156,7 +156,7 @@ package body Sparrow.Http.Responses is
      (This       : in out Response;
       Status     : Status_Code;
       Text       : Str_UTF8;
-      Media_Type : Str := Text_Plain)
+      Media_Type : Str := TEXT_PLAIN)
    is begin
       This.Status := Status;
       Set_Content_Type (This, Media_Type);
@@ -187,13 +187,13 @@ package body Sparrow.Http.Responses is
       Send (This, Status, Str_UTF8 (Reason_Phrase (Status)) & Str_UTF8'(1 => LF));
    end Fail;
 
-   procedure Redirect (This : in out Response; Location : Str; Status : Status_Code := See_Other) is begin
+   procedure Redirect (This : in out Response; Location : Str; Status : Status_Code := SEE_OTHER) is begin
       if Fits_Line (Location) then
          This.Status := Status;
          Set_Header (This, "Location", Location);
          Buffers.Clear (This.Content);
       else
-         Fail (This, Internal_Server_Error);
+         Fail (This, INTERNAL_SERVER_ERROR);
       end if;
    end Redirect;
 
@@ -245,7 +245,7 @@ package body Sparrow.Http.Responses is
       --  1xx, 204 and 304 never carry a body, so no length either (RFC 9110 8.6).
       if This.Mode = Stream then
          Append (Into, "Transfer-Encoding: chunked" & CRLF);
-      elsif This.Status >= 200 and then This.Status not in No_Content | Not_Modified then
+      elsif This.Status >= 200 and then This.Status not in NO_CONTENT | NOT_MODIFIED then
          Append (Into, "Content-Length: ");
          Append_Integer (Into, Long (This.Content.Length));
          Append (Into, CRLF);

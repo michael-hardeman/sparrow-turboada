@@ -189,7 +189,7 @@ package body Sparrow.Http.Servers is
    procedure Log_Failure
      (Where      : Str;
       Occurrence : Exception_Occurrence;
-      Trace      : Trace_Context := No_Trace;
+      Trace      : Trace_Context := NO_TRACE;
       Details    : Logs.Fields := Logs.No_Fields)
    is begin
       Logs.Error (Where & " failed",
@@ -225,7 +225,7 @@ package body Sparrow.Http.Servers is
       when Occurrence : others =>
          Log_Failure ("handler", Occurrence, Trace, Logs.Field ("path", Requests.Path (Request)));
          Responses.Clear (Response);
-         Responses.Fail (Response, Internal_Server_Error);
+         Responses.Fail (Response, INTERNAL_SERVER_ERROR);
    end Call;
 
    function Context_For (Worker : Worker_Count; Client : Connection_Id; Trace : Trace_Context)
@@ -326,7 +326,7 @@ package body Sparrow.Http.Servers is
    --  One request's tracing and access-log state, from its head to its answer: a connection's current request,
    --  or one HTTP/2 stream's.
    type Exchange is record
-      Trace         : Trace_Context := No_Trace;
+      Trace         : Trace_Context := NO_TRACE;
       Pending_Log   : Boolean := False;      --  a request whose access-log line is not written yet
       Parsed        : Boolean := False;      --  it got as far as a method and a path
       Log_Verb      : Method := Get;
@@ -369,7 +369,7 @@ package body Sparrow.Http.Servers is
    procedure Free is new Unchecked_Deallocation (Http_2_State, Http_2_Access);
 
    type Connection is limited record
-      Socket        : Descriptor := No_Descriptor;
+      Socket        : Descriptor := NO_DESCRIPTOR;
       Open          : Boolean := False;
       Fresh         : Boolean := False;      --  nothing read yet: it may start with HTTP/2's preface
       Busy          : Boolean := False;      --  a request of this connection is with a worker
@@ -406,7 +406,7 @@ package body Sparrow.Http.Servers is
       Message_Open  : Boolean := False;
       Message_Kind  : Boolean := False;      --  binary
       --  tracing and the access log
-      Peer          : IP_Address := Any_IPv4;
+      Peer          : IP_Address := ANY_IPV4;
       Current       : Exchange;              --  the request in flight (HTTP/1.1); a socket keeps its upgrade's
       Link          : Http_2_Access;         --  Http_2_Mode; made the first time the slot serves HTTP/2, and kept
    end record;
@@ -450,7 +450,7 @@ package body Sparrow.Http.Servers is
    type Reactor_State is limited record
       Id           : Reactor_Index := 1;
       Events       : Poller;
-      Listener     : Descriptor := No_Descriptor;
+      Listener     : Descriptor := NO_DESCRIPTOR;
       Listening    : Boolean := False;
       Paused_Until : Milliseconds := 0;
       Slots        : Connection_Array_Access;
@@ -805,7 +805,7 @@ package body Sparrow.Http.Servers is
       Tls.Free (This.Channel);
       Close (This.Socket);
       Owner.By_Socket.Exclude (This.Socket);
-      This.Socket      := No_Descriptor;
+      This.Socket      := NO_DESCRIPTOR;
       This.Open        := False;
       This.Busy        := False;
       This.Generation  := This.Generation + 1;   --  a job still out for it is dropped when it comes back
@@ -931,7 +931,7 @@ package body Sparrow.Http.Servers is
       This : Connection renames Owner.Slots (Slot).all;
    begin
       if not This.Close_After then
-         Append_Frame (This.Output, Frames.Close, Close_Payload (Code));
+         Append_Frame (This.Output, Frames.CLOSE, Close_Payload (Code));
          This.Close_After := True;
          Set_Live (Owner, Slot, False);
       end if;
@@ -971,7 +971,7 @@ package body Sparrow.Http.Servers is
                Close_Socket (Owner, Slot, 1000);
                return;
             end if;
-            Append_Frame (This.Output, (if Item.Binary then Frames.Binary else Frames.Text), Content (Item.Data));
+            Append_Frame (This.Output, (if Item.Binary then Frames.BINARY else Frames.TEXT), Content (Item.Data));
             Metrics.Add (Messages_Out);
       end case;
       if This.Output.Overflowed or else This.Output.Length - This.Output_Sent > Max_Pending_Output then
@@ -1009,10 +1009,10 @@ package body Sparrow.Http.Servers is
          declare
             Failed : Responses.Response;
          begin
-            Responses.Fail (Failed, Internal_Server_Error);
+            Responses.Fail (Failed, INTERNAL_SERVER_ERROR);
             Responses.Write_Head (Failed, This.Output, Now, Keep_Alive => False);
             Append (This.Output, Content (Failed.Content));
-            Status := Internal_Server_Error;
+            Status := INTERNAL_SERVER_ERROR;
             Bytes  := Failed.Content.Length;
             Responses.Free (Failed);
          end;
@@ -1175,8 +1175,8 @@ package body Sparrow.Http.Servers is
          Logs.Error ("a response was too large or malformed, or an upgrade over HTTP/2",
                      Log.Trace_Fields (Lane.Log.Trace));
          Responses.Free (Response);
-         Responses.Fail (Response, Internal_Server_Error);
-         Status    := Internal_Server_Error;
+         Responses.Fail (Response, INTERNAL_SERVER_ERROR);
+         Status    := INTERNAL_SERVER_ERROR;
          Streaming := False;
       end if;
 
@@ -1186,7 +1186,7 @@ package body Sparrow.Http.Servers is
       Append (Lines, CRLF);
       Append (Lines, Content (Response.Headers));
       Bytes  := (if Lane.Is_Head then 0 else Response.Content.Length);
-      Length := (if Streaming or else Status < 200 or else Status in No_Content | Not_Modified then -1
+      Length := (if Streaming or else Status < 200 or else Status in NO_CONTENT | NOT_MODIFIED then -1
                  else Long (Response.Content.Length));
       if Lane.Is_Head then
          Clear (Response.Content);
@@ -1249,7 +1249,7 @@ package body Sparrow.Http.Servers is
          end if;
       end;
       if Http_2.Body_Too_Long (This.Link.Session, Place) then
-         Pipe.Break (Payload_Too_Large);
+         Pipe.Break (PAYLOAD_TOO_LARGE);
          Lane.Body_Open := False;
       elsif Http_2.Body_Ended (This.Link.Session, Place) then
          Pipe.Finish;
@@ -1286,7 +1286,7 @@ package body Sparrow.Http.Servers is
       Lane.Busy := True;
       Set_Lane_Live (Owner, Slot, Place, Lane.Stream);   --  the handler may start a stream and add it to groups
       if Route.Run = Routers.On_Reactor then
-         Call (Route.Action, Item.Request, Item.Response, Reactor_Task, Client, Lane.Log.Trace);
+         Call (Route.Action, Item.Request, Item.Response, REACTOR_TASK, Client, Lane.Log.Trace);
          Respond_Http_2 (Owner, Slot, Place, Item.Response);
          Free (Item);
          return;
@@ -1301,7 +1301,7 @@ package body Sparrow.Http.Servers is
       if not Accepted then
          Free (Item);
          Metrics.Add (Rejected);
-         Respond_Http_2_Status (Owner, Slot, Place, Service_Unavailable);
+         Respond_Http_2_Status (Owner, Slot, Place, SERVICE_UNAVAILABLE);
       end if;
    end Run_Lane;
 
@@ -1323,7 +1323,7 @@ package body Sparrow.Http.Servers is
       if not Valid then
          Free (Item);
          Begin_Unparsed (Lane.Log, This.Peer);
-         Respond_Http_2_Status (Owner, Slot, Place, Bad_Request);
+         Respond_Http_2_Status (Owner, Slot, Place, BAD_REQUEST);
          return;
       end if;
       Start_Lane (This, Place, Stream, Item.Request);
@@ -1331,7 +1331,7 @@ package body Sparrow.Http.Servers is
       Lane.Log.Route_Index := Route.Index;
       if Route.Action = null then
          Free (Item);
-         Respond_Http_2_Status (Owner, Slot, Place, (if Route.Path_Matched then Method_Not_Allowed else Not_Found));
+         Respond_Http_2_Status (Owner, Slot, Place, (if Route.Path_Matched then METHOD_NOT_ALLOWED else NOT_FOUND));
          return;
       end if;
       if Route.Body_Mode = Routers.Streamed then
@@ -1482,7 +1482,7 @@ package body Sparrow.Http.Servers is
       Item.Trace      := This.Current.Trace;
       Metrics.Add (Messages_In);
       if Endpoints (This.Endpoint).Run = Routers.On_Reactor then
-         if not Deliver_Message (Item.all, Reactor_Task) then
+         if not Deliver_Message (Item.all, REACTOR_TASK) then
             Close_Socket (Owner, Slot, 1011);
          end if;
          Free (Item);
@@ -1524,7 +1524,7 @@ package body Sparrow.Http.Servers is
                when Frames.Whole_Head =>
                   null;
             end case;
-            if This.Message_Open and then Head.Kind = Frames.Continuation
+            if This.Message_Open and then Head.Kind = Frames.CONTINUATION
               and then Long (This.Message.Length) + Long (Head.Payload_Length)
                        > Long (Largest)
             then
@@ -1549,14 +1549,14 @@ package body Sparrow.Http.Servers is
                   This.Ping_Sent     := False;
 
                   case Opcode is
-                     when Frames.Continuation | Frames.Text | Frames.Binary =>
+                     when Frames.CONTINUATION | Frames.TEXT | Frames.BINARY =>
                         if (Opcode = 0) /= This.Message_Open then
                            Close_Socket (Owner, Slot, 1002);   --  a continuation of nothing, or a new message
                            return;                             --  inside one
                         end if;
                         if Opcode /= 0 then
                            This.Message_Open := True;
-                           This.Message_Kind := Opcode = Frames.Binary;
+                           This.Message_Kind := Opcode = Frames.BINARY;
                            Clear (This.Message);
                         end if;
                         Append (This.Message, Payload);
@@ -1568,17 +1568,17 @@ package body Sparrow.Http.Servers is
                            end if;
                            Dispatch_Message (Owner, Slot);
                         end if;
-                     when Frames.Close =>
+                     when Frames.CLOSE =>
                         --  Answer with the same code (or none), then close.
                         Close_Socket (Owner, Slot, (if Payload'Length >= 2
                                                     then Char'Pos (Payload (1)) * 256
                                                          + Char'Pos (Payload (2))
                                                     else 1000));
                         return;
-                     when Frames.Ping =>
-                        Append_Frame (This.Output, Frames.Pong, Payload);
+                     when Frames.PING =>
+                        Append_Frame (This.Output, Frames.PONG, Payload);
                         Flush_Output (Owner, Slot);
-                     when Frames.Pong =>
+                     when Frames.PONG =>
                         null;
                      when others =>
                         Close_Socket (Owner, Slot, 1002);
@@ -1710,7 +1710,7 @@ package body Sparrow.Http.Servers is
       This.Body_Blocked := Taken < Ready;
 
       if This.Decoding and then This.Chunk.State = Chunked.Failed then
-         Pipe.Break (if This.Chunk.Too_Large then Payload_Too_Large else Bad_Request);
+         Pipe.Break (if This.Chunk.Too_Large then PAYLOAD_TOO_LARGE else BAD_REQUEST);
          This.Close_After := True;
          Clear (This.Input);
       elsif (if This.Decoding then This.Chunk.State = Chunked.Done and then This.Chunk_Kept = 0
@@ -1759,7 +1759,7 @@ package body Sparrow.Http.Servers is
          then
             Handled := True;
             Begin_Unparsed (This.Current, This.Peer);
-            Respond_Status (Owner, Slot, Payload_Too_Large, Close => True);
+            Respond_Status (Owner, Slot, PAYLOAD_TOO_LARGE, Close => True);
          end if;
          return;
       end if;
@@ -1786,7 +1786,7 @@ package body Sparrow.Http.Servers is
       if Head.Chunked then
          declare
             Limit : constant Parser.Body_Size :=
-              Parser.Body_Size'Min (Chunked.Largest_Body,
+              Parser.Body_Size'Min (Chunked.LARGEST_BODY,
                                     Parser.Body_Size'Max (Parser.Body_Size (Active_Settings.Limits.Max_Body_Length),
                                                           Active_Settings.Limits.Max_Streamed_Length));
          begin
@@ -1802,7 +1802,7 @@ package body Sparrow.Http.Servers is
       else
          This.Streaming := False;
          This.Decoding  := False;
-         Respond_Status (Owner, Slot, Service_Unavailable, Close => True);
+         Respond_Status (Owner, Slot, SERVICE_UNAVAILABLE, Close => True);
       end if;
    end Route_Body;
 
@@ -1897,7 +1897,7 @@ package body Sparrow.Http.Servers is
                   when Chunked.Failed =>
                      This.Decoding := False;
                      Begin_Unparsed (This.Current, This.Peer);
-                     Respond_Status (Owner, Slot, (if This.Chunk.Too_Large then Payload_Too_Large else Bad_Request),
+                     Respond_Status (Owner, Slot, (if This.Chunk.Too_Large then PAYLOAD_TOO_LARGE else BAD_REQUEST),
                                      Close => True);
                      return;
                   when others =>
@@ -1936,7 +1936,7 @@ package body Sparrow.Http.Servers is
                if not Valid then   --  cannot happen: Total is exactly what the parser framed
                   Free (Item);
                   Begin_Unparsed (This.Current, This.Peer);
-                  Respond_Status (Owner, Slot, Internal_Server_Error, Close => True);
+                  Respond_Status (Owner, Slot, INTERNAL_SERVER_ERROR, Close => True);
                   return;
                end if;
 
@@ -1952,11 +1952,11 @@ package body Sparrow.Http.Servers is
                end if;
                if Route.Action = null then
                   Free (Item);
-                  Respond_Status (Owner, Slot, (if Route.Path_Matched then Method_Not_Allowed else Not_Found),
+                  Respond_Status (Owner, Slot, (if Route.Path_Matched then METHOD_NOT_ALLOWED else NOT_FOUND),
                                   Close => not Keep_Alive);
                elsif Route.Run = Routers.On_Reactor then
                   Set_Live (Owner, Slot, True);   --  the handler may start a stream and add it to groups
-                  Call (Route.Action, Item.Request, Item.Response, Reactor_Task,
+                  Call (Route.Action, Item.Request, Item.Response, REACTOR_TASK,
                         (Reactor => Owner.Id, Slot => Slot, Generation => This.Generation, Stream => 0),
                         This.Current.Trace);
                   Respond (Owner, Slot, Item.Response, Keep_Alive, Is_Head);
@@ -1964,7 +1964,7 @@ package body Sparrow.Http.Servers is
                else
                   Hand_To_Worker (Owner, Slot, Item, Route, Keep_Alive, Accepted);
                   if not Accepted then
-                     Respond_Status (Owner, Slot, Service_Unavailable, Close => not Keep_Alive);
+                     Respond_Status (Owner, Slot, SERVICE_UNAVAILABLE, Close => not Keep_Alive);
                   end if;
                end if;
             end;
@@ -1981,7 +1981,7 @@ package body Sparrow.Http.Servers is
       This      : Connection renames Owner.Slots (Slot).all;
       --  A little over a head and a body, for a chunked body's last framing.
       Max_Input : constant Natural :=
-        Natural'Min (Buffers.Max_Capacity,
+        Natural'Min (Buffers.MAX_CAPACITY,
                      Active_Settings.Limits.Max_Head_Length + Active_Settings.Limits.Max_Body_Length + 64);
       Got       : Integer;
       Count     : Natural;
@@ -2230,7 +2230,7 @@ package body Sparrow.Http.Servers is
    begin
       loop
          Accept_Client (Owner.Listener, Socket, Peer, Failure);
-         if Socket = No_Descriptor then
+         if Socket = NO_DESCRIPTOR then
             if Failure.Kind in Out_Of_Descriptors | Out_Of_Memory then
                --  Out of descriptors: stop listening for a moment instead of spinning on the listener.
                Unwatch (Owner.Events, Owner.Listener);
@@ -2267,7 +2267,7 @@ package body Sparrow.Http.Servers is
                This.Mode          := Http_Mode;
                Metrics.Add (Open_Connections (Http_Mode), 1);
                This.Peer          := Peer;
-               This.Current.Trace         := No_Trace;
+               This.Current.Trace         := NO_TRACE;
                This.Current.Pending_Log   := False;
                Owner.Accepted := (if Owner.Accepted = Natural'Last then 1 else Owner.Accepted + 1);
                This.Current.Link_Reactor  := Natural (Owner.Id);
@@ -2370,7 +2370,7 @@ package body Sparrow.Http.Servers is
                         Close_Connection (Owner, Slot);
                      elsif Idle > Active_Settings.Idle_Timeout / 2 and then not This.Ping_Sent then
                         This.Ping_Sent := True;
-                        Append_Frame (This.Output, Frames.Ping, "");
+                        Append_Frame (This.Output, Frames.PING, "");
                         Flush_Output (Owner, Slot);
                      end if;
                end case;
@@ -2555,7 +2555,7 @@ package body Sparrow.Http.Servers is
       procedure Release is begin
          if Listeners /= null then
             for Index in Listeners'Range loop
-               if Listeners (Index) /= No_Descriptor and then (not Shared or else Index = Listeners'First) then
+               if Listeners (Index) /= NO_DESCRIPTOR and then (not Shared or else Index = Listeners'First) then
                   Close (Listeners (Index));
                end if;
             end loop;
@@ -2610,7 +2610,7 @@ package body Sparrow.Http.Servers is
          raise Start_Error with "the system's networking cannot be started";
       end if;
 
-      Listeners := new Listener_Array'(1 .. Reactor_Total => No_Descriptor);
+      Listeners := new Listener_Array'(1 .. Reactor_Total => NO_DESCRIPTOR);
       for Index in Listeners'Range loop
          if Shared and then Index > 1 then
             Listeners (Index) := Listeners (1);

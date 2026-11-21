@@ -219,7 +219,7 @@ package body Forum_Pages is
          Remove (Session, "flash");
       end if;
       Visitors.Save (Session, Response);
-      Sparrow.Http.Responses.Begin_Content (Response, Status, Text_Html);
+      Sparrow.Http.Responses.Begin_Content (Response, Status, TEXT_HTML);
       Sparrow.Templates.Render (Views, Name, Sparrow.Templates.Bindings.Source (Data), Response.Content, Found);
       if not Found then
          raise Program_Error with To_String ("no template " & Name);
@@ -244,7 +244,7 @@ package body Forum_Pages is
       if Csrf_Valid (Session, Request) then
          return True;
       end if;
-      Sparrow.Http.Responses.Send (Response, Forbidden, "This form has expired. Go back, reload the page and try again.");
+      Sparrow.Http.Responses.Send (Response, FORBIDDEN, "This form has expired. Go back, reload the page and try again.");
       return False;
    end Form_Is_Ours;
 
@@ -304,7 +304,7 @@ package body Forum_Pages is
       Prepare (Db, Board, "SELECT name, description FROM boards WHERE id = ?1");
       Bind (Board, 1, Id);
       if not Next_Row (Board) then
-         Sparrow.Http.Responses.Send (Response, Not_Found, "There is no such forum.");
+         Sparrow.Http.Responses.Send (Response, NOT_FOUND, "There is no such forum.");
          return;
       end if;
       Set (Data, "board_id", Id);
@@ -353,7 +353,7 @@ package body Forum_Pages is
                & "  FROM threads t JOIN boards b ON b.id = t.board WHERE t.id = ?1");
       Bind (Thread, 1, Id);
       if not Next_Row (Thread) then
-         Sparrow.Http.Responses.Send (Response, Not_Found, "There is no such topic.");
+         Sparrow.Http.Responses.Send (Response, NOT_FOUND, "There is no such topic.");
          return;
       end if;
       Set (Data, "id", Id);
@@ -410,7 +410,7 @@ package body Forum_Pages is
          end if;
       end if;
       Render_Page (Response, Session, "thread", Data,
-                   Status => (if Error'Length > 0 then Unprocessable_Content else OK));
+                   Status => (if Error'Length > 0 then UNPROCESSABLE_CONTENT else OK));
    end Thread_Page;
 
    procedure Show_Thread (Request : Http_Request; Response : in out Http_Response) is
@@ -467,7 +467,7 @@ package body Forum_Pages is
          Redirect_With (Response, Session, "/login", "Log in to start a topic.");
          return;
       elsif Count_Of (Db, "SELECT count(*) FROM boards WHERE id = ?1", Board) = 0 then
-         Sparrow.Http.Responses.Send (Response, Not_Found, "There is no such forum.");
+         Sparrow.Http.Responses.Send (Response, NOT_FOUND, "There is no such forum.");
          return;
       elsif Title'Length not in 1 .. Max_Title or else Text_Of'Length not in 1 .. Max_Body then
          Redirect_With (Response, Session, Here, "A topic needs a subject (up to 120 bytes) and a first post.");
@@ -520,7 +520,7 @@ package body Forum_Pages is
       Run (Touch);
       if Changes (Db) = 0 then
          Rollback (Db);
-         Sparrow.Http.Responses.Send (Response, Not_Found, "There is no such topic.");
+         Sparrow.Http.Responses.Send (Response, NOT_FOUND, "There is no such topic.");
          return;
       end if;
       Prepare (Db, Insert, "INSERT INTO posts (thread, author, body) VALUES (?1, ?2, ?3)");
@@ -555,7 +555,7 @@ package body Forum_Pages is
          Set (Data, "error", Str_UTF8 (Error));
       end if;
       Render_Page (Response, Session, Name, Data,
-                   Status => (if Error'Length > 0 then Unprocessable_Content else OK));
+                   Status => (if Error'Length > 0 then UNPROCESSABLE_CONTENT else OK));
    end Account_Page;
 
    procedure Register_Form (Request : Http_Request; Response : in out Http_Response) is

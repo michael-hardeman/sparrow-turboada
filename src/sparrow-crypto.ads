@@ -1,48 +1,38 @@
---  Cryptography for web applications, bound to the system's OpenSSL 3.0 or later. Nothing here is implemented
---  in Ada: every primitive is libcrypto's, and TLS (Sparrow.Tls) is libssl's.
---
---  Bytes in, bytes out: keys, digests, signatures and ciphertexts are String. Results are indexed from 1.
---
---  SPARK: the specs carry contracts SPARK callers can rely on; the bodies call C and are not proved. A call
---  that libcrypto refuses for reasons outside the caller's control (no memory, a provider not loaded) raises
---  Crypto_Error, as running out of memory raises Storage_Error.
 with Sparrow.Strings; use Sparrow.Strings;
+
 package Sparrow.Crypto is
 
-   pragma Dynamic_Library ("libcrypto.so.3", "libcrypto.so", "libcrypto-3-x64.dll", "libcrypto.3.dylib");
+  pragma Dynamic_Library ("libcrypto.so.3", "libcrypto.so", "libcrypto-3-x64.dll", "libcrypto.3.dylib");
 
-   Crypto_Error : exception;
+  Crypto_Error : exception;
 
-   --  The oldest OpenSSL this crate runs on (OPENSSL_VERSION_NUMBER of 3.0.0). Argon2id needs 3.2; before it,
-   --  Passwords uses scrypt (see Key_Derivation.Argon2_Available).
-   Minimum_Version : constant := 16#3000_0000#;
+  -------------
+  -- Version --
+  -------------
 
-   --  Why OpenSSL Version (OpenSSL_version_num) named Name cannot be used, or "" when it can. When the library
-   --  the program actually loads fails this, the elaboration of this package writes the reason to standard
-   --  error and ends the program with exit status 1: an old OpenSSL is a setup problem, reported before any
-   --  work starts rather than as a failure on the first password hash.
-   function Version_Problem (Version : Long; Name : Str) return Str is
-     (if Version >= Minimum_Version then ""
-      else "Sparrow needs OpenSSL 3.0 or later, and this program loaded "
-           & Name (Name'First .. Name'First - 1 + Integer'Min (Name'Length, 256))   --  OpenSSL's own name for it
-           & ". Install or update the system's OpenSSL package (libssl, openssl@3), then start it again.");
+  MINIMUM_VERSION : constant := 16#3000_0000#;
+  NAME_SHOWN      : constant := 256;
 
-   --  Sha1 is broken for signatures and certificates: it is here only because protocols still name it
-   --  (the WebSocket handshake). Use one of the others for anything that needs to resist an attacker.
-   type Digest_Algorithm is (Sha256, Sha384, Sha512, Sha3_256, Blake2b_512, Sha1);
+  function Version_Problem (Version : Long; Name : Str) return Str is
+    (if Version >= MINIMUM_VERSION then ""
+     else "Sparrow needs OpenSSL 3.0 or later, and this program loaded "
+          & Name (Name'First..Name'First - 1 + Integer'Min (Name'Length, NAME_SHOWN))
+          & ". Install or update the system's OpenSSL package (libssl, openssl@3), then start it again.");
 
-   function Digest_Length (Algorithm : Digest_Algorithm) return Positive is
-     (case Algorithm is
-         when Sha1                  => 20,
-         when Sha256 | Sha3_256     => 32,
-         when Sha384                => 48,
-         when Sha512 | Blake2b_512  => 64);
+  -------------
+  -- Digests --
+  -------------
 
-   --  Equality that takes the same time wherever the first difference is (CRYPTO_memcmp). Lengths are not
-   --  treated as secret.
-   function Constant_Time_Equal (Left, Right : Str) return Boolean;
+  type Digest_Algorithm is (Sha256, Sha384, Sha512, Sha3_256, Blake2b_512, Sha1);
 
-   --  Lower-case hexadecimal, for logs, ETags and test vectors.
-   function To_Hex (Data : Str) return Str;
+  function Digest_Length (Algorithm : Digest_Algorithm) return Positive is
+    (case Algorithm is
+       when Sha1                 => 20,
+       when Sha256 | Sha3_256    => 32,
+       when Sha384               => 48,
+       when Sha512 | Blake2b_512 => 64);
 
-end Sparrow.Crypto;
+  function Constant_Time_Equal (Left, Right : Str) return Boolean;
+  function To_Hex              (Data : Str)        return Str;
+
+end;

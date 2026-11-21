@@ -1,112 +1,101 @@
---  HTTP/1.1: the vocabulary shared by the parser, requests, responses, the router and the server.
---
---  What Sparrow.Http is: an HTTP/1.1 origin server with keep-alive and pipelining, over plain TCP or TLS
---  (Sparrow.Tls), with streamed responses (Streams, Event_Streams), streamed request bodies (Bodies) and
---  WebSockets (Websockets). What it is not: HTTP/2 or compression; put a proxy in front for those.
---
---  Everything a client sends is bytes (String) and stays so: a path, a header or a body becomes text only
---  through a checked conversion (Sparrow.Encoding.To_UTF8) or a parser that checks (Sparrow.Json.Parse).
+with Sparrow.Strings; use Sparrow.Strings;
 with Sparrow.Times;
 
-with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http is
 
-   type Status_Code is range 100 .. 599;
+  -----------------
+  -- Status_Code --
+  -----------------
 
-   Switching_Protocols     : constant Status_Code := 101;
-   OK                      : constant Status_Code := 200;
-   Created                 : constant Status_Code := 201;
-   Accepted                : constant Status_Code := 202;
-   No_Content              : constant Status_Code := 204;
-   Partial_Content         : constant Status_Code := 206;
-   Moved_Permanently       : constant Status_Code := 301;
-   Found                   : constant Status_Code := 302;
-   See_Other               : constant Status_Code := 303;
-   Not_Modified            : constant Status_Code := 304;
-   Temporary_Redirect      : constant Status_Code := 307;
-   Permanent_Redirect      : constant Status_Code := 308;
-   Bad_Request             : constant Status_Code := 400;
-   Unauthorized            : constant Status_Code := 401;
-   Forbidden               : constant Status_Code := 403;
-   Not_Found               : constant Status_Code := 404;
-   Method_Not_Allowed      : constant Status_Code := 405;
-   Request_Timeout         : constant Status_Code := 408;
-   Conflict                : constant Status_Code := 409;
-   Length_Required         : constant Status_Code := 411;
-   Payload_Too_Large       : constant Status_Code := 413;
-   Unsupported_Media_Type  : constant Status_Code := 415;
-   Range_Not_Satisfiable   : constant Status_Code := 416;
-   Unprocessable_Content   : constant Status_Code := 422;
-   Upgrade_Required        : constant Status_Code := 426;
-   Too_Many_Requests       : constant Status_Code := 429;
-   Header_Fields_Too_Large : constant Status_Code := 431;
-   Internal_Server_Error   : constant Status_Code := 500;
-   Not_Implemented         : constant Status_Code := 501;
-   Service_Unavailable     : constant Status_Code := 503;
+  type Status_Code is range 100..599;
 
-   --  "Not Found" for 404; "Unknown" for a code without a registered phrase.
-   function Reason_Phrase (Status : Status_Code) return Str;
+  SWITCHING_PROTOCOLS     : constant Status_Code := 101;
+  OK                      : constant Status_Code := 200;
+  CREATED                 : constant Status_Code := 201;
+  ACCEPTED                : constant Status_Code := 202;
+  NO_CONTENT              : constant Status_Code := 204;
+  PARTIAL_CONTENT         : constant Status_Code := 206;
+  MOVED_PERMANENTLY       : constant Status_Code := 301;
+  FOUND                   : constant Status_Code := 302;
+  SEE_OTHER               : constant Status_Code := 303;
+  NOT_MODIFIED            : constant Status_Code := 304;
+  TEMPORARY_REDIRECT      : constant Status_Code := 307;
+  PERMANENT_REDIRECT      : constant Status_Code := 308;
+  BAD_REQUEST             : constant Status_Code := 400;
+  UNAUTHORIZED            : constant Status_Code := 401;
+  FORBIDDEN               : constant Status_Code := 403;
+  NOT_FOUND               : constant Status_Code := 404;
+  METHOD_NOT_ALLOWED      : constant Status_Code := 405;
+  REQUEST_TIMEOUT         : constant Status_Code := 408;
+  CONFLICT                : constant Status_Code := 409;
+  LENGTH_REQUIRED         : constant Status_Code := 411;
+  PAYLOAD_TOO_LARGE       : constant Status_Code := 413;
+  UNSUPPORTED_MEDIA_TYPE  : constant Status_Code := 415;
+  RANGE_NOT_SATISFIABLE   : constant Status_Code := 416;
+  UNPROCESSABLE_CONTENT   : constant Status_Code := 422;
+  UPGRADE_REQUIRED        : constant Status_Code := 426;
+  TOO_MANY_REQUESTS       : constant Status_Code := 429;
+  HEADER_FIELDS_TOO_LARGE : constant Status_Code := 431;
+  INTERNAL_SERVER_ERROR   : constant Status_Code := 500;
+  NOT_IMPLEMENTED         : constant Status_Code := 501;
+  SERVICE_UNAVAILABLE     : constant Status_Code := 503;
 
-   type Method is (Get, Head, Post, Put, Patch, Delete, Options, Other);
+  function Reason_Phrase (Status : Status_Code) return Str;
 
-   CRLF : constant Str := CR & LF;
+  ----------------
+  -- Vocabulary --
+  ----------------
 
-   --  Common Content-Type values.
-   Text_Plain       : constant Str := "text/plain; charset=utf-8";
-   Text_Html        : constant Str := "text/html; charset=utf-8";
-   Application_Json : constant Str := "application/json";
+  type Method is (Get, Head, Post, Put, Patch, Delete, Options, Other);
 
-   --  The tasks handlers run on. Worker 0 is "on a reactor"; workers proper are numbered from 1, so an
-   --  application can keep one database connection per worker in an array indexed by Worker_Id.
-   type Worker_Count is range 0 .. 1024;
-   subtype Worker_Id is Worker_Count range 1 .. Worker_Count'Last;
-   Reactor_Task : constant Worker_Count := 0;
+  CRLF             : constant Str := CR & LF;
+  TEXT_PLAIN       : constant Str := "text/plain; charset=utf-8";
+  TEXT_HTML        : constant Str := "text/html; charset=utf-8";
+  APPLICATION_JSON : constant Str := "application/json";
 
-   --  One client connection, for as long as it is open: what a handler gets from Requests.Connection, to send
-   --  to later from any task (Sparrow.Http.Streams). Once that connection closes, the id names nothing, even
-   --  when the server reuses its place for another client.
-   type Connection_Id is private;
-   No_Connection : constant Connection_Id;
+  type    Worker_Count is range 0..1024;
+  subtype Worker_Id    is Worker_Count range 1..Worker_Count'Last;
 
-   --  Where a request sits in a trace: its request id, and its W3C trace context (trace id, this request's
-   --  span, the caller's span), taken from the request's X-Request-Id and traceparent headers when it has
-   --  valid ones and made up otherwise. Read it with Sparrow.Http.Log.
-   type Trace_Context is private;
-   No_Trace : constant Trace_Context;
+  REACTOR_TASK : constant Worker_Count := 0;
 
-   --  Where and when a handler runs: the task (index per-worker state with it), the wall clock read once for
-   --  the request, the client's connection (to send to later, Sparrow.Http.Streams) and the request's trace
-   --  (Sparrow.Http.Log). A request carries its own (Sparrow.Http.Requests.Context); WebSocket handlers,
-   --  which have no request, are given one.
-   type Call_Context is record
-      Worker     : Worker_Count := Reactor_Task;
+  ------------------
+  -- Call_Context --
+  ------------------
+
+  type Connection_Id is private;
+  type Trace_Context is private;
+
+  NO_CONNECTION : constant Connection_Id;
+  NO_TRACE      : constant Trace_Context;
+
+  type Call_Context is record
+      Worker     : Worker_Count              := REACTOR_TASK;
       Now        : Sparrow.Times.Unix_Seconds := 0;
-      Connection : Connection_Id := No_Connection;
-      Trace      : Trace_Context := No_Trace;
-   end record;
+      Connection : Connection_Id             := NO_CONNECTION;
+      Trace      : Trace_Context             := NO_TRACE;
+    end record;
 
 private
 
-   type Connection_Id is record
-      Reactor    : Natural := 0;    --  0: none
+  subtype Request_Id_Text is Str (1..64);
+
+  type Connection_Id is record
+      Reactor    : Natural := 0;
       Slot       : Natural := 0;
       Generation : Natural := 0;
-      Stream     : Natural := 0;    --  an HTTP/2 stream on the connection; 0: the connection itself
-   end record;
+      Stream     : Natural := 0;
+    end record;
 
-   No_Connection : constant Connection_Id := (others => 0);
+  type Trace_Context is record
+      Trace_Id  : Str (1..32)                         := (others => '0');
+      Span_Id   : Str (1..16)                         := (others => '0');
+      Parent_Id : Str (1..16)                         := (others => '0');
+      Sampled   : Boolean                             := False;
+      Id        : Request_Id_Text                     := (others => ' ');
+      Id_Length : Natural range 0..Request_Id_Text'Length := 0;
+    end record;
 
-   subtype Request_Id_Text is Str (1 .. 64);
+  NO_CONNECTION : constant Connection_Id := (others => 0);
+  NO_TRACE      : constant Trace_Context := (others => <>);
 
-   type Trace_Context is record
-      Trace_Id   : Str (1 .. 32) := (others => '0');   --  lower-case hex; all zeros: none
-      Span_Id    : Str (1 .. 16) := (others => '0');
-      Parent_Id  : Str (1 .. 16) := (others => '0');   --  all zeros: the request started the trace
-      Sampled    : Boolean := False;                      --  the caller's sampled flag, passed on
-      Id         : Request_Id_Text := (others => ' ');
-      Id_Length  : Natural range 0 .. Request_Id_Text'Length := 0;
-   end record;
-
-   No_Trace : constant Trace_Context := (others => <>);
-
-end Sparrow.Http;
+end;

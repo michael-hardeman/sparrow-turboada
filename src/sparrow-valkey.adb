@@ -265,9 +265,9 @@ package body Sparrow.Valkey is
          IO.Sockets.Connect
            (Address, Where.Port, This.Socket, Failure,
             Timeout => Times.Milliseconds (Positive'Min (Where.Timeout, 3_600_000)));
-         exit when This.Socket /= No_Descriptor;
+         exit when This.Socket /= NO_DESCRIPTOR;
       end loop;
-      if This.Socket = No_Descriptor then
+      if This.Socket = NO_DESCRIPTOR then
          raise Connection_Error with To_String ("valkey " & To_Str (This.Name) & ": " & Message (Failure));
       end if;
 
@@ -333,9 +333,9 @@ package body Sparrow.Valkey is
       if Tls.Is_Open (This.Context) then
          Tls.Close (This.Context);
       end if;
-      if This.Socket /= No_Descriptor then
+      if This.Socket /= NO_DESCRIPTOR then
          IO.Close (This.Socket);
-         This.Socket := No_Descriptor;
+         This.Socket := NO_DESCRIPTOR;
       end if;
       Clear (This.Output);
       Clear (This.Arguments);

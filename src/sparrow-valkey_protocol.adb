@@ -71,7 +71,7 @@ package body Sparrow.Valkey_Protocol is
                   if not Value.Valid then
                      return Malformed_Element;
                   end if;
-                  return (Kind => Whole_Number, Text => Empty, Number => Value.Value, Next => Next);
+                  return (Kind => Whole_Number, Text => EMPTY, Number => Value.Value, Next => Next);
                end;
             when '$' | '*' =>
                declare
@@ -80,12 +80,12 @@ package body Sparrow.Valkey_Protocol is
                   if not Count.Valid or else Count.Value < -1 then
                      return Malformed_Element;
                   elsif Count.Value = -1 then
-                     return (Kind => Nil, Text => Empty, Number => 0, Next => Next);
+                     return (Kind => Nil, Text => EMPTY, Number => 0, Next => Next);
                   elsif Data (Position) = '*' then
                      if Count.Value > Max_Elements then
                         return Malformed_Element;
                      end if;
-                     return (Kind => List, Text => Empty, Number => Count.Value, Next => Next);
+                     return (Kind => List, Text => EMPTY, Number => Count.Value, Next => Next);
                   elsif Count.Value > Max_Bulk_Length then
                      return Malformed_Element;
                   elsif Next > Data'Last or else Long (Data'Last - Next) < Count.Value + 1 then

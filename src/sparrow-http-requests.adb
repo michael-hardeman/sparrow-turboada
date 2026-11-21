@@ -239,7 +239,7 @@ package body Sparrow.Http.Requests is
    -------------------
 
    procedure Add_Parameter (This : in out Request; Name : Str; Value : Span) is begin
-      if This.Parameter_Total < Max_Parameters and then Name'Length <= Parameter_Name'Length then
+      if This.Parameter_Total < MAX_PARAMETERS and then Name'Length <= Parameter_Name'Length then
          This.Parameter_Total := This.Parameter_Total + 1;
          This.Parameters (This.Parameter_Total) := (Name => (others => ' '), Name_Length => Name'Length,
                                                      Value => Value);
@@ -286,7 +286,7 @@ package body Sparrow.Http.Requests is
    function Json_Text (This : Request) return Positive is (Positive'Max (1, Content (This)'Length));
 
    procedure Parse_Json
-     (This : Request; Into : in out Json.Document; Options : Json.Parse_Options := Json.Default_Options)
+     (This : Request; Into : in out Json.Document; Options : Json.Parse_Options := Json.DEFAULT_OPTIONS)
    is
       Source : constant Str := Content (This);
       Valid  : Boolean := False;

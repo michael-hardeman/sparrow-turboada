@@ -1,7 +1,11 @@
---  Message digests (EVP_Digest).
 with Sparrow.Strings; use Sparrow.Strings;
+
 package Sparrow.Crypto.Hashes is
 
-   function Hash (Algorithm : Digest_Algorithm; Data : Str) return Str;
+  ----------
+  -- Hash --
+  ----------
 
-end Sparrow.Crypto.Hashes;
+  function Hash (Algorithm : Digest_Algorithm; Data : Str) return Str;
+
+end;

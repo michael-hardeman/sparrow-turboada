@@ -160,7 +160,7 @@ package body Sparrow.Http.Compression is
    begin
       --  The cheap tests first: most responses stop here.
       if Responses."/=" (Response.Mode, Responses.Whole) or else Response.Status not in 200 .. 299
-        or else Response.Status in No_Content | Partial_Content or else Length < Minimum_Length
+        or else Response.Status in NO_CONTENT | PARTIAL_CONTENT or else Length < Minimum_Length
         or else not Compressible (Responses.Header (Response, "Content-Type"))
         or else Responses.Header (Response, "Content-Encoding") /= ""
         or else Contains_Folded (Responses.Header (Response, "Cache-Control"), "no-transform")

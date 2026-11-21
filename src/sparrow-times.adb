@@ -2,232 +2,143 @@ with Sparrow.Strings; use Sparrow.Strings;
 
 package body Sparrow.Times is
 
-   subtype Wide is Long;
+  subtype Wide is Long;
 
-   function Digit (Value : Wide) return Char is (Char'Val (Char'Pos ('0') + Natural (Value)));
+  LIMIT        : constant := 10 ** 17;
+  DAY_LIMIT    : constant := 10 ** 14;
+  DAY_NAMES    : constant Str := "ThuFriSatSunMonTueWed";
+  MONTH_NAMES  : constant Str := "JanFebMarAprMayJunJulAugSepOctNovDec";
 
-   --  Floor division: Ada's "/" rounds toward zero.
-   function Floor_Divide (Left : Wide; Right : Wide) return Wide is
-     (if Left >= 0 then Left / Right else -((-(Left + 1)) / Right) - 1);
+  function Floor_Divide (Left, Right : Wide) return Wide is (if Left >= 0 then Left / Right else -((-(Left + 1)) / Right) - 1);
+  function Clamp        (Item, Bound : Wide) return Wide is (Wide'Max (-Bound, Wide'Min (Bound, Item)));
 
-   type Civil_Date is record
+  ----------------
+  -- Civil_Date --
+  ----------------
+
+  type Civil_Date is record
       Year  : Wide;
-      Month : Wide range 1 .. 12;
-      Day   : Wide range 1 .. 31;
-   end record;
+      Month : Wide range 1..12;
+      Day   : Wide range 1..31;
+    end record;
 
-   --  civil_from_days (Howard Hinnant's algorithm), for days since 1970-01-01.
-   function To_Civil (Day : Wide) return Civil_Date
-   is
-      Shifted      : constant Wide := Day + 719_468;
-      Era          : constant Wide := Floor_Divide (Shifted, 146_097);
-      Day_Of_Era   : constant Wide range 0 .. 146_096 := Shifted - Era * 146_097;
-      Year_Of_Era  : constant Wide range 0 .. 399 :=
-        (Day_Of_Era - Day_Of_Era / 1460 + Day_Of_Era / 36_524 - Day_Of_Era / 146_096) / 365;
-      Day_Of_Year  : constant Wide := Day_Of_Era - (365 * Year_Of_Era + Year_Of_Era / 4 - Year_Of_Era / 100);
-      March_Month  : constant Wide := (5 * Day_Of_Year + 2) / 153;   --  0 = March
-      Day_Of_Month : constant Wide := Day_Of_Year - (153 * March_Month + 2) / 5 + 1;
-      Month        : constant Wide := (if March_Month < 10 then March_Month + 3 else March_Month - 9);
-   begin
-      --  The algorithm keeps these in range; the clamps spare the proof from knowing it.
-      return (Year  => Year_Of_Era + Era * 400 + (if Month <= 2 then 1 else 0),
-              Month => Wide'Max (1, Wide'Min (12, Month)),
-              Day   => Wide'Max (1, Wide'Min (31, Day_Of_Month)));
-   end To_Civil;
+  function To_Civil (Day : Wide) return Civil_Date is
+    (declare
+       SHIFTED      : constant Wide := Day + 719_468;
+       ERA          : constant Wide := Floor_Divide (SHIFTED, 146_097);
+       DAY_OF_ERA   : constant Wide := SHIFTED - ERA * 146_097;
+       YEAR_OF_ERA  : constant Wide := (DAY_OF_ERA - DAY_OF_ERA / 1460 + DAY_OF_ERA / 36_524 - DAY_OF_ERA / 146_096) / 365;
+       DAY_OF_YEAR  : constant Wide := DAY_OF_ERA - (365 * YEAR_OF_ERA + YEAR_OF_ERA / 4 - YEAR_OF_ERA / 100);
+       MARCH_MONTH  : constant Wide := (5 * DAY_OF_YEAR + 2) / 153;
+       DAY_OF_MONTH : constant Wide := DAY_OF_YEAR - (153 * MARCH_MONTH + 2) / 5 + 1;
+       MONTH        : constant Wide := (if MARCH_MONTH < 10 then MARCH_MONTH + 3 else MARCH_MONTH - 9);
+     begin
+       (Year  => YEAR_OF_ERA + ERA * 400 + (if MONTH <= 2 then 1 else 0),
+        Month => Wide'Max (1, Wide'Min (12, MONTH)),
+        Day   => Wide'Max (1, Wide'Min (31, DAY_OF_MONTH))));
 
-   --  days_from_civil, the reverse.
-   function From_Civil (Year : Wide; Month : Wide; Day : Wide) return Wide
-   is
-      Shifted_Year : constant Wide := (if Month <= 2 then Year - 1 else Year);
-      Era          : constant Wide := Floor_Divide (Shifted_Year, 400);
-      Year_Of_Era  : constant Wide := Shifted_Year - Era * 400;
-      Day_Of_Year  : constant Wide := (153 * (if Month > 2 then Month - 3 else Month + 9) + 2) / 5 + Day - 1;
-      Day_Of_Era   : constant Wide := Year_Of_Era * 365 + Year_Of_Era / 4 - Year_Of_Era / 100 + Day_Of_Year;
-   begin
-      return Era * 146_097 + Day_Of_Era - 719_468;
-   end From_Civil;
+  function From_Civil (Year, Month, Day : Wide) return Wide is
+    (declare
+       SHIFTED_YEAR : constant Wide := (if Month <= 2 then Year - 1 else Year);
+       ERA          : constant Wide := Floor_Divide (SHIFTED_YEAR, 400);
+       YEAR_OF_ERA  : constant Wide := SHIFTED_YEAR - ERA * 400;
+       DAY_OF_YEAR  : constant Wide := (153 * (if Month > 2 then Month - 3 else Month + 9) + 2) / 5 + Day - 1;
+       DAY_OF_ERA   : constant Wide := YEAR_OF_ERA * 365 + YEAR_OF_ERA / 4 - YEAR_OF_ERA / 100 + DAY_OF_YEAR;
+     begin
+       ERA * 146_097 + DAY_OF_ERA - 719_468);
 
-   function Days_In (Year : Wide; Month : Wide) return Wide is
-     (case Month is
-         when 4 | 6 | 9 | 11 => 30,
-         when 2              => (if Year mod 4 = 0 and then (Year mod 100 /= 0 or else Year mod 400 = 0)
-                                 then 29 else 28),
-         when others         => 31);
+  function Days_In (Year, Month : Wide) return Wide is
+    (case Month is
+       when 4 | 6 | 9 | 11 => 30,
+       when 2              => (if Year mod 4 = 0 and then (Year mod 100 /= 0 or else Year mod 400 = 0) then 29 else 28),
+       when others         => 31);
 
-   --  A time this unit formats as it is; anything outside is clamped to it first.
-   Limit : constant := 10 ** 17;   --  seconds: far beyond year 9999 either way
+  ------------
+  -- Format --
+  ------------
 
-   ----------------
-   -- To_Seconds --
-   ----------------
+  function To_Seconds      (Time : Unix_Microseconds) return Unix_Seconds      is
+    (Unix_Seconds (Floor_Divide (Wide (Time), 1_000_000)));
+  function To_Microseconds (Time : Unix_Seconds)      return Unix_Microseconds is (Unix_Microseconds (Wide (Time) * 1_000_000));
 
-   function To_Seconds (Time : Unix_Microseconds) return Unix_Seconds is
-     (Unix_Seconds (Floor_Divide (Wide (Time), 1_000_000)));
+  function Digits_Of (Value : Wide; Width : Positive) return Str is
+    (Str'(for Place in 1..Width => Char'Val (Char'Pos ('0') + Natural (abs (Value / 10 ** (Width - Place) rem 10)))));
 
-   ---------------------
-   -- To_Microseconds --
-   ---------------------
+  function Clock_Of (Hour, Minute, Second : Wide) return Str is
+    (Digits_Of (Hour, 2) & ':' & Digits_Of (Minute, 2) & ':' & Digits_Of (Second, 2));
 
-   function To_Microseconds (Time : Unix_Seconds) return Unix_Microseconds is
-     (Unix_Microseconds (Wide (Time) * 1_000_000));
+  function Rfc3339 (Time : Unix_Microseconds) return Rfc3339_Text is
+    (declare
+       TOTAL_MS : constant Wide       := Floor_Divide (Wide (Time), 1000);
+       DAY      : constant Wide       := Floor_Divide (TOTAL_MS, 86_400_000);
+       OF_DAY   : constant Wide       := TOTAL_MS - DAY * 86_400_000;
+       DATE     : constant Civil_Date := To_Civil (Clamp (DAY, DAY_LIMIT));
+     begin
+       Digits_Of (DATE.Year, 4) & '-' & Digits_Of (DATE.Month, 2) & '-' & Digits_Of (DATE.Day, 2) & 'T'
+       & Clock_Of (OF_DAY / 3_600_000, OF_DAY / 60_000 mod 60, OF_DAY / 1000 mod 60) & '.' & Digits_Of (OF_DAY mod 1000, 3) & 'Z');
 
-   --  The last Width decimal digits of Value (its magnitude) into Text at First.
-   procedure Put (Text : in out Str; First : Positive; Width : Positive; Value : Wide)
-   is
-      Remaining : Wide := Value;
-   begin
-      for Offset in reverse 0 .. Width - 1 loop
-         Text (First + Offset) := Digit (abs (Remaining rem 10));
-         Remaining       := Remaining / 10;
-      end loop;
-   end Put;
+  function Http_Date (Time : Unix_Seconds) return Http_Date_Text is
+    (declare
+       CLAMPED : constant Wide       := Clamp (Wide (Time), LIMIT);
+       DAY     : constant Wide       := Floor_Divide (CLAMPED, 86_400);
+       OF_DAY  : constant Wide       := CLAMPED - DAY * 86_400;
+       DATE    : constant Civil_Date := To_Civil (DAY);
+       WEEKDAY : constant Natural    := Natural (DAY - Floor_Divide (DAY, 7) * 7);
+       MONTH   : constant Natural    := Natural (DATE.Month);
+     begin
+       Slid (DAY_NAMES (WEEKDAY * 3 + 1..WEEKDAY * 3 + 3)) & ", " & Digits_Of (DATE.Day, 2) & ' '
+       & MONTH_NAMES (MONTH * 3 - 2..MONTH * 3) & ' ' & Digits_Of (DATE.Year, 4) & ' '
+       & Clock_Of (OF_DAY / 3600, OF_DAY / 60 mod 60, OF_DAY mod 60) & " GMT");
 
-   -------------
-   -- Rfc3339 --
-   -------------
+  -----------
+  -- Parse --
+  -----------
 
-   function Rfc3339 (Time : Unix_Microseconds) return Rfc3339_Text is
-      Total_Ms : constant Wide := Floor_Divide (Wide (Time), 1000);
-      Day      : constant Wide := Floor_Divide (Total_Ms, 86_400_000);
-      Of_Day   : constant Wide := Total_Ms - Day * 86_400_000;
-      Date     : constant Civil_Date := To_Civil (Wide'Max (-(10 ** 14), Wide'Min (10 ** 14, Day)));
-      Text     : Rfc3339_Text := "0000-00-00T00:00:00.000Z";
-   begin
-      Put (Text, 1, 4, Date.Year);
-      Put (Text, 6, 2, Date.Month);
-      Put (Text, 9, 2, Date.Day);
-      Put (Text, 12, 2, Of_Day / 3_600_000);
-      Put (Text, 15, 2, Of_Day / 60_000 mod 60);
-      Put (Text, 18, 2, Of_Day / 1000 mod 60);
-      Put (Text, 21, 3, Of_Day mod 1000);
-      return Text;
-   end Rfc3339;
+  function Digit_Run (Source : Str; From : Natural) return Natural is
+    (if From < Source'Length and then Source (Source'First + From) in '0'..'9' then Digit_Run (Source, From + 1) else From);
 
-   ---------------
-   -- Http_Date --
-   ---------------
+  function Number_At (Source : Str; From, Width : Natural) return Wide is
+    (if Digit_Run (Source, From) < From + Width then -1
+     else Wide (Value (Str'(Source (Source'First + From..Source'First + From + Width - 1)))));
 
-   function Http_Date (Time : Unix_Seconds) return Http_Date_Text is
-      Day_Names   : constant Str := "ThuFriSatSunMonTueWed";   --  1970-01-01 was a Thursday
-      Month_Names : constant Str := "JanFebMarAprMayJunJulAugSepOctNovDec";
+  procedure Parse_Rfc3339 (Source : Str; Time : in out Unix_Microseconds; Valid : in out Boolean) is
+    function Symbol (Offset : Natural)        return Char is
+      (if Offset < Source'Length then Source (Source'First + Offset) else NUL);
+    function Number (Offset, Width : Natural) return Wide is (Number_At (Source, Offset, Width));
 
-      Clamped : constant Wide := Wide'Max (-Limit, Wide'Min (Limit, Wide (Time)));
-      Day     : constant Wide := Floor_Divide (Clamped, 86_400);
-      Of_Day  : constant Wide := Clamped - Day * 86_400;
-      Date    : constant Civil_Date := To_Civil (Day);
-      Weekday : constant Natural := Natural (Day - Floor_Divide (Day, 7) * 7);
-      Month   : constant Natural := Natural (Date.Month);
-      Text    : Http_Date_Text := "Thu, 01 Jan 1970 00:00:00 GMT";
-   begin
-      Text (1 .. 3)  := Day_Names (Weekday * 3 + 1 .. Weekday * 3 + 3);
-      Put (Text, 6, 2, Date.Day);
-      Text (9 .. 11) := Month_Names (Month * 3 - 2 .. Month * 3);
-      Put (Text, 13, 4, Date.Year);
-      Put (Text, 18, 2, Of_Day / 3600);
-      Put (Text, 21, 2, Of_Day / 60 mod 60);
-      Put (Text, 24, 2, Of_Day mod 60);
-      return Text;
-   end Http_Date;
+    FITS          : constant Boolean := Source'Length in 20..40 and then Source'Last < Integer'Last;
+    YEAR          : constant Wide    := (if FITS then Number (0, 4)  else -1);
+    MONTH         : constant Wide    := (if FITS then Number (5, 2)  else -1);
+    DAY           : constant Wide    := (if FITS then Number (8, 2)  else -1);
+    HOUR          : constant Wide    := (if FITS then Number (11, 2) else -1);
+    MINUTE        : constant Wide    := (if FITS then Number (14, 2) else -1);
+    SECOND        : constant Wide    := (if FITS then Number (17, 2) else -1);
+    HAS_FRACTION  : constant Boolean := FITS and then Symbol (19) = '.';
+    ZONE_AT       : constant Natural := (if HAS_FRACTION then Digit_Run (Source, 20) else 19);
+    PLACES        : constant Natural := (if HAS_FRACTION then Natural'Min (6, ZONE_AT - 20) else 0);
+    MICROS        : constant Wide    := (if PLACES = 0 then 0 else Number (20, PLACES) * 10 ** (6 - PLACES));
+    ZONE          : constant Char    := Symbol (ZONE_AT);
+    IS_UTC        : constant Boolean := ZONE in 'Z' | 'z';
+    OFFSET_HOUR   : constant Wide    := (if IS_UTC then 0 else Number (ZONE_AT + 1, 2));
+    OFFSET_MINUTE : constant Wide    := (if IS_UTC then 0 else Number (ZONE_AT + 4, 2));
+    OFFSET        : constant Wide    := (if ZONE = '-' then -1 else 1) * (OFFSET_HOUR * 60 + OFFSET_MINUTE);
+    STOP          : constant Natural := (if IS_UTC then ZONE_AT + 1 else ZONE_AT + 6);
 
-   -------------------
-   -- Parse_Rfc3339 --
-   -------------------
+    WELL_FORMED : constant Boolean :=
+      FITS
+        and then Symbol (4) = '-' and then Symbol (7) = '-' and then Symbol (10) in 'T' | 't' | ' '
+        and then Symbol (13) = ':' and then Symbol (16) = ':'
+        and then YEAR >= 0 and then HOUR in 0..23 and then MINUTE in 0..59 and then SECOND in 0..60
+        and then MONTH in 1..12 and then DAY in 1..31 and then DAY <= Days_In (YEAR, MONTH)
+        and then (not HAS_FRACTION or else PLACES > 0)
+        and then (IS_UTC or else (ZONE in '+' | '-' and then Symbol (ZONE_AT + 3) = ':'
+                                  and then OFFSET_HOUR in 0..23 and then OFFSET_MINUTE in 0..59))
+        and then STOP = Source'Length;
+    begin
+      Valid := WELL_FORMED;
+      Time  := (if not WELL_FORMED then 0
+                else Unix_Microseconds ((From_Civil (YEAR, MONTH, DAY) * 86_400 + HOUR * 3600 + MINUTE * 60 + SECOND - OFFSET * 60)
+                                        * 1_000_000 + MICROS));
+    end;
 
-   procedure Parse_Rfc3339 (Source : Str; Time : in out Unix_Microseconds; Valid : in out Boolean) is
-      Next : Integer := Source'First;
-      Bad  : Boolean := False;
-
-      --  Exactly Width digits at Next.
-      procedure Number (Width : Positive; Value : in out Wide)
-      is begin
-         Value := 0;
-         for Count in 1 .. Width loop
-            if Next > Source'Last or else Source (Next) not in '0' .. '9' then
-               Bad := True;
-               return;
-            end if;
-            Value := Value * 10 + (Char'Pos (Source (Next)) - Char'Pos ('0'));
-            Next  := Next + 1;
-         end loop;
-      end Number;
-
-      procedure Expect (Symbols : Str)
-      is begin
-         if Next > Source'Last or else (for all Symbol of Symbols => Symbol /= Source (Next)) then
-            Bad := True;
-         else
-            Next := Next + 1;
-         end if;
-      end Expect;
-
-      Year, Month, Day, Hour, Minute, Second : Wide;
-      Micros        : Wide := 0;
-      Scale         : Wide := 100_000;
-      Offset        : Wide range -1439 .. 1439 := 0;   --  minutes east of UTC
-      Offset_Hour   : Wide;
-      Offset_Minute : Wide;
-      West          : Boolean;
-   begin
-      Time  := 0;
-      Valid := False;
-      if Source'Length not in 20 .. 40 or else Source'Last = Integer'Last then
-         return;
-      end if;
-
-      Number (4, Year);   Expect ("-");
-      Number (2, Month);  Expect ("-");
-      Number (2, Day);    Expect ("Tt ");
-      Number (2, Hour);   Expect (":");
-      Number (2, Minute); Expect (":");
-      Number (2, Second);
-      if Bad then
-         return;
-      end if;
-
-      if Next <= Source'Last and then Source (Next) = '.' then
-         Next := Next + 1;
-         if Next > Source'Last or else Source (Next) not in '0' .. '9' then
-            return;
-         end if;
-         while Next <= Source'Last and then Source (Next) in '0' .. '9' loop
-            Micros := Micros + Scale * (Char'Pos (Source (Next)) - Char'Pos ('0'));
-            Scale  := Scale / 10;   --  digits past the sixth are dropped
-            Next   := Next + 1;
-         end loop;
-      end if;
-
-      if Next > Source'Last then
-         return;
-      elsif Source (Next) in 'Z' | 'z' then
-         Next := Next + 1;
-      elsif Source (Next) in '+' | '-' then
-         West := Source (Next) = '-';
-         Next := Next + 1;
-         Number (2, Offset_Hour); Expect (":");
-         Number (2, Offset_Minute);
-         if Bad or else Offset_Hour > 23 or else Offset_Minute > 59 then
-            return;
-         end if;
-         Offset := (if West then -(Offset_Hour * 60 + Offset_Minute) else Offset_Hour * 60 + Offset_Minute);
-      else
-         return;
-      end if;
-
-      if Next /= Source'Last + 1
-        or else Month not in 1 .. 12
-        or else Day not in 1 .. 31
-        or else Day > Days_In (Year, Month)
-        or else Hour > 23
-        or else Minute > 59
-        or else Second > 60   --  a leap second reads as the next second
-      then
-         return;
-      end if;
-
-      Time  := Unix_Microseconds
-        ((From_Civil (Year, Month, Day) * 86_400 + Hour * 3600 + Minute * 60 + Second - Offset * 60) * 1_000_000
-         + Micros);
-      Valid := True;
-   end Parse_Rfc3339;
-
-end Sparrow.Times;
+end;

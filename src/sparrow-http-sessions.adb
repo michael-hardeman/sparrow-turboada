@@ -133,7 +133,7 @@ package body Sparrow.Http.Sessions is
    begin
       Into  := (others => <>);
       Valid := False;
-      if Text'Length = 0 or else Text'Last > Envelope.Max_Index then
+      if Text'Length = 0 or else Text'Last > Envelope.MAX_INDEX then
          return;
       end if;
       Envelope.Read_Head (Text, Into.Issued, Token, Position, Valid);
@@ -272,11 +272,11 @@ package body Sparrow.Http.Sessions is
          return Fresh;
       end if;
       Base64.Decode (Text, Bytes, Last, Valid, Base64.Url_Safe);
-      if not Valid or else Last < 12 + Crypto.Ciphers.Tag_Length then
+      if not Valid or else Last < 12 + Crypto.Ciphers.TAG_LENGTH then
          return Fresh;
       end if;
       declare
-         Plain        : Str (1 .. Last - 12 - Crypto.Ciphers.Tag_Length);
+         Plain        : Str (1 .. Last - 12 - Crypto.Ciphers.TAG_LENGTH);
          Used         : Natural;
          Found        : Session;
          Old_Key_Used : Boolean := False;

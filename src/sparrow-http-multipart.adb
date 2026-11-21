@@ -18,7 +18,7 @@ package body Sparrow.Http.Multipart is
    function Text_At (Text : Str; Item : Encoding.Span) return Str renames Encoding.Slice;
 
    function Boundary_Of (Content_Type : Str) return Str is
-     (if Content_Type'Last > Scanning.Max_Index then ""
+     (if Content_Type'Last > Scanning.MAX_INDEX then ""
       else Text_At (Content_Type, Scanning.Parameter (Content_Type, "boundary")));
 
    --  A part described by its header lines (Head, without the blank line that ends them), with no content yet;
@@ -53,7 +53,7 @@ package body Sparrow.Http.Multipart is
       Into  := (others => <>);
       Valid := False;
       if not Requests.Has_Content_Type (Request, "multipart/form-data") or else Boundary'Length not in 1 .. 70
-        or else Data'Last > Scanning.Max_Index
+        or else Data'Last > Scanning.MAX_INDEX
       then
          return;
       end if;

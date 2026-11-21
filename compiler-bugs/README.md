@@ -15,6 +15,14 @@ out once the compiler is fixed.
 | 4 | An array component of a record aggregate is not slid to the component's bounds; CONSTRAINT_ERROR when the value does not start at 1. | Multipart uploads failed with CONSTRAINT_ERROR. | `Sparrow.Strings.Slid` at each aggregate (multipart, sessions, postgres `Define`). |
 | 5 | A record with a discriminated protected component, declared in another unit than the protected type, gets too little storage; the next object overwrites the protected object's data. A bare discriminated protected object, or one allocated in its own unit, is fine. | `Sparrow.Http.Streams.Group` in the forum: `Total` read 16#01010101#, CONSTRAINT_ERROR on every post. | `Group` is the protected type itself. |
 | 6 | `Ptr'Access`, where `Ptr` is an aliased object of an access type, raises CONSTRAINT_ERROR when `Ptr` is null, as if the prefix were dereferenced. | Resolving any host name raised CONSTRAINT_ERROR. | `getaddrinfo` takes `Result'Address`. |
+| 8 | A slice passed to a constrained array subtype parameter is not slid (`F (Data (13..16))` with `Item : Four_Bytes`); CONSTRAINT_ERROR. | `Sparrow.IO.Addresses.Image` raised on every IPv4-mapped address (`::ffff:a.b.c.d`). | `Quad_Image` takes the unconstrained `Byte_Array`. |
+| 9 | A positional aggregate as a branch of a conditional expression, assigned to a slice (`Into (1..2) := (if F then (5, 6) else (6, 5))`), raises CONSTRAINT_ERROR. Qualified (`Bytes'(5, 6)`) it works. | Every server failed to start (`Socket_Storage.Encode`). | Qualify each branch aggregate. |
+
+## Rejected Ada
+
+| # | Bug | Seen as | Workaround in Sparrow |
+|---|-----|---------|-----------------------|
+| 7 | With `Image (Long)` and `Image (Integer)` both visible, `Image (Long (X) - 900)` is called ambiguous, though the operand is a `Long` (a converted operand and a literal). | Test programs only. | Qualify the operand: `Image (Long'(Long (X) - 900))`. |
 
 ## Build
 

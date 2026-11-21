@@ -75,7 +75,7 @@ package Sparrow.Metrics is
    --  Every metric declared so far, in the Prometheus text format (version 0.0.4), appended to Into.
    procedure Write_Text (Into : in out Buffers.Buffer);
 
-   Text_Media_Type : constant Str := "text/plain; version=0.0.4; charset=utf-8";
+   TEXT_MEDIA_TYPE : constant Str := "text/plain; version=0.0.4; charset=utf-8";
 
    --  Room: 256 names, 4096 series (one per name and label set), 32768 values (a histogram takes one per
    --  bucket, plus two).

@@ -47,7 +47,7 @@ package body Arena is
       Mass        : Long_Float := Start_Mass;
       Aim_X       : Long_Float := 0.0;           --  where it is heading
       Aim_Y       : Long_Float := 0.0;
-      Socket      : Connection_Id := No_Connection;   --  players: theirs
+      Socket      : Connection_Id := NO_CONNECTION;   --  players: theirs
       Seen        : Time := 0.0;          --  bots: when to think again
       Eaten_By    : Natural := 0;
    end record;
@@ -214,7 +214,7 @@ package body Arena is
          if Id /= 0 then
             Blobs (Blob_Id (Id)).Active := False;
             Blobs (Blob_Id (Id)).Alive  := False;
-            Blobs (Blob_Id (Id)).Socket := No_Connection;
+            Blobs (Blob_Id (Id)).Socket := NO_CONNECTION;
          end if;
       end Remove;
 

@@ -25,7 +25,7 @@ package body Sparrow.Json.Writers is
          Append (To, '"');
          return;
       end if;
-      Reserve (To, Natural'Min (Text'Length, Max_Capacity - 2) + 2);
+      Reserve (To, Natural'Min (Text'Length, MAX_CAPACITY - 2) + 2);
       Append (To, '"');
 
       for Index in Text'Range loop

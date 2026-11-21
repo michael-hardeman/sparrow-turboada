@@ -63,7 +63,7 @@ package body Bookmark_Api is
    procedure Send_Error (Response : in out Http_Response; Status : Status_Code; Message : Str_UTF8) is
       Json : Builder (Response.Content'Access);
    begin
-      Sparrow.Http.Responses.Begin_Content (Response, Status, Application_Json);
+      Sparrow.Http.Responses.Begin_Content (Response, Status, APPLICATION_JSON);
       Begin_Object (Json);
       Member (Json, "error", Message);
       End_Object (Json);
@@ -71,14 +71,14 @@ package body Bookmark_Api is
 
    --  The current row of Row (the Columns) as a JSON object.
    procedure Write_Bookmark (Json : in out Builder; Row : Statement) is
-      Created : constant Unix_Seconds := Unix_Seconds (Integer_Value (Row, "created"));
+      CREATED : constant Unix_Seconds := Unix_Seconds (Integer_Value (Row, "created"));
    begin
       Begin_Object (Json);
       Member (Json, "id", Integer_Value (Row, "id"));
       Member (Json, "url", Text (Row, "url"));
       Member (Json, "title", Text (Row, "title"));
       Member (Json, "note", Text (Row, "note"));
-      Member (Json, "created", Str_UTF8 (Rfc3339 (To_Microseconds (Created))));
+      Member (Json, "created", Str_UTF8 (Rfc3339 (To_Microseconds (CREATED))));
       End_Object (Json);
    end Write_Bookmark;
 
@@ -87,10 +87,10 @@ package body Bookmark_Api is
       Json : Builder (Response.Content'Access);
    begin
       if not Next_Row (Query) then
-         Send_Error (Response, Not_Found, "no such bookmark");
+         Send_Error (Response, NOT_FOUND, "no such bookmark");
          return;
       end if;
-      Sparrow.Http.Responses.Begin_Content (Response, Status, Application_Json);
+      Sparrow.Http.Responses.Begin_Content (Response, Status, APPLICATION_JSON);
       Write_Bookmark (Json, Query);
    end Send_Bookmark;
 
@@ -109,7 +109,7 @@ package body Bookmark_Api is
          Claims, Valid);
       if not Valid then
          Sparrow.Http.Responses.Set_Header (Response, "WWW-Authenticate", "Bearer");
-         Send_Error (Response, Unauthorized, "a valid bearer token is required");
+         Send_Error (Response, UNAUTHORIZED, "a valid bearer token is required");
       end if;
       return Valid;
    end Authorized;
@@ -125,18 +125,18 @@ package body Bookmark_Api is
       Url : constant Str_UTF8 := Text (Fields, "url");
    begin
       if not Sparrow.Http.Requests.Has_Content_Type (Request, "application/json") then
-         Send_Error (Response, Unsupported_Media_Type, "send application/json");
+         Send_Error (Response, UNSUPPORTED_MEDIA_TYPE, "send application/json");
          return False;
       elsif not Is_Valid (Fields) then
-         Send_Error (Response, Bad_Request, "the body is not JSON");
+         Send_Error (Response, BAD_REQUEST, "the body is not JSON");
          return False;
       elsif Problem (Fields, Bookmark_Rules) /= "" then
-         Send_Error (Response, Unprocessable_Content, Problem (Fields, Bookmark_Rules));
+         Send_Error (Response, UNPROCESSABLE_CONTENT, Problem (Fields, Bookmark_Rules));
          return False;
       elsif not (Url'Length > 7 and then (Url (Url'First .. Url'First + 6) = "http://"
                                           or else Url (Url'First .. Url'First + 7) = "https://"))
       then
-         Send_Error (Response, Unprocessable_Content, "url: must be an http or https URL");
+         Send_Error (Response, UNPROCESSABLE_CONTENT, "url: must be an http or https URL");
          return False;
       end if;
       return True;
@@ -187,7 +187,7 @@ package body Bookmark_Api is
       Bind (Query, 2, Contains_Pattern (Search));
       Bind (Query, 3, Long'Max (1, Limit));
 
-      Sparrow.Http.Responses.Begin_Content (Response, OK, Application_Json);
+      Sparrow.Http.Responses.Begin_Content (Response, OK, APPLICATION_JSON);
       Begin_Object (Json);
       Key (Json, "bookmarks");
       Begin_Array (Json);
@@ -220,7 +220,7 @@ package body Bookmark_Api is
                "INSERT INTO bookmarks (url, title, note, created) VALUES (?1, ?2, ?3, ?4) RETURNING " & Columns);
       Bind_Fields (Insert, Fields);
       Bind (Insert, 4, Long (Sparrow.Http.Requests.Now (Request)));
-      Send_Bookmark (Response, Insert, Status => Created);
+      Send_Bookmark (Response, Insert, Status => CREATED);
       Sparrow.Http.Responses.Set_Header
         (Response, "Location", "/api/bookmarks/" & Sparrow.Encoding.Decimal_Image (Last_Insert_Id (Db)));
    end Create;
@@ -252,9 +252,9 @@ package body Bookmark_Api is
       Bind (Delete, 1, Sparrow.Http.Requests.Integer_Parameter (Request, "id"));
       Run (Delete);
       if Changes (Db) = 0 then
-         Send_Error (Response, Not_Found, "no such bookmark");
+         Send_Error (Response, NOT_FOUND, "no such bookmark");
       else
-         Response.Status := No_Content;
+         Response.Status := NO_CONTENT;
       end if;
    end Remove;
 

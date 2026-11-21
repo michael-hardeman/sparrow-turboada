@@ -1,93 +1,71 @@
 with Sparrow.Encoding;
+with Sparrow.Strings;  use Sparrow.Strings;
 
-with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Ranges is
 
-   --  Digits as a number, held at Byte_Count'Last when larger; Valid is False for anything but digits.
-   procedure Read_Number (Text : Str; Value : in out Byte_Count; Valid : in out Boolean) is
-   begin
-      Value := 0;
-      Valid := Text'Length > 0;
+  NO_RANGE    : constant Byte_Range := (Kind => Whole,         others => 0);
+  OUT_OF_SIZE : constant Byte_Range := (Kind => Unsatisfiable, others => 0);
+  UNIT        : constant Str        := "bytes=";
+
+  ------------
+  -- Number --
+  ------------
+
+  function Is_Number (Text : Str) return Boolean is (Text'Length > 0 and then (for all Symbol of Text => Symbol in '0'..'9'));
+
+  function Number_Of (Text : Str) return Byte_Count is
+    Total : Byte_Count := 0;
+    begin
       for Symbol of Text loop
-         if Symbol not in '0' .. '9' then
-            Valid := False;
-            Value := 0;
-            return;
-         end if;
-         Value := (if Value > (Byte_Count'Last - 9) / 10 then Byte_Count'Last
-                   else Value * 10 + (Char'Pos (Symbol) - Char'Pos ('0')));
+        exit when Symbol not in '0'..'9';
+        Total := (if Total > (Byte_Count'Last - 9) / 10 then Byte_Count'Last
+                  else Total * 10 + (Char'Pos (Symbol) - Char'Pos ('0')));
       end loop;
-   end Read_Number;
+      return Total;
+    end;
 
-   function Parse (Header : Str; Size : Byte_Count) return Byte_Range is
-      Unit  : constant Str := "bytes=";
-      First : Positive;
-      Last  : Natural;
-   begin
-      if Header'Length = 0 or else Header'Last = Integer'Last then
-         return (Kind => Whole, others => 0);
-      end if;
-      First := Header'First;
-      Last  := Header'Last;
-      while First <= Last and then Header (First) = ' ' loop
-         First := First + 1;
-      end loop;
-      while Last >= First and then Header (Last) = ' ' loop
-         Last := Last - 1;
-      end loop;
-      if Last - First + 1 < Unit'Length + 1
-        or else not Encoding.Equal_Ignoring_Case (Header (First .. First + Unit'Length - 1), Unit)
-      then
-         return (Kind => Whole, others => 0);
-      end if;
+  -------------
+  -- Part_Of --
+  -------------
 
-      declare
-         Spec : constant Str := Header (First + Unit'Length .. Last);
-         Dash : Natural := 0;
-      begin
-         for Index in Spec'Range loop
-            if Spec (Index) = ',' then
-               return (Kind => Whole, others => 0);   --  several ranges
-            elsif Spec (Index) = '-' and then Dash = 0 then
-               Dash := Index;
-            end if;
-         end loop;
-         if Dash = 0 then
-            return (Kind => Whole, others => 0);
-         end if;
+  function Suffix_Of (Last_Text : Str; Size : Byte_Count) return Byte_Range is
+    (declare
+       COUNT : constant Byte_Count := Number_Of (Last_Text);
+     begin
+       (if not Is_Number (Last_Text)     then NO_RANGE
+        elsif COUNT = 0 or else Size = 0 then OUT_OF_SIZE
+        else (Kind => Part, First => (if COUNT >= Size then 0 else Size - COUNT), Last => Size - 1)));
 
-         declare
-            Start_Text : constant Str := Spec (Spec'First .. Dash - 1);
-            End_Text   : constant Str := Spec (Dash + 1 .. Spec'Last);
-            Start, Stop : Byte_Count;
-            Start_Valid, Stop_Valid : Boolean;
-         begin
-            Read_Number (Start_Text, Start, Start_Valid);
-            Read_Number (End_Text, Stop, Stop_Valid);
-            if Start_Text'Length = 0 then
-               --  The last Stop bytes.
-               if not Stop_Valid then
-                  return (Kind => Whole, others => 0);
-               elsif Stop = 0 or else Size = 0 then
-                  return (Kind => Unsatisfiable, others => 0);
-               end if;
-               declare
-                  From : constant Byte_Count := (if Stop >= Size then 0 else Size - Stop);
-               begin
-                  return (Kind => Part, First => From, Last => Size - 1);
-               end;
-            elsif not Start_Valid or else (End_Text'Length > 0 and then (not Stop_Valid or else Stop < Start)) then
-               return (Kind => Whole, others => 0);
-            elsif Start >= Size then
-               return (Kind => Unsatisfiable, others => 0);
-            end if;
-            declare
-               To : constant Byte_Count := (if End_Text'Length = 0 or else Stop >= Size then Size - 1 else Stop);
-            begin
-               return (Kind => Part, First => Start, Last => To);
-            end;
-         end;
-      end;
-   end Parse;
+  function Span_Of (First_Text, Last_Text : Str; Size : Byte_Count) return Byte_Range is
+    (declare
+       FIRST    : constant Byte_Count := Number_Of (First_Text);
+       LAST     : constant Byte_Count := Number_Of (Last_Text);
+       OPEN_END : constant Boolean    := Last_Text'Length = 0;
+     begin
+       (if not Is_Number (First_Text)
+           or else (not OPEN_END and then (not Is_Number (Last_Text) or else LAST < FIRST))
+        then NO_RANGE
+        elsif FIRST >= Size then OUT_OF_SIZE
+        else (Kind => Part, First => FIRST, Last => (if OPEN_END or else LAST >= Size then Size - 1 else LAST))));
 
-end Sparrow.Http.Ranges;
+  function Part_Of (First_Text, Last_Text : Str; Size : Byte_Count) return Byte_Range is
+    (if First_Text'Length = 0 then Suffix_Of (Last_Text, Size) else Span_Of (First_Text, Last_Text, Size));
+
+  -----------
+  -- Parse --
+  -----------
+
+  function Parse (Header : Str; Size : Byte_Count) return Byte_Range is
+    (declare
+       TEXT    : constant Str     := Trim (Header, Both);
+       IS_UNIT : constant Boolean :=
+         TEXT'Length > UNIT'Length
+           and then TEXT'Last < Positive'Last
+           and then Encoding.Equal_Ignoring_Case (Str'(TEXT (TEXT'First..TEXT'First + UNIT'Length - 1)), UNIT);
+       SPEC    : constant Str     := (if IS_UNIT then Str'(TEXT (TEXT'First + UNIT'Length..TEXT'Last)) else "");
+       DASH    : constant Natural := Index (SPEC, '-');
+     begin
+       (if DASH = 0 or else Index (SPEC, ',') > 0 then NO_RANGE
+        else Part_Of (Str'(SPEC (SPEC'First..DASH - 1)), Str'(SPEC (DASH + 1..SPEC'Last)), Size)));
+
+end;

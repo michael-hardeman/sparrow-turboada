@@ -1,46 +1,44 @@
-with Sparrow.OS;
 with Interfaces.C;
 with System;
-
+with Sparrow.OS;
 with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Crypto is
 
-   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
+  use Interfaces.C;
 
-   function CRYPTO_memcmp (Left, Right : System.Address; Length : size_t) return int
-      with Import, Convention => C, External_Name => "CRYPTO_memcmp";
+  HEX_DIGITS : constant Str (1..16) := "0123456789abcdef";
 
-   function Constant_Time_Equal (Left, Right : Str) return Boolean is
-     (Left'Length = Right'Length
-      and then (Left'Length = 0
-                or else CRYPTO_memcmp (Left (Left'First)'Address, Right (Right'First)'Address,
-                                       size_t (Left'Length)) = 0));
+  function CRYPTO_memcmp       (Left, Right : System.Address; Length : size_t) return int
+    with Import, Convention => C, External_Name => "CRYPTO_memcmp";
+  function OpenSSL_version_num                                                 return unsigned_long
+    with Import, Convention => C, External_Name => "OpenSSL_version_num";
+  function OpenSSL_version     (Kind : int)                                    return System.Address
+    with Import, Convention => C, External_Name => "OpenSSL_version";
 
-   function To_Hex (Data : Str) return Str is
-      Hex_Digits : constant Str (1 .. 16) := "0123456789abcdef";
-      Result     : Str (1 .. 2 * Data'Length);
-   begin
-      for Offset in 0 .. Data'Length - 1 loop
-         Result (2 * Offset + 1) := Hex_Digits (Char'Pos (Data (Data'First + Offset)) / 16 + 1);
-         Result (2 * Offset + 2) := Hex_Digits (Char'Pos (Data (Data'First + Offset)) mod 16 + 1);
-      end loop;
-      return Result;
-   end To_Hex;
+  -------------
+  -- Digests --
+  -------------
 
-   function OpenSSL_version_num return unsigned_long
-      with Import, Convention => C, External_Name => "OpenSSL_version_num";
-   function OpenSSL_version (Kind : int) return System.Address
-      with Import, Convention => C, External_Name => "OpenSSL_version";
+  function Constant_Time_Equal (Left, Right : Str) return Boolean is
+    (Left'Length = Right'Length
+       and then (Left'Length = 0
+                 or else CRYPTO_memcmp (Left (Left'First)'Address, Right (Right'First)'Address, size_t (Left'Length)) = 0));
 
-begin
-   declare
-      Problem : constant Str :=
-        Version_Problem (Long (OpenSSL_version_num), From_C (OpenSSL_version (0)));
-      Line    : constant Str := "sparrow: " & Problem & LF;
-   begin
-      if Problem /= "" then
-         OS.Write_Error (Line);
-         OS.Quit (1);
+  function To_Hex (Data : Str) return Str is
+    (Str'(for Place in 1..2 * Data'Length =>
+            (declare
+               BYTE : constant Natural := Char'Pos (Data (Data'First + (Place - 1) / 2));
+             begin
+               HEX_DIGITS ((if Place mod 2 = 1 then BYTE / 16 else BYTE mod 16) + 1))));
+
+  begin
+    declare
+      PROBLEM : constant Str := Version_Problem (Long (OpenSSL_version_num), From_C (OpenSSL_version (0)));
+    begin
+      if PROBLEM /= "" then
+        OS.Write_Error ("sparrow: " & PROBLEM & LF);
+        OS.Quit (1);
       end if;
-   end;
-end Sparrow.Crypto;
+    end;
+end;

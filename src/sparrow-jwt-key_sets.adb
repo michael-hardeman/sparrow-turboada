@@ -62,17 +62,17 @@ package body Sparrow.Jwt.Key_Sets is
       end;
       if Parsed then
          declare
-            Keys : constant Node_Count := Member (Doc.all, Root, "keys");
+            Keys : constant Node_Count := Member (Doc.all, ROOT, "keys");
             Item : Node_Count :=
-              (if Kind_Of (Doc.all, Keys) = Array_Kind then First_Child (Doc.all, Keys) else No_Node);
+              (if Kind_Of (Doc.all, Keys) = Array_Kind then First_Child (Doc.all, Keys) else NO_NODE);
          begin
-            while Item /= No_Node loop
+            while Item /= NO_NODE loop
                declare
                   function Field (Name : Str) return Str is
                     (Str (Json.Text (Doc.all, Str_UTF8 (Name), From => Item)));
                   Key_Type : constant Str := Field ("kty");
                   Curve    : constant Str := Field ("crv");
-                  Key      : Public_Key := No_Public_Key;
+                  Key      : Public_Key := NO_PUBLIC_KEY;
                begin
                   if Field ("use") in "" | "sig" then
                      if Key_Type = "RSA" then
@@ -103,7 +103,7 @@ package body Sparrow.Jwt.Key_Sets is
    procedure Add (Set : in out Key_Set; Key_Id : Str; Key : Public_Key) is
    begin
       Set.Entries.Append
-        (Entry_Of_Set'(Key_Id => To_Str_Unbound (Key_Id), Algorithm => Null_Str_Unbound, Key => Key));
+        (Entry_Of_Set'(Key_Id => To_Str_Unbound (Key_Id), Algorithm => NULL_STR_UNBOUND, Key => Key));
    end Add;
 
    function Count (Set : Key_Set) return Natural is (Natural (Set.Entries.Length));
@@ -139,8 +139,8 @@ package body Sparrow.Jwt.Key_Sets is
       First_Dot, Second_Dot : Natural;
       Header                : Buffers.Buffer;
    begin
-      Algorithm := Null_Str_Unbound;
-      Key_Id    := Null_Str_Unbound;
+      Algorithm := NULL_STR_UNBOUND;
+      Key_Id    := NULL_STR_UNBOUND;
       Valid     := False;
       if Token'Length > Max_Signed_Token_Length then
          return;
@@ -156,7 +156,7 @@ package body Sparrow.Jwt.Key_Sets is
             Source : constant Str (1 .. Header.Length) := Buffers.Content (Header);
          begin
             Parse (Doc, Source, Valid);
-            Valid := Valid and then Kind_Of (Doc, Root) = Object_Kind;
+            Valid := Valid and then Kind_Of (Doc, ROOT) = Object_Kind;
             if Valid then
                Algorithm := To_Str_Unbound (Str (Text (Doc, "alg")));
                Key_Id    := To_Str_Unbound (Str (Text (Doc, "kid")));

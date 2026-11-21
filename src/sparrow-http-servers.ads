@@ -28,7 +28,7 @@ with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Servers is
 
    type Configuration is record
-      Address           : IO.Sockets.IP_Address   := IO.Sockets.Loopback;   --  HOST: "0.0.0.0", "::" (both), ...
+      Address           : IO.Sockets.IP_Address   := IO.Sockets.LOOPBACK;   --  HOST: "0.0.0.0", "::" (both), ...
       Port              : IO.Sockets.Port_Number  := 8080;
       Reactors          : Natural                 := 0;        --  0: one per processor
       Workers           : Worker_Id               := 8;

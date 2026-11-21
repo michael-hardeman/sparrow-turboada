@@ -1,239 +1,121 @@
 with Unchecked_Deallocation;
 with Sparrow.Encoding;
+with Sparrow.Strings;        use Sparrow.Strings;
 
-with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Buffers is
 
-   procedure Deallocate is new Unchecked_Deallocation (Str, Ptr_Str);
+  MIN_CAPACITY : constant := 256;
 
-   ----------
-   -- Free --
-   ----------
+  procedure Deallocate is new Unchecked_Deallocation (Str,         Ptr_Str);
+  procedure Deallocate is new Unchecked_Deallocation (String_List, String_List_Access);
 
-   procedure Free (Text : in out Ptr_Str) is begin
-      if Text /= null then
-         Deallocate (Text);
-      end if;
-   end Free;
+  -------------
+  -- Strings --
+  -------------
 
-   procedure Deallocate is new Unchecked_Deallocation (String_List, String_List_Access);
+  procedure Free (Text : in out Ptr_Str) is begin if Text /= null then Deallocate (Text); end if; end;
 
-   ----------
-   -- Free --
-   ----------
+  procedure Free (List : in out String_List_Access) is
+    begin
+      if List = null then return; end if;
+      for Item of List.all loop Free (Item); end loop;
+      Deallocate (List);
+    end;
 
-   procedure Free (List : in out String_List_Access) is begin
-      if List /= null then
-         for Index in List'Range loop
-            Free (List.all (Index));
-         end loop;
-         Deallocate (List);
-      end if;
-   end Free;
+  ------------
+  -- Buffer --
+  ------------
 
-   --------------
-   -- Allocate --
-   --------------
+  procedure Clear (This : in out Buffer) is begin This.Length := 0; This.Overflowed := False; end;
+  procedure Free  (This : in out Buffer) is begin Free (This.Data); Clear (This);              end;
 
-   procedure Allocate (Into : in out Buffer; Capacity : Positive) is begin
+  procedure Allocate (Into : in out Buffer; Capacity : Positive) is
+    begin
       if Buffers.Capacity (Into) < Capacity then
-         Free (Into.Data);
-         Into.Data := new Str'(1 .. Capacity => ' ');
+        Free (Into.Data);
+        Into.Data := new Str'(1..Capacity => ' ');
       end if;
+      Clear (Into);
+    end;
 
-      Into.Length     := 0;
-      Into.Overflowed := False;
-   end Allocate;
+  function Grown (Current, Needed : Positive) return Positive is
+    (if    Current >= Needed           then Current
+     elsif Current > MAX_CAPACITY / 2  then MAX_CAPACITY
+     else Grown (Current * 2, Needed));
 
-   ----------
-   -- Free --
-   ----------
-
-   procedure Free (This : in out Buffer) is begin
-      Free (This.Data);
-      This.Length     := 0;
-      This.Overflowed := False;
-   end Free;
-
-   -----------
-   -- Clear --
-   -----------
-
-   procedure Clear (This : in out Buffer) is begin
-      This.Length     := 0;
-      This.Overflowed := False;
-   end Clear;
-
-   ----------
-   -- Grow --
-   ----------
-
-   --  A larger block holding the content: at least Needed bytes, doubling from the current capacity.
-   procedure Grow (This : in out Buffer; Needed : Positive)
-   is
-      New_Capacity : Positive := Positive'Max (Capacity (This), 256);
-      Larger       : Ptr_Str;
-   begin
-      while New_Capacity < Needed loop
-         New_Capacity := (if New_Capacity > Max_Capacity / 2 then Max_Capacity else New_Capacity * 2);
-      end loop;
-
-      New_Capacity := Positive'Min (New_Capacity, Max_Capacity);
-      Larger       := new Str'(1 .. New_Capacity => ' ');
+  procedure Grow (This : in out Buffer; Needed : Positive) is
+    SIZE   : constant Positive := Positive'Min (Grown (Positive'Max (Capacity (This), MIN_CAPACITY), Needed), MAX_CAPACITY);
+    LARGER : constant Ptr_Str  := new Str'(1..SIZE => ' ');
+    begin
       if This.Data /= null then
-         Larger (1 .. This.Length) := This.Data (1 .. This.Length);
-         Deallocate (This.Data);
+        LARGER (1..This.Length) := This.Data (1..This.Length);
+        Deallocate (This.Data);
       end if;
+      This.Data := LARGER;
+    end;
 
-      This.Data := Larger;
-   end Grow;
-
-   -------------
-   -- Reserve --
-   -------------
-
-   procedure Reserve (This : in out Buffer; Extra : Natural) is begin
-      if Extra <= Max_Capacity - This.Length and then This.Length + Extra > Capacity (This) then
-         Grow (This, This.Length + Extra);
+  procedure Reserve (This : in out Buffer; Extra : Natural) is
+    begin
+      if Extra <= MAX_CAPACITY - This.Length and then This.Length + Extra > Capacity (This) then
+        Grow (This, This.Length + Extra);
       end if;
-   end Reserve;
+    end;
 
-   ------------
-   -- Extend --
-   ------------
+  procedure Extend   (This : in out Buffer; Count : Natural)  is begin This.Length := This.Length + Count; end;
+  procedure Truncate (This : in out Buffer; Length : Natural) is begin This.Length := Length;               end;
 
-   procedure Extend (This : in out Buffer; Count : Natural) is begin
-      This.Length := This.Length + Count;
-   end Extend;
+  procedure Consume (This : in out Buffer; Count : Natural) is
+    REMAINING : constant Natural := This.Length - Count;
+    begin
+      if REMAINING > 0 then This.Data (1..REMAINING) := This.Data (Count + 1..This.Length); end if;
+      This.Length := REMAINING;
+    end;
 
-   --------------
-   -- Truncate --
-   --------------
-
-   procedure Truncate (This : in out Buffer; Length : Natural) is begin
-      This.Length := Length;
-   end Truncate;
-
-   -------------
-   -- Consume --
-   -------------
-
-   procedure Consume (This : in out Buffer; Count : Natural) is
-      Remaining : constant Natural := This.Length - Count;
-   begin
-      if Remaining > 0 then
-         This.Data (1 .. Remaining) := This.Data (Count + 1 .. This.Length);
-      end if;
-      This.Length := Remaining;
-   end Consume;
-
-   ------------
-   -- Append --
-   ------------
-
-   procedure Append (To : in out Buffer; Text : Str) is begin
+  procedure Append (To : in out Buffer; Text : Str) is
+    begin
+      if Text'Length = 0 then return; end if;
       Reserve (To, Text'Length);
-      if Text'Length > Capacity (To) - To.Length then
-         To.Overflowed := True;
-         return;
-      end if;
+      if Text'Length > Capacity (To) - To.Length then To.Overflowed := True; return; end if;
+      To.Data (To.Length + 1..To.Length + Text'Length) := Text;
+      To.Length := To.Length + Text'Length;
+    end;
 
-      if Text'Length > 0 then
-         To.Data (To.Length + 1 .. To.Length + Text'Length) := Text;
-         To.Length := To.Length + Text'Length;
-      end if;
-   end Append;
-
-   -----------------
-   -- Append_Text --
-   -----------------
-
-   procedure Append_Text (To : in out Buffer; Text : Str_UTF8) is begin
-      Append (To, Str (Text));
-   end Append_Text;
-
-   ------------
-   -- Append --
-   ------------
-
-   procedure Append (To : in out Buffer; Byte : Char) is begin
+  procedure Append (To : in out Buffer; Byte : Char) is
+    begin
       Reserve (To, 1);
-      if Capacity (To) = To.Length then
-         To.Overflowed := True;
-         return;
-      end if;
-
+      if Capacity (To) = To.Length then To.Overflowed := True; return; end if;
       To.Length           := To.Length + 1;
       To.Data (To.Length) := Byte;
-   end Append;
+    end;
 
-   --------------------
-   -- Append_Integer --
-   --------------------
+  procedure Append_Text    (To : in out Buffer; Text : Str_UTF8) is begin Append (To, Str (Text));                     end;
+  procedure Append_Integer (To : in out Buffer; Value : Long)    is begin Append (To, Encoding.Decimal_Image (Value)); end;
 
-   procedure Append_Integer (To : in out Buffer; Value : Long) is begin
-      Append (To, Sparrow.Encoding.Decimal_Image (Value));
-   end Append_Integer;
+  ----------------
+  -- Big_Endian --
+  ----------------
 
-   ----------
-   -- Byte --
-   ----------
+  function Big_Endian (Value : Unsigned_64; Width : Positive) return Str is
+    (Str'(for I in 1..Width => Char'Val (Shift_Right (Value, 8 * (Width - I)) and 255)));
 
-   function Byte (Value : Unsigned_64; Shift : Natural) return Char is
-     (Char'Val (Shift_Right (Value, Shift) and 255));
+  procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_16) is
+    begin
+      Append (To, Big_Endian (Unsigned_64 (Value), 2));
+    end;
 
-   --------------------
-   -- Append_Exactly --
-   --------------------
+  procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_32) is
+    begin
+      Append (To, Big_Endian (Unsigned_64 (Value), 4));
+    end;
 
-   --  Bytes all at once, or none and Overflowed.
-   procedure Append_Exactly (To : in out Buffer; Bytes : Str)
-   is begin
-      Reserve (To, Bytes'Length);
-      if Bytes'Length > Capacity (To) - To.Length then
-         To.Overflowed := True;
-         return;
-      end if;
+  procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_64) is
+    begin
+      Append (To, Big_Endian (Value, 8));
+    end;
 
-      To.Data (To.Length + 1 .. To.Length + Bytes'Length) := Bytes;
-      To.Length := To.Length + Bytes'Length;
-   end Append_Exactly;
+  procedure Overwrite_Big_Endian (This : in out Buffer; Position : Positive; Value : Unsigned_32) is
+    begin
+      This.Data (Position..Position + 3) := Big_Endian (Unsigned_64 (Value), 4);
+    end;
 
-   -----------------------
-   -- Append_Big_Endian --
-   -----------------------
-
-   procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_16) is begin
-      Append_Exactly (To, (Byte (Unsigned_64 (Value), 8), Byte (Unsigned_64 (Value), 0)));
-   end Append_Big_Endian;
-
-   -----------------------
-   -- Append_Big_Endian --
-   -----------------------
-
-   procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_32) is
-      Wide : constant Unsigned_64 := Unsigned_64 (Value);
-   begin
-      Append_Exactly (To, (Byte (Wide, 24), Byte (Wide, 16), Byte (Wide, 8), Byte (Wide, 0)));
-   end Append_Big_Endian;
-
-   -----------------------
-   -- Append_Big_Endian --
-   -----------------------
-
-   procedure Append_Big_Endian (To : in out Buffer; Value : Unsigned_64) is begin
-      Append_Exactly (To, (Byte (Value, 56), Byte (Value, 48), Byte (Value, 40), Byte (Value, 32),
-                           Byte (Value, 24), Byte (Value, 16), Byte (Value, 8), Byte (Value, 0)));
-   end Append_Big_Endian;
-
-   --------------------------
-   -- Overwrite_Big_Endian --
-   --------------------------
-
-   procedure Overwrite_Big_Endian (This : in out Buffer; Position : Positive; Value : Unsigned_32) is
-      Wide : constant Unsigned_64 := Unsigned_64 (Value);
-   begin
-      This.Data (Position .. Position + 3) := (Byte (Wide, 24), Byte (Wide, 16), Byte (Wide, 8), Byte (Wide, 0));
-   end Overwrite_Big_Endian;
-
-end Sparrow.Buffers;
+end;

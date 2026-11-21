@@ -1,323 +1,211 @@
-with Sparrow.Strings; use Sparrow.Strings;
+with Sparrow.Encoding;
+with Sparrow.Strings;  use Sparrow.Strings;
 
 package body Sparrow.IO.Addresses is
 
-   subtype Four_Bytes is Byte_Array (1 .. 4);
+  GROUP_TOTAL : constant := 8;
+  NO_OCTET    : constant := 256;
+  NO_GROUP    : constant := 16#1_0000#;
+  MAPPED_LAST : constant := 12;
+  HEX_DIGITS  : constant Str := "0123456789abcdef";
 
-   type Group_Array is array (1 .. 8) of Unsigned_16;
+  subtype Four_Bytes  is Byte_Array (1..4);
+  subtype Group_Count is Natural range 0..GROUP_TOTAL;
 
-   function IPv4 (First, Second, Third, Fourth : Unsigned_8) return IP_Address is
-     ((Family => Version_4, Raw => (1 => First, 2 => Second, 3 => Third, 4 => Fourth, others => 0)));
+  type Group_Array is array (1..GROUP_TOTAL) of Unsigned_16;
 
-   function Bytes (Address : IP_Address) return Byte_Array is
-     (if Address.Family = Version_4 then Byte_Array'(Address.Raw (1 .. 4)) else Address.Raw);
+  type Quad is record
+      Valid : Boolean    := False;
+      Raw   : Four_Bytes := (others => 0);
+    end record;
 
-   function From_Bytes (Raw : Byte_Array) return IP_Address is
-      Result : IP_Address := (Family => (if Raw'Length = 4 then Version_4 else Version_6), Raw => (others => 0));
-   begin
-      Result.Raw (1 .. Raw'Length) := Raw;
-      return Result;
-   end From_Bytes;
+  type Run is record
+      Valid  : Boolean     := False;
+      Count  : Group_Count := 0;
+      Groups : Group_Array := (others => 0);
+    end record;
 
-   function Is_Any (Address : IP_Address) return Boolean is (for all Byte of Address.Raw => Byte = 0);
+  EMPTY_RUN : constant Run := (Valid => True, others => <>);
 
-   function Is_Mapped (Address : IP_Address) return Boolean is
-     (Address.Family = Version_6
-      and then (for all Index in 1 .. 10 => Address.Raw (Index) = 0)
-      and then Address.Raw (11) = 255 and then Address.Raw (12) = 255);
+  -------------
+  -- Address --
+  -------------
 
-   function Unmapped (Address : IP_Address) return IP_Address is
-     (if Is_Mapped (Address) then From_Bytes (Address.Raw (13 .. 16)) else Address);
+  function IPv4 (First, Second, Third, Fourth : Unsigned_8) return IP_Address is
+    ((Family => Version_4, Raw => (1 => First, 2 => Second, 3 => Third, 4 => Fourth, others => 0)));
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  reading
+  function Bytes (Address : IP_Address) return Byte_Array is
+    (if Address.Family = Version_4 then Byte_Array'(Address.Raw (1..4)) else Address.Raw);
 
-   function Is_Hex (Symbol : Char) return Boolean is (Symbol in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F');
+  function From_Bytes (Raw : Byte_Array) return IP_Address is
+    ((Family => (if Raw'Length = 4 then Version_4 else Version_6),
+      Raw    => (for I in Sixteen_Bytes'Range => (if I <= Raw'Length then Raw (Raw'First + I - 1) else 0))));
 
-   function Hex_Value (Symbol : Char) return Unsigned_16 is
-     (case Symbol is
-         when '0' .. '9' => Char'Pos (Symbol) - Char'Pos ('0'),
-         when 'a' .. 'f' => Char'Pos (Symbol) - Char'Pos ('a') + 10,
-         when 'A' .. 'F' => Char'Pos (Symbol) - Char'Pos ('A') + 10,
-         when others     => 0);
+  function Is_Any (Address : IP_Address) return Boolean is (for all Byte of Address.Raw => Byte = 0);
 
-   --  Four decimal numbers 0 .. 255 joined by dots. A number with a leading zero ("010") is refused: some
-   --  parsers read it as octal, and an address must mean the same thing to every program that reads it.
-   procedure Parse_Quad (Text : Str; Into : in out Four_Bytes; Valid : in out Boolean) is
-      Part        : Natural := 0;
-      Digits_Seen : Natural := 0;
-      Index       : Positive := 1;
-   begin
-      Into  := (others => 0);
-      Valid := False;
-      for Symbol of Text loop
-         if Symbol in '0' .. '9' then
-            if Digits_Seen = 3 or else (Digits_Seen > 0 and then Part = 0) then
-               return;
-            end if;
-            Part := Part * 10 + (Char'Pos (Symbol) - Char'Pos ('0'));
-            if Part > 255 then
-               return;
-            end if;
-            Digits_Seen := Digits_Seen + 1;
-         elsif Symbol = '.' and then Digits_Seen > 0 and then Index < 4 then
-            Into (Index) := Unsigned_8 (Part);
-            Index        := Index + 1;
-            Part         := 0;
-            Digits_Seen  := 0;
-         else
-            return;
-         end if;
-      end loop;
+  function Is_Mapped (Address : IP_Address) return Boolean is
+    (Address.Family = Version_6
+     and then (for all I in 1..MAPPED_LAST - 2 => Address.Raw (I) = 0)
+     and then Address.Raw (MAPPED_LAST - 1..MAPPED_LAST) = (255, 255));
 
-      if Index = 4 and then Digits_Seen > 0 then
-         Into (4) := Unsigned_8 (Part);
-         Valid    := True;
-      end if;
-   end Parse_Quad;
+  function Unmapped (Address : IP_Address) return IP_Address is
+    (if Is_Mapped (Address) then From_Bytes (Address.Raw (MAPPED_LAST + 1..16)) else Address);
 
-   --  Eight groups of one to four hex digits joined by colons; "::" once in place of one or more zero groups;
-   --  the last two groups may be written as a dotted quad.
-   procedure Parse_Six (Text : Str; Into : in out Sixteen_Bytes; Valid : in out Boolean)
-   is
-      Groups  : Group_Array := (others => 0);
-      Count   : Natural := 0;
-      Has_Gap : Boolean := False;
-      Gap_At  : Natural := 0;   --  how many groups come before the "::"
-      Next    : Positive;
-   begin
-      Into  := (others => 0);
-      Valid := False;
-      if Text'Length < 2 then
-         return;
-      end if;
-      Next := Text'First;
-      if Text (Text'First) = ':' then
-         if Text (Text'First + 1) /= ':' then
-            return;
-         end if;
-         Has_Gap := True;
-         Next    := Text'First + 2;
-      end if;
+  -------------
+  -- Reading --
+  -------------
 
-      while Next <= Text'Last loop
-         declare
-            Stop : Positive := Next;   --  one past the group
-         begin
-            while Stop <= Text'Last and then Text (Stop) /= ':' loop
-               Stop := Stop + 1;
-            end loop;
-            if Stop = Next then
-               return;
-            end if;
+  function Octet (Part : Str) return Natural is
+    (if Part'Length not in 1..3
+        or else not (for all Symbol of Part => Symbol in '0'..'9')
+        or else (Part'Length > 1 and then Part (Part'First) = '0')
+     then NO_OCTET
+     else Natural'Min (Natural (Value (Part)), NO_OCTET));
 
-            if (for some Index in Next .. Stop - 1 => Text (Index) = '.') then
-               --  A dotted quad: only as the last two groups.
-               if Stop <= Text'Last or else Count > 6 then
-                  return;
-               end if;
-               declare
-                  Quad : Four_Bytes;
-                  Good : Boolean;
-               begin
-                  Parse_Quad (Text (Next .. Stop - 1), Quad, Good);
-                  if not Good then
-                     return;
-                  end if;
-                  Groups (Count + 1) := Unsigned_16 (Quad (1)) * 256 + Unsigned_16 (Quad (2));
-                  Groups (Count + 2) := Unsigned_16 (Quad (3)) * 256 + Unsigned_16 (Quad (4));
-                  Count := Count + 2;
-               end;
-               exit;
-            end if;
+  function Hex_Group (Part : Str) return Natural is
+    (if Part'Length not in 1..4 or else (for some Symbol of Part => Encoding.Hex_Value (Symbol) = Encoding.NOT_HEX)
+     then NO_GROUP
+     elsif Part'Length = 1 then Encoding.Hex_Value (Part (Part'First))
+     else Hex_Group (Part (Part'First..Part'Last - 1)) * 16 + Encoding.Hex_Value (Part (Part'Last)));
 
-            if Stop - Next > 4 or else Count = 8 then
-               return;
-            end if;
-            declare
-               Value : Unsigned_16 := 0;
-            begin
-               for Index in Next .. Stop - 1 loop
-                  if not Is_Hex (Text (Index)) then
-                     return;
-                  end if;
-                  Value := Value * 16 + Hex_Value (Text (Index));
-               end loop;
-               Count          := Count + 1;
-               Groups (Count) := Value;
-            end;
+  function Dot_After (Text : Str; From : Natural) return Natural is
+    (if From = 0 or else From >= Text'Last then 0 else Index (Text (From + 1..Text'Last), '.'));
 
-            exit when Stop > Text'Last;
-            if Stop < Text'Last and then Text (Stop + 1) = ':' then
-               if Has_Gap then
-                  return;
-               end if;
-               Has_Gap := True;
-               Gap_At  := Count;
-               Next    := Stop + 2;
-            elsif Stop = Text'Last then
-               return;   --  a colon at the end
-            else
-               Next := Stop + 1;
-            end if;
-         end;
-      end loop;
+  function Parse_Quad (Text : Str) return Quad is
+    (declare
+       FIRST  : constant Natural := Index (Text, '.');
+       SECOND : constant Natural := Dot_After (Text, FIRST);
+       THIRD  : constant Natural := Dot_After (Text, SECOND);
+       PARTS  : constant array (1..4) of Natural :=
+         (if THIRD = 0 or else Dot_After (Text, THIRD) /= 0 then (others => NO_OCTET)
+          else (Octet (Text (Text'First..FIRST - 1)),
+                Octet (Text (FIRST + 1..SECOND - 1)),
+                Octet (Text (SECOND + 1..THIRD - 1)),
+                Octet (Text (THIRD + 1..Text'Last))));
+     begin
+       (if (for some Part of PARTS => Part = NO_OCTET) then (others => <>)
+        else (Valid => True, Raw => (for I in Four_Bytes'Range => Unsigned_8 (PARTS (I))))));
 
-      if (Has_Gap and then Count > 7) or else (not Has_Gap and then Count /= 8) then
-         return;
-      end if;
+  function Added (Into : Run; Group : Natural) return Run is
+    (if Into.Count = GROUP_TOTAL then (others => <>)
+     else (Valid  => True,
+           Count  => Into.Count + 1,
+           Groups => (for I in Group_Array'Range => (if I = Into.Count + 1 then Unsigned_16 (Group) else Into.Groups (I)))));
 
-      --  The groups after the gap go to the end.
-      for Index in 1 .. Count loop
-         declare
-            Slot : constant Positive := (if Index <= Gap_At then Index else Index + 8 - Count);
-         begin
-            Into (2 * Slot - 1) := Unsigned_8 (Shift_Right (Groups (Index), 8));
-            Into (2 * Slot)     := Unsigned_8 (Groups (Index) and 255);
-         end;
-      end loop;
-      Valid := True;
-   end Parse_Six;
+  function Quad_Added (Into : Run; Part : Str) return Run is
+    (declare
+       FOUND : constant Quad := Parse_Quad (Part);
+       RAW   : Four_Bytes renames FOUND.Raw;
+     begin
+       (if not FOUND.Valid or else Into.Count > GROUP_TOTAL - 2 then (others => <>)
+        else Added (Added (Into, Natural (RAW (1)) * 256 + Natural (RAW (2))), Natural (RAW (3)) * 256 + Natural (RAW (4)))));
 
-   procedure Parse_Address (Text : Str; Address : in out IP_Address; Valid : in out Boolean) is
-      Raw  : Sixteen_Bytes;
-      Quad : Four_Bytes;
-   begin
-      Address := Any_IPv4;
+  function Run_Of (Text : Str; Quad_Last : Boolean; Into : Run := EMPTY_RUN) return Run is
+    (declare
+       COLON : constant Natural := Index (Text, ':');
+       STOP  : constant Integer := (if COLON = 0 then Text'Last else COLON - 1);
+       PART  : Str renames Text (Text'First..STOP);
+       DOTS  : constant Boolean := Index (PART, '.') /= 0;
+       NEXT  : constant Run     :=
+         (if DOTS then (if COLON = 0 and then Quad_Last then Quad_Added (Into, PART) else (others => <>))
+          else (declare
+                  GROUP : constant Natural := Hex_Group (PART);
+                begin
+                  (if GROUP = NO_GROUP then (others => <>) else Added (Into, GROUP))));
+     begin
+       (if not NEXT.Valid or else COLON = 0 then NEXT
+        elsif COLON = Text'Last then (others => <>)
+        else Run_Of (Text (COLON + 1..Text'Last), Quad_Last, NEXT)));
+
+  function Side_Of (Text : Str; Quad_Last : Boolean) return Run is
+    (if Text'Length = 0 then EMPTY_RUN else Run_Of (Text, Quad_Last));
+
+  function Parse_Six (Text : Str) return Run is
+    (declare
+       GAP   : constant Natural := (if Text'Length < 2 then 0 else Index (Text, "::"));
+       LEFT  : constant Run     := (if GAP = 0 then Run_Of (Text, True) else Side_Of (Text (Text'First..GAP - 1), False));
+       RIGHT : constant Run     := (if GAP = 0 then EMPTY_RUN else Side_Of (Text (GAP + 2..Text'Last), True));
+     begin
+       (if Text'Length < 2 or else not LEFT.Valid or else not RIGHT.Valid then (others => <>)
+        elsif GAP = 0 then (if LEFT.Count = GROUP_TOTAL then LEFT else (others => <>))
+        elsif LEFT.Count + RIGHT.Count >= GROUP_TOTAL then (others => <>)
+        else (Valid  => True,
+              Count  => GROUP_TOTAL,
+              Groups => (for I in Group_Array'Range =>
+                           (if    I <= LEFT.Count                then LEFT.Groups (I)
+                            elsif I >  GROUP_TOTAL - RIGHT.Count      then RIGHT.Groups (I - (GROUP_TOTAL - RIGHT.Count))
+                            else  0)))));
+
+  function Six_Address (Found : Run) return IP_Address is
+    ((Family => Version_6,
+      Raw    => (for I in Sixteen_Bytes'Range =>
+                   (if I mod 2 = 1 then Unsigned_8 (Shift_Right (Found.Groups ((I + 1) / 2), 8))
+                    else Unsigned_8 (Found.Groups (I / 2) and 255)))));
+
+  procedure Parse_Address (Text : Str; Address : in out IP_Address; Valid : in out Boolean) is
+    BRACKETED : constant Boolean := Text'Length > 0 and then Text (Text'First) = '[';
+    begin
+      Address := ANY_IPV4;
       Valid   := False;
-      if Text'Length = 0 or else Text'Last = Positive'Last then
-         return;
-      end if;
-
-      if Text (Text'First) = '[' then
-         if Text'Length < 4 or else Text (Text'Last) /= ']' then
-            return;
-         end if;
-         Parse_Six (Text (Text'First + 1 .. Text'Last - 1), Raw, Valid);
-         Address := (Family => Version_6, Raw => Raw);
-      elsif (for some Symbol of Text => Symbol = ':') then
-         Parse_Six (Text, Raw, Valid);
-         Address := (Family => Version_6, Raw => Raw);
+      if Text'Length = 0 or else Text'Last = Positive'Last then return; end if;
+      if BRACKETED or else Index (Text, ':') /= 0 then
+        declare
+          INSIDE : constant Boolean := not BRACKETED or else (Text'Length >= 4 and then Text (Text'Last) = ']');
+          FOUND  : constant Run     :=
+            (if not INSIDE then (others => <>)
+             elsif BRACKETED then Parse_Six (Text (Text'First + 1..Text'Last - 1))
+             else Parse_Six (Text));
+        begin
+          if FOUND.Valid then Address := Six_Address (FOUND); Valid := True; end if;
+        end;
       else
-         Parse_Quad (Text, Quad, Valid);
-         Address := From_Bytes (Quad);
+        declare
+          FOUND : constant Quad := Parse_Quad (Text);
+        begin
+          if FOUND.Valid then Address := From_Bytes (FOUND.Raw); Valid := True; end if;
+        end;
       end if;
+    end;
 
-      if not Valid then
-         Address := Any_IPv4;
-      end if;
-   end Parse_Address;
+  -------------
+  -- Writing --
+  -------------
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  writing
+  function Group_Image (Value : Unsigned_16) return Str is
+    (if Value < 16 then (1 => HEX_DIGITS (Natural (Value) + 1))
+     else Group_Image (Value / 16) & HEX_DIGITS (Natural (Value mod 16) + 1));
 
-   Hex_Digits : constant Str (1 .. 16) := "0123456789abcdef";
+  function Quad_Image (Raw : Byte_Array) return Str is
+    (Slid (Encoding.Decimal_Image (Long (Raw (Raw'First)))     & "." & Encoding.Decimal_Image (Long (Raw (Raw'First + 1))) & "."
+           & Encoding.Decimal_Image (Long (Raw (Raw'First + 2))) & "." & Encoding.Decimal_Image (Long (Raw (Raw'First + 3)))));
 
-   --  A group in hex without leading zeros.
-   function Group_Image (Value : Unsigned_16) return Str
-   is
-      Result : Str (1 .. 4) := "0000";
-      Last   : Natural := 0;
-   begin
-      for Position in reverse 0 .. 3 loop   --  the hex digit's place, most significant first
-         declare
-            Digit : constant Unsigned_16 := Shift_Right (Value, 4 * Position) and 15;
-         begin
-            if Last > 0 or else Digit /= 0 or else Position = 0 then
-               Last          := Last + 1;
-               Result (Last) := Hex_Digits (Natural (Digit) + 1);
-            end if;
-         end;
-      end loop;
-      return Result (1 .. Last);
-   end Group_Image;
+  function Zero_Run (Groups : Group_Array; From : Positive) return Natural is
+    (if From > GROUP_TOTAL or else Groups (From) /= 0 then 0 else 1 + Zero_Run (Groups, From + 1));
 
-   function Decimal_Image (Value : Unsigned_8) return Str
-   is
-      Digit : constant array (Unsigned_8 range 0 .. 9) of Char := "0123456789";
-   begin
-      if Value >= 100 then
-         return (Digit (Value / 100), Digit (Value / 10 mod 10), Digit (Value mod 10));
-      elsif Value >= 10 then
-         return (Digit (Value / 10), Digit (Value mod 10));
-      else
-         return (1 => Digit (Value));
-      end if;
-   end Decimal_Image;
+  function Longest_From (Groups : Group_Array; From : Positive) return Positive is
+    (if From = GROUP_TOTAL then From
+     else (declare
+             LATER : constant Positive := Longest_From (Groups, From + 1);
+           begin
+             (if Zero_Run (Groups, From) >= Zero_Run (Groups, LATER) then From else LATER)));
 
-   function Quad_Image (Raw : Four_Bytes) return Str is
-     (Decimal_Image (Raw (1)) & "." & Decimal_Image (Raw (2)) & "." & Decimal_Image (Raw (3)) & "."
-      & Decimal_Image (Raw (4)));
+  function Joined (Groups : Group_Array; First, Last : Natural) return Str is
+    (if First > Last then ""
+     elsif First = Last then Group_Image (Groups (First))
+     else Group_Image (Groups (First)) & ":" & Joined (Groups, First + 1, Last));
 
-   --  Eight groups in the RFC 5952 form.
-   function Six_Image (Groups : Group_Array) return Str
-   is
-      Best_Start     : Positive := 1;
-      Best_Length    : Natural := 0;
-      Current_Start  : Positive := 1;
-      Current_Length : Natural := 0;
-      Result         : Str (1 .. 39) := (others => ' ');
-      Last           : Natural := 0;
-      Index          : Positive := 1;
+  function Six_Image (Groups : Group_Array) return Str is
+    (declare
+       START  : constant Positive := Longest_From (Groups, 1);
+       LENGTH : constant Natural  := Zero_Run (Groups, START);
+     begin
+       (if LENGTH < 2 then Joined (Groups, 1, GROUP_TOTAL)
+        else Joined (Groups, 1, START - 1) & "::" & Joined (Groups, START + LENGTH, GROUP_TOTAL)));
 
-      procedure Put (Part : Str)
-      is begin
-         Result (Last + 1 .. Last + Part'Length) := Part;
-         Last := Last + Part'Length;
-      end Put;
-   begin
-      --  The longest run of zero groups (the first, when two are as long) is written "::", if it is at
-      --  least two groups long (RFC 5952, 4.2).
-      for Group in Groups'Range loop
-         if Groups (Group) = 0 then
-            Current_Length := Current_Length + 1;
-            if Current_Length > Best_Length then
-               Best_Start  := Current_Start;
-               Best_Length := Current_Length;
-            end if;
-         else
-            Current_Start  := Group + 1;
-            Current_Length := 0;
-         end if;
-      end loop;
-      if Best_Length < 2 then
-         Best_Length := 0;
-      end if;
+  function Image (Address : IP_Address) return Str is
+    (if Address.Family = Version_4 then Quad_Image (Address.Raw (1..4))
+     elsif Is_Mapped (Address)      then Slid ("::ffff:" & Quad_Image (Address.Raw (MAPPED_LAST + 1..16)))
+     else Six_Image ((for G in Group_Array'Range =>
+                        Unsigned_16 (Address.Raw (2 * G - 1)) * 256 + Unsigned_16 (Address.Raw (2 * G)))));
 
-      while Index <= 8 loop
-         if Best_Length > 0 and then Index = Best_Start then
-            Put ("::");
-            Index := Index + Best_Length;
-         else
-            if Index > 1 and then not (Best_Length > 0 and then Index = Best_Start + Best_Length) then
-               Put (":");
-            end if;
-            Put (Group_Image (Groups (Index)));
-            Index := Index + 1;
-         end if;
-      end loop;
-      return Result (1 .. Last);
-   end Six_Image;
-
-   function Image (Address : IP_Address) return Str is
-   begin
-      if Address.Family = Version_4 then
-         declare
-            Text : constant Str := Quad_Image (Address.Raw (1 .. 4));
-         begin
-            return Result : constant Str (1 .. Text'Length) := Text;
-         end;
-      elsif Is_Mapped (Address) then
-         declare
-            Text : constant Str := "::ffff:" & Quad_Image (Address.Raw (13 .. 16));
-         begin
-            return Result : constant Str (1 .. Text'Length) := Text;
-         end;
-      end if;
-
-      return Six_Image
-        ((for Group in Group_Array'Range =>
-            Unsigned_16 (Address.Raw (2 * Group - 1)) * 256 + Unsigned_16 (Address.Raw (2 * Group))));
-   end Image;
-
-end Sparrow.IO.Addresses;
+end;

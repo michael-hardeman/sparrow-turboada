@@ -202,7 +202,7 @@ package body Sparrow.Client is
    --  the connection
 
    type Connection is limited record
-      Socket  : Descriptor := No_Descriptor;
+      Socket  : Descriptor := NO_DESCRIPTOR;
       Secure  : Boolean := False;
       Session : Tls.Session;
    end record;
@@ -211,9 +211,9 @@ package body Sparrow.Client is
       if Tls.Is_Active (This.Session) then
          Tls.Free (This.Session);
       end if;
-      if This.Socket /= No_Descriptor then
+      if This.Socket /= NO_DESCRIPTOR then
          IO.Close (This.Socket);
-         This.Socket := No_Descriptor;
+         This.Socket := NO_DESCRIPTOR;
       end if;
    end Close;
 
@@ -238,7 +238,7 @@ package body Sparrow.Client is
       Host      : constant Str := To_Str (Where.Host);
       Addresses : IO.Sockets.Address_List (1 .. Max_Addresses);
       Found     : Natural;
-      Failure   : Error := No_Error;
+      Failure   : Error := NO_ERROR;
       Ready     : Boolean;
       Limit     : constant Milliseconds :=
         Milliseconds'Min (Milliseconds (Using.Connect_Timeout), Time_Left (Deadline, Host));
@@ -254,9 +254,9 @@ package body Sparrow.Client is
       end if;
       for Address of Addresses (1 .. Found) loop
          IO.Sockets.Connect (Address, IO.Sockets.Port_Number (Where.Port), This.Socket, Failure, Timeout => Limit);
-         exit when This.Socket /= No_Descriptor;
+         exit when This.Socket /= NO_DESCRIPTOR;
       end loop;
-      if This.Socket = No_Descriptor then
+      if This.Socket = NO_DESCRIPTOR then
          raise Request_Error with To_String (To_Str (Where.Origin) & ": " & Message (Failure));
       end if;
 
@@ -601,7 +601,7 @@ package body Sparrow.Client is
             Where := Destination_Of (Resolve (Location, Where));
             if Answer.Status in 301 | 302 | 303 and then To_Str (Verb) /= "HEAD" then
                Verb    := To_Str_Unbound ("GET");
-               Payload := Null_Str_Unbound;
+               Payload := NULL_STR_UNBOUND;
             end if;
          end;
       end loop;

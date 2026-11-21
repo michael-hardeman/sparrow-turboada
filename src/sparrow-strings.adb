@@ -4,52 +4,33 @@ with Interfaces.C;
 package body Sparrow.Strings is
 
   use type Ada.Containers.Hash_Type;
+  use type System.Address;
 
   procedure Free is new Unchecked_Deallocation (Str, Ptr_Str);
 
-  ------------
-  -- To_Str --
-  ------------
+  FNV_OFFSET : constant Ada.Containers.Hash_Type := 16#811C_9DC5#;
+  FNV_PRIME  : constant Ada.Containers.Hash_Type := 16#0100_0193#;
 
-  function To_Str (Item : String) return Str is
-    Result : Str (1..Item'Length);
-    begin
-      for I in Item'Range loop
-        Result (I - Item'First + 1) := Char'Val (Character'Pos (Item (I)));
-      end loop;
-      return Result;
-    end;
+  -----------------
+  -- Conversions --
+  -----------------
 
-  ---------------
-  -- To_String --
-  ---------------
-
-  function To_String (Item : Str) return String is
-    Result : String (1..Item'Length);
-    begin
-      for I in Item'Range loop
-        Result (I - Item'First + 1) := (if Char'Pos (Item (I)) < 128 then Character'Val (Char'Pos (Item (I))) else '?');
-      end loop;
-      return Result;
-    end;
-
-  -----------
-  -- Image --
-  -----------
+  function To_Str    (Item : String) return Str    is
+    (Str'(for I in 1..Item'Length => Char'Val (Character'Pos (Item (Item'First + I - 1)))));
+  function To_String (Item : Str)    return String is
+    (String'(for I in 1..Item'Length =>
+               (declare CODE : constant Natural := Char'Pos (Item (Item'First + I - 1));
+                begin (if CODE < 128 then Character'Val (CODE) else '?'))));
 
   function Image (Item : Long) return Str is
-    Text : constant String := Long'Image (Item);
-    begin
-      return To_Str (if Text (Text'First) = ' ' then String'(Text (Text'First + 1..Text'Last)) else Text);
-    end;
+    (declare
+       TEXT : constant String := Long'Image (Item);
+     begin
+       To_Str (if TEXT (TEXT'First) = ' ' then String'(TEXT (TEXT'First + 1..TEXT'Last)) else TEXT));
 
-  function Image (Item : Integer) return Str is (Image (Long (Item)));
-
-  -----------
-  -- Value --
-  -----------
-
-  function Value (Item : Str) return Long is (Long'Value (To_String (Item)));
+  function Image (Item : Integer) return Str  is (Image (Long (Item)));
+  function Value (Item : Str)     return Long is (Long'Value (To_String (Item)));
+  function Slid  (Item : Str)     return Str  is (Str'(for I in 1..Item'Length => Item (Item'First + I - 1)));
 
   ---------------
   -- C Strings --
@@ -62,14 +43,7 @@ package body Sparrow.Strings is
 
   function To_C (Item : Str) return Str is (Item & NUL);
 
-  function Slid (Item : Str) return Str is
-    Result : constant Str (1 .. Item'Length) := Item;
-    begin
-      return Result;
-    end;
-
   function From_C (Item : System.Address; Length : Natural) return Str is
-    use type System.Address;
     Result : Str (1..Length);
     begin
       if Item = System.Null_Address or Length = 0 then return ""; end if;
@@ -78,48 +52,34 @@ package body Sparrow.Strings is
     end;
 
   function From_C (Item : System.Address) return Str is
-    use type System.Address;
-    begin
-      return (if Item = System.Null_Address then "" else From_C (Item, Natural (C_Strlen (Item))));
-    end;
+    (if Item = System.Null_Address then "" else From_C (Item, Natural (C_Strlen (Item))));
 
-  --------------
-  -- To_Lower --
-  --------------
+  ----------------
+  -- Characters --
+  ----------------
 
-  function To_Lower (Item : Char) return Char is (if Is_Upper (Item) then Char'Val (Char'Pos (Item) + 32) else Item);
-  function To_Upper (Item : Char) return Char is (if Is_Lower (Item) then Char'Val (Char'Pos (Item) - 32) else Item);
+  CASE_GAP : constant := Char'Pos ('a') - Char'Pos ('A');
 
-  function To_Lower (Item : Str) return Str is
-    Result : Str (Item'Range);
-    begin
-      for I in Item'Range loop Result (I) := To_Lower (Item (I)); end loop;
-      return Result;
-    end;
-
-  function To_Upper (Item : Str) return Str is
-    Result : Str (Item'Range);
-    begin
-      for I in Item'Range loop Result (I) := To_Upper (Item (I)); end loop;
-      return Result;
-    end;
+  function To_Lower (Item : Char) return Char is (if Is_Upper (Item) then Char'Val (Char'Pos (Item) + CASE_GAP) else Item);
+  function To_Upper (Item : Char) return Char is (if Is_Lower (Item) then Char'Val (Char'Pos (Item) - CASE_GAP) else Item);
+  function To_Lower (Item : Str)  return Str  is (Str'(for I in Item'Range => To_Lower (Item (I))));
+  function To_Upper (Item : Str)  return Str  is (Str'(for I in Item'Range => To_Upper (Item (I))));
 
   -----------
-  -- Index --
+  -- Fixed --
   -----------
+
+  function Is_At (Source, Pattern : Str; Place : Positive) return Boolean is
+    (Source (Place..Place + Pattern'Length - 1) = Pattern);
 
   function Index (Source : Str; Pattern : Str; Going : Direction_Kind := Forward) return Natural is
+    LAST : constant Integer := Source'Last - Pattern'Length + 1;
     begin
       if Pattern'Length = 0 then raise Constraint_Error; end if;
-      if Going = Forward then
-        for I in Source'First..Source'Last - Pattern'Length + 1 loop
-          if Source (I..I + Pattern'Length - 1) = Pattern then return I; end if;
-        end loop;
-      else
-        for I in reverse Source'First..Source'Last - Pattern'Length + 1 loop
-          if Source (I..I + Pattern'Length - 1) = Pattern then return I; end if;
-        end loop;
-      end if;
+      case Going is
+        when Forward  => for I in         Source'First..LAST loop if Is_At (Source, Pattern, I) then return I; end if; end loop;
+        when Backward => for I in reverse Source'First..LAST loop if Is_At (Source, Pattern, I) then return I; end if; end loop;
+      end case;
       return 0;
     end;
 
@@ -127,96 +87,55 @@ package body Sparrow.Strings is
     begin
       if Source'Length = 0 then return 0; end if;
       if From not in Source'Range then raise Constraint_Error; end if;
-      return (if Going = Forward then Index (Source (From..Source'Last), Pattern, Forward)
-              else Index (Source (Source'First..From), Pattern, Backward));
+      return (case Going is
+                when Forward  => Index (Source (From..Source'Last),  Pattern, Forward),
+                when Backward => Index (Source (Source'First..From), Pattern, Backward));
     end;
 
   function Index (Source : Str; Item : Char; Going : Direction_Kind := Forward) return Natural is
     begin
-      if Going = Forward then
-        for I in Source'Range loop
-          if Source (I) = Item then return I; end if;
-        end loop;
-      else
-        for I in reverse Source'Range loop
-          if Source (I) = Item then return I; end if;
-        end loop;
-      end if;
+      case Going is
+        when Forward  => for I in         Source'Range loop if Source (I) = Item then return I; end if; end loop;
+        when Backward => for I in reverse Source'Range loop if Source (I) = Item then return I; end if; end loop;
+      end case;
       return 0;
     end;
 
-  -----------
-  -- Count --
-  -----------
-
   function Count (Source : Str; Pattern : Str) return Natural is
-    Result : Natural := 0;
-    Pos    : Natural := Source'First;
+    Total : Natural := 0;
+    Place : Natural := Source'First;
     begin
       if Pattern'Length = 0 then raise Constraint_Error; end if;
-      while Pos <= Source'Last - Pattern'Length + 1 loop
-        if Source (Pos..Pos + Pattern'Length - 1) = Pattern then
-          Result := Result + 1;
-          Pos    := Pos + Pattern'Length;
-        else
-          Pos := Pos + 1;
+      while Place <= Source'Last - Pattern'Length + 1 loop
+        if Is_At (Source, Pattern, Place) then Total := Total + 1; Place := Place + Pattern'Length;
+        else Place := Place + 1;
         end if;
       end loop;
-      return Result;
+      return Total;
     end;
-
-  ----------
-  -- Trim --
-  ----------
 
   function Trim (Source : Str; Side : Trim_Kind) return Str is
     First : Positive := Source'First;
     Last  : Natural  := Source'Last;
     begin
-      if Side /= Right then
-        while First <= Last and then Source (First) = ' ' loop First := First + 1; end loop;
-      end if;
-      if Side /= Left then
-        while Last >= First and then Source (Last) = ' ' loop Last := Last - 1; end loop;
-      end if;
-      return Result : constant Str (1..Last - First + 1) := Source (First..Last);
+      if Side /= Right then while First <= Last and then Source (First) = ' ' loop First := First + 1; end loop; end if;
+      if Side /= Left  then while Last >= First and then Source (Last)  = ' ' loop Last  := Last  - 1; end loop; end if;
+      return Slid (Source (First..Last));
     end;
-
-  ----------
-  -- Head --
-  ----------
 
   function Head (Source : Str; Count : Natural; Pad : Char := ' ') return Str is
-    Result : Str (1..Count) := (others => Pad);
-    Taken  : constant Natural := Natural'Min (Count, Source'Length);
-    begin
-      Result (1..Taken) := Source (Source'First..Source'First + Taken - 1);
-      return Result;
-    end;
-
-  ----------
-  -- Tail --
-  ----------
-
+    (Str'(for I in 1..Count => (if I <= Source'Length then Source (Source'First + I - 1) else Pad)));
   function Tail (Source : Str; Count : Natural; Pad : Char := ' ') return Str is
-    Result : Str (1..Count) := (others => Pad);
-    Taken  : constant Natural := Natural'Min (Count, Source'Length);
-    begin
-      Result (Count - Taken + 1..Count) := Source (Source'Last - Taken + 1..Source'Last);
-      return Result;
-    end;
+    (Str'(for I in 1..Count => (if Count - I < Source'Length then Source (Source'Last - (Count - I)) else Pad)));
 
   ----------
   -- Hash --
   ----------
 
-  -- FNV-1a over the bytes
   function Hash (Key : Str) return Ada.Containers.Hash_Type is
-    Result : Ada.Containers.Hash_Type := 16#811C_9DC5#;
+    Result : Ada.Containers.Hash_Type := FNV_OFFSET;
     begin
-      for Item of Key loop
-        Result := (Result xor Ada.Containers.Hash_Type (Char'Pos (Item))) * 16#0100_0193#;
-      end loop;
+      for Item of Key loop Result := (Result xor Ada.Containers.Hash_Type (Char'Pos (Item))) * FNV_PRIME; end loop;
       return Result;
     end;
 
@@ -230,13 +149,9 @@ package body Sparrow.Strings is
   procedure Reserve (Item : in out Str_Unbound; Capacity : Natural) is
     Old : Ptr_Str := Item.Data;
     begin
-      if Old = null or else Capacity > Old'Length then
-        Item.Data := new Str (1..Natural'Max (Capacity, 2 * (if Old = null then 8 else Old'Length)));
-        if Old /= null then
-          Item.Data (1..Item.Last) := Old (1..Item.Last);
-          Free (Old);
-        end if;
-      end if;
+      if Old /= null and then Capacity <= Old'Length then return; end if;
+      Item.Data := new Str (1..Natural'Max (Capacity, 2 * (if Old = null then 8 else Old'Length)));
+      if Old /= null then Item.Data (1..Item.Last) := Old (1..Item.Last); Free (Old); end if;
     end;
 
   procedure Adjust (Item : in out Str_Unbound) is
@@ -244,13 +159,9 @@ package body Sparrow.Strings is
       Item.Data := (if Item.Last = 0 then null else new Str'(Item.Data (1..Item.Last)));
     end;
 
-  procedure Finalize (Item : in out Str_Unbound) is
-    begin
-      Free (Item.Data);
-      Item.Last := 0;
-    end;
+  procedure Finalize (Item : in out Str_Unbound) is begin Free (Item.Data); Item.Last := 0; end;
 
-  function To_Str (Item : Str_Unbound) return Str is (if Item.Data = null then "" else Str'(Item.Data (1..Item.Last)));
+  function To_Str (Item : Str_Unbound) return Str     is (if Item.Data = null then "" else Str'(Item.Data (1..Item.Last)));
   function Length (Item : Str_Unbound) return Natural is (Item.Last);
 
   function To_Str_Unbound (Item : Str) return Str_Unbound is
@@ -261,23 +172,15 @@ package body Sparrow.Strings is
     end;
 
   function Element (Item : Str_Unbound; Pos : Positive) return Char is
-    begin
-      if Pos > Item.Last then raise Constraint_Error; end if;
-      return Item.Data (Pos);
-    end;
-
+    (if Pos > Item.Last then raise Constraint_Error else Item.Data (Pos));
   function Slice (Item : Str_Unbound; Low : Positive; High : Natural) return Str is
-    begin
-      if High > Item.Last then raise Constraint_Error; end if;
-      return Result : constant Str (1..Natural'Max (0, High - Low + 1)) := To_Str (Item) (Low..High);
-    end;
-
+    (if High > Item.Last then raise Constraint_Error else Slid (Item.Data (Low..High)));
   function Index (Item : Str_Unbound; Pattern : Str; From : Positive := 1) return Natural is
     (if Item.Last = 0 then 0 else Index (To_Str (Item), Pattern, From));
 
-  function "&" (Left, Right : Str_Unbound)       return Str_Unbound is (To_Str_Unbound (To_Str (Left) & To_Str (Right)));
-  function "&" (Left : Str_Unbound; Right : Str) return Str_Unbound is (To_Str_Unbound (To_Str (Left) & Right));
-  function "&" (Left : Str; Right : Str_Unbound) return Str_Unbound is (To_Str_Unbound (Left & To_Str (Right)));
+  function "&" (Left, Right : Str_Unbound)        return Str_Unbound is (To_Str_Unbound (To_Str (Left) & To_Str (Right)));
+  function "&" (Left : Str_Unbound; Right : Str)  return Str_Unbound is (To_Str_Unbound (To_Str (Left) & Right));
+  function "&" (Left : Str; Right : Str_Unbound)  return Str_Unbound is (To_Str_Unbound (Left & To_Str (Right)));
 
   function "&" (Left : Str_Unbound; Right : Char) return Str_Unbound is
     Result : Str_Unbound := Left;
@@ -297,22 +200,9 @@ package body Sparrow.Strings is
       Item.Last := Item.Last + Tail'Length;
     end;
 
-  procedure Append (Item : in out Str_Unbound; Tail : Char) is
-    begin
-      Reserve (Item, Item.Last + 1);
-      Item.Last             := Item.Last + 1;
-      Item.Data (Item.Last) := Tail;
-    end;
-
-  procedure Append (Item : in out Str_Unbound; Tail : Str_Unbound) is
-    begin
-      Append (Item, To_Str (Tail));
-    end;
-
-  procedure Set (Item : in out Str_Unbound; Val : Str) is
-    begin
-      Item := To_Str_Unbound (Val);
-    end;
+  procedure Append (Item : in out Str_Unbound; Tail : Char)        is begin Append (Item, Str'(1 => Tail)); end;
+  procedure Append (Item : in out Str_Unbound; Tail : Str_Unbound) is begin Append (Item, To_Str (Tail));   end;
+  procedure Set    (Item : in out Str_Unbound; Val : Str)          is begin Item := To_Str_Unbound (Val);    end;
 
   procedure Replace_Element (Item : in out Str_Unbound; Pos : Positive; Val : Char) is
     begin
@@ -324,7 +214,7 @@ package body Sparrow.Strings is
     begin
       if Through < From then return; end if;
       if Through > Item.Last then raise Constraint_Error; end if;
-      Item := To_Str_Unbound (To_Str (Item) (1..From - 1) & To_Str (Item) (Through + 1..Item.Last));
+      Item := To_Str_Unbound (Item.Data (1..From - 1) & Item.Data (Through + 1..Item.Last));
     end;
 
   procedure Insert (Item : in out Str_Unbound; Before : Positive; Val : Str) is

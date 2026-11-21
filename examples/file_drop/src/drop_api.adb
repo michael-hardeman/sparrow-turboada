@@ -133,7 +133,7 @@ package body Drop_Api is
    procedure Send_Error (Response : in out Http_Response; Status : Status_Code; Message : Str_UTF8) is
       Json : Builder (Response.Content'Access);
    begin
-      Sparrow.Http.Responses.Begin_Content (Response, Status, Application_Json);
+      Sparrow.Http.Responses.Begin_Content (Response, Status, APPLICATION_JSON);
       Begin_Object (Json);
       Member (Json, "error", Message);
       End_Object (Json);
@@ -142,7 +142,7 @@ package body Drop_Api is
    procedure Send_List (Response : in out Http_Response; Status : Status_Code := OK) is
       Json : Builder (Response.Content'Access);
    begin
-      Sparrow.Http.Responses.Begin_Content (Response, Status, Application_Json);
+      Sparrow.Http.Responses.Begin_Content (Response, Status, APPLICATION_JSON);
       Begin_Object (Json);
       Member (Json, "mode", (if In_Bucket then "s3" else "local"));
       Key (Json, "files");
@@ -161,10 +161,10 @@ package body Drop_Api is
    function Allowed (Request : Http_Request; Response : in out Http_Response; Bucket : Boolean) return Boolean is
    begin
       if Sparrow.Http.Requests.Header (Request, "X-Requested-With") = "" then
-         Send_Error (Response, Forbidden, "send X-Requested-With");
+         Send_Error (Response, FORBIDDEN, "send X-Requested-With");
          return False;
       elsif Bucket /= In_Bucket then
-         Send_Error (Response, Conflict, (if In_Bucket then "uploads go to the bucket: POST /api/uploads"
+         Send_Error (Response, CONFLICT, (if In_Bucket then "uploads go to the bucket: POST /api/uploads"
                                           else "uploads go to the server: POST /api/files"));
          return False;
       end if;
@@ -191,7 +191,7 @@ package body Drop_Api is
       Sparrow.Http.Multipart.Save_Stream
         (Request, Sparrow.OS.Compose (Folder, ".incoming"), Form, Valid, Max_Parts => 50);
       if not Valid then
-         Send_Error (Response, Bad_Request, "send multipart/form-data with file parts");
+         Send_Error (Response, BAD_REQUEST, "send multipart/form-data with file parts");
          return;
       end if;
       for Index in 1 .. Sparrow.Http.Multipart.Part_Count (Form) loop
@@ -209,7 +209,7 @@ package body Drop_Api is
          end if;
       end loop;
       Changed;
-      Send_List (Response, Created);
+      Send_List (Response, CREATED);
    end Upload;
 
    procedure Presign (Request : Http_Request; Response : in out Http_Response) is
@@ -227,10 +227,10 @@ package body Drop_Api is
             Json : Builder (Response.Content'Access);
          begin
             if not Is_Valid (Fields) or else Kind'Length > 200 then
-               Send_Error (Response, Bad_Request, "send {""name"": ..., ""type"": ...}");
+               Send_Error (Response, BAD_REQUEST, "send {""name"": ..., ""type"": ...}");
                return;
             end if;
-            Sparrow.Http.Responses.Begin_Content (Response, OK, Application_Json);
+            Sparrow.Http.Responses.Begin_Content (Response, OK, APPLICATION_JSON);
             Begin_Object (Json);
             Member (Json, "name", Str_UTF8 (Name));
             Member (Json, "url", Str_UTF8 (Sparrow.S3.Presigned_Put (Store, Key_Of (Name), Media_Type => Kind)));
@@ -246,18 +246,18 @@ package body Drop_Api is
       if not Allowed (Request, Response, Bucket => True) then
          return;
       elsif Name'Length = 0 or else Name /= Safe_Name (Name) then
-         Send_Error (Response, Not_Found, "no such file");
+         Send_Error (Response, NOT_FOUND, "no such file");
          return;
       end if;
       Size := Sparrow.S3.Size (Store, Key_Of (Name));
       if Size < 0 then
-         Send_Error (Response, Not_Found, "the bucket has no such file");
+         Send_Error (Response, NOT_FOUND, "the bucket has no such file");
          return;
       end if;
       Catalog.Add (Name, Size);
       Sparrow.Logs.Info ("file stored in the bucket", Sparrow.Logs.Field ("name", Name));
       Changed;
-      Send_List (Response, Created);
+      Send_List (Response, CREATED);
    end Uploaded;
 
    procedure Remove (Request : Http_Request; Response : in out Http_Response) is
@@ -266,7 +266,7 @@ package body Drop_Api is
       if not Allowed (Request, Response, Bucket => In_Bucket) then
          return;
       elsif not Catalog.Has (Name) then
-         Send_Error (Response, Not_Found, "no such file");
+         Send_Error (Response, NOT_FOUND, "no such file");
          return;
       end if;
       if In_Bucket then
@@ -276,7 +276,7 @@ package body Drop_Api is
       end if;
       Catalog.Remove (Name);
       Changed;
-      Sparrow.Http.Responses.Fail (Response, No_Content);
+      Sparrow.Http.Responses.Fail (Response, NO_CONTENT);
    end Remove;
 
    procedure Events (Request : Http_Request; Response : in out Http_Response) is
@@ -289,7 +289,7 @@ package body Drop_Api is
       Name : constant Str := Sparrow.Http.Requests.Parameter (Request, "file");
    begin
       if not Catalog.Has (Name) then
-         Sparrow.Http.Responses.Fail (Response, Not_Found);
+         Sparrow.Http.Responses.Fail (Response, NOT_FOUND);
       else
          Sparrow.Http.Responses.Redirect (Response, Sparrow.S3.Presigned_Get (Store, Key_Of (Name), Lifetime => 300));
       end if;

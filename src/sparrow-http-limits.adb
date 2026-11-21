@@ -146,7 +146,7 @@ package body Sparrow.Http.Limits is
       if not Allowed then
          Metrics.Add (Refused);
          Responses.Set_Header (Response, "Retry-After", Image (Retry_After));
-         Responses.Send (Response, Too_Many_Requests, "too many requests: try again later");
+         Responses.Send (Response, TOO_MANY_REQUESTS, "too many requests: try again later");
       end if;
    end Check;
 

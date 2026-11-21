@@ -54,7 +54,7 @@ package Sparrow.Http.Responses is
      (This       : in out Response;
       Status     : Status_Code;
       Text       : Str_UTF8;
-      Media_Type : Str := Text_Plain);
+      Media_Type : Str := TEXT_PLAIN);
 
    --  Start a body to write straight into This.Content (with a Json.Writers.Writer, a template's Render, or
    --  Append): the status and content type set, any content so far dropped.
@@ -74,7 +74,7 @@ package Sparrow.Http.Responses is
    --  The status with its reason phrase as a plain-text body.
    procedure Fail (This : in out Response; Status : Status_Code);
 
-   procedure Redirect (This : in out Response; Location : Str; Status : Status_Code := See_Other);
+   procedure Redirect (This : in out Response; Location : Str; Status : Status_Code := SEE_OTHER);
 
    --  Back to an empty 200, keeping the buffers' storage.
    procedure Clear (This : in out Response);

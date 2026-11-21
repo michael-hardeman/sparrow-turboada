@@ -17,7 +17,7 @@ package Sparrow.Postgres.Migrations is
    subtype Migration_Step is Sparrow.Migrations.Migration_Step;
    subtype Step_List is Sparrow.Migrations.Step_List;
 
-   No_Steps : constant Step_List := Sparrow.Migrations.No_Steps;
+   NO_STEPS : constant Step_List := Sparrow.Migrations.NO_STEPS;
 
    function Step (Version : Positive; Sql : Str) return Migration_Step renames Sparrow.Migrations.Step;
 

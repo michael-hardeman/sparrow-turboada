@@ -1,75 +1,59 @@
-with Interfaces; use Interfaces;
-
+with Interfaces;      use Interfaces;
 with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Http.Frames is
 
-   function Read_Head (Data : Str; Largest : Natural) return Frame_Head is
-      First  : Natural;
-      Second : Natural;
-      Final  : Boolean;
-      Kind   : Opcode;
-      Header : Positive := 2;
-      Length : Natural;
-   begin
-      if Data'Length < 2 then
-         return (Outcome => Short);
-      end if;
-      First  := Char'Pos (Data (1));
-      Second := Char'Pos (Data (2));
-      Final  := First >= 16#80#;
-      Kind   := First mod 16;
-      if First / 16 mod 8 /= 0 or else Second < 16#80# then
-         return (Outcome => Refused, Close_Code => 1002);   --  reserved bits, or a client frame not masked
-      end if;
+  PROTOCOL_ERROR  : constant := 1002;
+  TOO_BIG         : constant := 1009;
+  MASK_LENGTH     : constant := 4;
+  MAX_CONTROL     : constant := 125;
+  SHORT_LENGTH    : constant := 126;
+  WIDE_LENGTH     : constant := 127;
+  SHORT_FRAME     : constant Frame_Head := (Outcome => Short);
+  REFUSED_FRAME   : constant Frame_Head := (Outcome => Refused, Close_Code => PROTOCOL_ERROR);
+  TOO_BIG_FRAME   : constant Frame_Head := (Outcome => Refused, Close_Code => TOO_BIG);
 
-      Length := Second mod 128;
-      if Length = 126 then
-         if Data'Length < 4 then
-            return (Outcome => Short);
-         end if;
-         Length := Char'Pos (Data (3)) * 256 + Char'Pos (Data (4));
-         Header := 4;
-      elsif Length = 127 then
-         if Data'Length < 10 then
-            return (Outcome => Short);
-         end if;
-         declare
-            Wide : Unsigned_64 := 0;
-         begin
-            for Index in 3 .. 10 loop
-               exit when Wide > Unsigned_64 (Largest);   --  already too big: stop before it can overflow
-               Wide := Wide * 256 + Unsigned_64 (Char'Pos (Data (Index)));
-            end loop;
-            if Wide > Unsigned_64 (Largest) then
-               return (Outcome => Refused, Close_Code => 1009);
-            end if;
-            Length := Natural (Wide);
-         end;
-         Header := 10;
-      end if;
+  function Byte (Data : Str; Offset : Natural) return Natural is (Char'Pos (Data (Data'First + Offset)));
 
-      if Length > Largest then
-         return (Outcome => Refused, Close_Code => 1009);
-      elsif Kind >= Close and then (Length > 125 or else not Final) then
-         return (Outcome => Refused, Close_Code => 1002);   --  a control frame must be whole and short
-      end if;
-      return (Outcome        => Whole_Head,
-              Final          => Final,
-              Kind           => Kind,
-              Payload_First  => Header + 5,
-              Payload_Length => Length);
-   end Read_Head;
+  function Extended_Length (Data : Str; Largest : Natural; Offset : Natural := 2; Sum : Unsigned_64 := 0)
+    return Unsigned_64 is
+    (if Offset = 10 or else Sum > Unsigned_64 (Largest) then Sum
+     else Extended_Length (Data, Largest, Offset + 1, Sum * 256 + Unsigned_64 (Byte (Data, Offset))));
 
-   function Unmasked (Data : Str; Head : Frame_Head) return Str is
-      Mask   : constant Positive := Head.Payload_First - 4;
-      Result : Str (1 .. Head.Payload_Length);
-   begin
-      for Index in Result'Range loop
-         Result (Index) := Char'Val
-           (Unsigned_8 (Char'Pos (Data (Head.Payload_First - 1 + Index)))
-            xor Unsigned_8 (Char'Pos (Data (Mask + (Index - 1) mod 4))));
-      end loop;
-      return Result;
-   end Unmasked;
+  function Read_Head (Data : Str; Largest : Natural) return Frame_Head is
+    (if Data'Length < 2 then SHORT_FRAME
+     else (declare
+             FIRST  : constant Natural := Byte (Data, 0);
+             SECOND : constant Natural := Byte (Data, 1);
+             FINAL  : constant Boolean := FIRST >= 16#80#;
+             KIND   : constant Opcode  := FIRST mod 16;
+             SHORT  : constant Natural := SECOND mod 128;
+             HEADER : constant Natural :=
+               (case SHORT is when SHORT_LENGTH => 4, when WIDE_LENGTH => 10, when others => 2);
+           begin
+             (if FIRST / 16 mod 8 /= 0 or else SECOND < 16#80# then REFUSED_FRAME
+              elsif Data'Length < HEADER then SHORT_FRAME
+              else (declare
+                      WIDE   : constant Unsigned_64 :=
+                        (case SHORT is
+                           when SHORT_LENGTH => Unsigned_64 (Byte (Data, 2) * 256 + Byte (Data, 3)),
+                           when WIDE_LENGTH  => Extended_Length (Data, Largest),
+                           when others       => Unsigned_64 (SHORT));
+                    begin
+                      (if WIDE > Unsigned_64 (Largest) then TOO_BIG_FRAME
+                       elsif KIND >= CLOSE and then (WIDE > MAX_CONTROL or else not FINAL) then REFUSED_FRAME
+                       else (Outcome        => Whole_Head,
+                             Final          => FINAL,
+                             Kind           => KIND,
+                             Payload_First  => Data'First + HEADER + MASK_LENGTH,
+                             Payload_Length => Natural (WIDE)))))));
 
-end Sparrow.Http.Frames;
+  function Unmasked (Data : Str; Head : Frame_Head) return Str is
+    (declare
+       MASK : constant Positive := Head.Payload_First - MASK_LENGTH;
+     begin
+       Str'(for I in 1..Head.Payload_Length =>
+              Char'Val (Unsigned_8 (Char'Pos (Data (Head.Payload_First - 1 + I)))
+                         xor Unsigned_8 (Char'Pos (Data (MASK + (I - 1) mod MASK_LENGTH))))));
+
+end;

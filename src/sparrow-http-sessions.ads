@@ -12,7 +12,7 @@
 --        Session : Sessions.Session := Visitors.Load (Request);
 --     begin
 --        if Requests.Verb (Request) = Post and then not Sessions.Csrf_Valid (Session, Request) then
---           Responses.Fail (Response, Forbidden);
+--           Responses.Fail (Response, FORBIDDEN);
 --           return;
 --        end if;
 --        Sessions.Set (Session, "user", "42");

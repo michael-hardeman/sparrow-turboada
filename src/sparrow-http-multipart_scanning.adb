@@ -47,7 +47,7 @@ package body Sparrow.Http.Multipart_Scanning is
       Position : Positive;
    begin
       if Value'Length = 0 then
-         return Empty;
+         return EMPTY;
       end if;
       Position := Value'First;
       while Position <= Value'Last loop
@@ -71,7 +71,7 @@ package body Sparrow.Http.Multipart_Scanning is
                      declare
                         Closing : constant Natural := Find (Value (Equals + 2 .. Value'Last), """");
                      begin
-                        return (if Closing = 0 then Empty else (First => Equals + 2, Last => Closing - 1));
+                        return (if Closing = 0 then EMPTY else (First => Equals + 2, Last => Closing - 1));
                      end;
                   else
                      declare
@@ -85,7 +85,7 @@ package body Sparrow.Http.Multipart_Scanning is
             Position := Equals + 1;
          end;
       end loop;
-      return Empty;
+      return EMPTY;
    end Parameter;
 
    --  The last path segment of the file name at Item.
@@ -101,7 +101,7 @@ package body Sparrow.Http.Multipart_Scanning is
    end Base_Name;
 
    function Read_Head (Head : Str) return Part_Head is
-      Disposition     : Span := Empty;
+      Disposition     : Span := EMPTY;
       Has_Disposition : Boolean := False;
       Result          : Part_Head;
       Line_Start      : Positive;

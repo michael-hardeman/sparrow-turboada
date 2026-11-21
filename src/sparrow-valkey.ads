@@ -145,7 +145,7 @@ private
    end record;
 
    type Connection is new Ada.Finalization.Limited_Controlled with record
-      Socket       : IO.Descriptor := IO.No_Descriptor;
+      Socket       : IO.Descriptor := IO.NO_DESCRIPTOR;
       Use_Tls      : Boolean := False;
       Context      : Tls.Context;
       Session      : Tls.Session;
@@ -161,7 +161,7 @@ private
 
    procedure Finalize (This : in out Connection);
 
-   function Is_Connected (This : Connection) return Boolean is (IO."/=" (This.Socket, IO.No_Descriptor));
+   function Is_Connected (This : Connection) return Boolean is (IO."/=" (This.Socket, IO.NO_DESCRIPTOR));
 
    function Replies_Due (This : Connection) return Natural is (This.Sent + (if This.Building then 1 else 0));
 

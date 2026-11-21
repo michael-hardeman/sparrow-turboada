@@ -131,7 +131,7 @@ package body Sparrow.Client_Wire is
               Bracketed => Bracketed,
               Port      => Port,
               Target    => (if Target_Last > Authority_Last then (First => Authority_Last + 1, Last => Target_Last)
-                            else Empty));
+                            else EMPTY));
    end Split_Url;
 
    ----------------
@@ -208,7 +208,7 @@ package body Sparrow.Client_Wire is
 
    function Parse_Head (Answer : Str; Asked_Head : Boolean; Max_Head_Length : Positive) return Response_Head is
       Last_Feed    : constant Natural := Head_End (Answer);
-      Headers      : Header_List := (others => (Name => Empty, Value => Empty));
+      Headers      : Header_List := (others => (Name => EMPTY, Value => EMPTY));
       Header_Total : Header_Count := 0;
       Status       : Status_Code := 200;
       Minor        : Natural range 0 .. 1 := 1;
@@ -287,7 +287,7 @@ package body Sparrow.Client_Wire is
                Header_Total := Header_Total + 1;
                Headers (Header_Total) :=
                  (Name  => (First => Position, Last => Colon - 1),
-                  Value => (if Last >= First then (First => First, Last => Last) else Empty));
+                  Value => (if Last >= First then (First => First, Last => Last) else EMPTY));
             end;
          end if;
 
@@ -301,7 +301,7 @@ package body Sparrow.Client_Wire is
          Framing       : Body_Framing := Until_Close;
          Body_Length   : Body_Size := 0;
          Has_Length    : Boolean := False;
-         Coding        : Span := Empty;
+         Coding        : Span := EMPTY;
          Has_Coding    : Boolean := False;
          Value         : Body_Size;
          Valid         : Boolean;
@@ -356,7 +356,7 @@ package body Sparrow.Client_Wire is
             return Head.Headers (Index).Value;
          end if;
       end loop;
-      return Empty;
+      return EMPTY;
    end Header_Value;
 
 end Sparrow.Client_Wire;

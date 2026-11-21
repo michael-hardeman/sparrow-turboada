@@ -29,7 +29,7 @@ package body Sparrow.Http.Http_2 is
 
    --  Error codes (RFC 9113 7).
    type Error_Code is new Unsigned_32;
-   No_Error            : constant Error_Code := 16#0#;
+   NO_ERROR            : constant Error_Code := 16#0#;
    Protocol_Error      : constant Error_Code := 16#1#;
    Flow_Control_Error  : constant Error_Code := 16#3#;
    Stream_Closed       : constant Error_Code := 16#5#;
@@ -173,7 +173,7 @@ package body Sparrow.Http.Http_2 is
       This.Streams (Place).Sending := False;
       if This.Streams (Place).Receiving then
          --  Answered before the whole request came (RFC 9113 8.1): ask the client to stop sending.
-         Append_Reset (Output, This.Streams (Place).Id, No_Error);
+         Append_Reset (Output, This.Streams (Place).Id, NO_ERROR);
       end if;
       Close_Lane (This, Place, Notify => False, Output => Output);
    end Response_Done;
@@ -461,7 +461,7 @@ package body Sparrow.Http.Http_2 is
             This.Streams (Place).Handling := Buffered;
          end if;
          if Too_Large then
-            Refuse (This, Place, Header_Fields_Too_Large, Output);
+            Refuse (This, Place, HEADER_FIELDS_TOO_LARGE, Output);
             if This.Block_Ends_Stream then
                This.Streams (Place).Receiving := False;
             end if;
@@ -497,7 +497,7 @@ package body Sparrow.Http.Http_2 is
       First   : Natural := Payload'First;
       Last    : Natural := Payload'Last;
       Place   : Natural;
-      Refusal : Error_Code := No_Error;   --  decode the block, then reset the stream with this
+      Refusal : Error_Code := NO_ERROR;   --  decode the block, then reset the stream with this
    begin
       if Stream = 0 then
          Fail (This, Protocol_Error, Output);
@@ -542,7 +542,7 @@ package body Sparrow.Http.Http_2 is
          This.Last_Client_Stream := Stream;
          if This.Going_Away or else This.Open_Count = Max_Streams then
             Refusal := Refused_Stream;
-         elsif Refusal = No_Error then
+         elsif Refusal = NO_ERROR then
             for Free_Place in Lane loop
                if This.Streams (Free_Place).Id = 0 then
                   --  A free lane holds a stream record's defaults (Close_Lane leaves it so).
@@ -560,14 +560,14 @@ package body Sparrow.Http.Http_2 is
 
       This.Block_Stream      := Stream;
       This.Block_Ends_Stream := (Flags and End_Stream_Flag) /= 0;
-      This.Block_Ignored     := Refusal /= No_Error;
+      This.Block_Ignored     := Refusal /= NO_ERROR;
       if First <= Last then
          Add_To_Block (This, Payload (First .. Last), Output);
       end if;
       if This.Failed then
          return;
       end if;
-      if Refusal /= No_Error then
+      if Refusal /= NO_ERROR then
          --  The block is still decoded, to keep the table in step, but for no stream.
          Reset_Stream (This, Stream, Refusal, Output);
       end if;
@@ -652,7 +652,7 @@ package body Sparrow.Http.Http_2 is
             case Item.Handling is
                when Buffered =>
                   if Item.Received_Total > Long (This.Limits.Max_Body_Length) then
-                     Refuse (This, Place, Payload_Too_Large, Output);
+                     Refuse (This, Place, PAYLOAD_TOO_LARGE, Output);
                   else
                      Append (Item.Content, Payload (First .. Last));
                      if (Flags and End_Stream_Flag) = 0 then
@@ -964,7 +964,7 @@ package body Sparrow.Http.Http_2 is
       if Item.Declared_Length > Long (This.Limits.Max_Body_Length)
         or else Item.Received_Total > Long (This.Limits.Max_Body_Length)
       then
-         Refuse (This, Place, Payload_Too_Large, Output);
+         Refuse (This, Place, PAYLOAD_TOO_LARGE, Output);
          if not Item.Receiving and then not Item.Sending then
             Close_Lane (This, Place, Notify => False, Output => Output);
          end if;
@@ -986,7 +986,7 @@ package body Sparrow.Http.Http_2 is
       Item : Stream_Record renames This.Streams (Place);
    begin
       Clear (Into);
-      Reserve (Into, Natural (Long'Min (Max_Capacity, Long (Item.Head.Length) + 40
+      Reserve (Into, Natural (Long'Min (MAX_CAPACITY, Long (Item.Head.Length) + 40
                                                                  + Long (Item.Content.Length))));
       Append (Into, Content (Item.Head));
       if Item.Content.Length > 0 or else Item.Declared_Length >= 0 then
@@ -1209,7 +1209,7 @@ package body Sparrow.Http.Http_2 is
    procedure Go_Away (This : in out Session; Output : in out Buffer) is
    begin
       if not This.Going_Away and then not This.Failed then
-         Append_Goaway (Output, This.Last_Client_Stream, No_Error);
+         Append_Goaway (Output, This.Last_Client_Stream, NO_ERROR);
       end if;
       This.Going_Away := True;
    end Go_Away;

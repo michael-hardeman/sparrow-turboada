@@ -156,7 +156,7 @@ package body Note_Routes is
    procedure Send_Error (Response : in out Http_Response; Status : Status_Code; Message : Str_UTF8) is
       Json : Builder (Response.Content'Access);
    begin
-      Sparrow.Http.Responses.Begin_Content (Response, Status, Application_Json);
+      Sparrow.Http.Responses.Begin_Content (Response, Status, APPLICATION_JSON);
       Begin_Object (Json);
       Member (Json, "error", Message);
       End_Object (Json);
@@ -179,12 +179,12 @@ package body Note_Routes is
       Found : Boolean := False;
    begin
       for Row in Rows (Db.all, Result) loop
-         Sparrow.Http.Responses.Begin_Content (Response, Status, Application_Json);
+         Sparrow.Http.Responses.Begin_Content (Response, Status, APPLICATION_JSON);
          Write_Note (Json, Row);
          Found := True;
       end loop;
       if not Found then
-         Send_Error (Response, Not_Found, "no such note");
+         Send_Error (Response, NOT_FOUND, "no such note");
       end if;
    end Send_Note;
 
@@ -214,7 +214,7 @@ package body Note_Routes is
          return Str (Text (Claims, "sub"));
       end if;
       Sparrow.Http.Responses.Set_Header (Response, "WWW-Authenticate", "Bearer");
-      Send_Error (Response, Unauthorized, "a valid bearer token from the issuer is required");
+      Send_Error (Response, UNAUTHORIZED, "a valid bearer token from the issuer is required");
       return "";
    end Caller;
 
@@ -233,7 +233,7 @@ package body Note_Routes is
          Json   : Builder (Response.Content'Access);
       begin
          Query (Db.all, List_Notes, (1 => +Str_UTF8 (User)), Result);
-         Sparrow.Http.Responses.Begin_Content (Response, OK, Application_Json);
+         Sparrow.Http.Responses.Begin_Content (Response, OK, APPLICATION_JSON);
          Begin_Array (Json);
          for Row in Rows (Db.all, Result) loop
             Write_Note (Json, Row);
@@ -257,13 +257,13 @@ package body Note_Routes is
       begin
          Sparrow.Http.Requests.Parse_Json (Request, Fields);
          if not Is_Valid (Fields) or else Problem (Fields, Note_Rules) /= "" then
-            Send_Error (Response, Unprocessable_Content,
+            Send_Error (Response, UNPROCESSABLE_CONTENT,
                         (if Is_Valid (Fields) then Problem (Fields, Note_Rules) else "the body is not JSON"));
             return;
          end if;
          Db := Database (Request);
          Query (Db.all, Add_Note, (+Str_UTF8 (User), +Text (Fields, "text")), Result);
-         Send_Note (Response, Db, Result, Created);
+         Send_Note (Response, Db, Result, CREATED);
       end;
    end Create;
 
@@ -294,9 +294,9 @@ package body Note_Routes is
       begin
          Query (Db.all, Delete_Note, (+Str_UTF8 (User), +Sparrow.Http.Requests.Integer_Parameter (Request, "id")), Result);
          if Result.Affected_Rows = 0 then
-            Send_Error (Response, Not_Found, "no such note");
+            Send_Error (Response, NOT_FOUND, "no such note");
          else
-            Response.Status := No_Content;
+            Response.Status := NO_CONTENT;
          end if;
       end;
    end Remove;

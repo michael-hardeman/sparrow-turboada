@@ -82,16 +82,16 @@ package body Sparrow.Http.Parser is
       Value : Body_Size := 0;
    begin
       if Text'Length = 0 or else (for some Symbol of Text => Symbol not in '0' .. '9') then
-         return (Valid => False, Status => Bad_Request);
+         return (Valid => False, Status => BAD_REQUEST);
       end if;
 
       for Symbol of Text loop
          if Value > (Body_Size'Last - 9) / 10 then
-            return (Valid => False, Status => Payload_Too_Large);
+            return (Valid => False, Status => PAYLOAD_TOO_LARGE);
          end if;
          Value := Value * 10 + (Char'Pos (Symbol) - Char'Pos ('0'));
          if Value > Limit then
-            return (Valid => False, Status => Payload_Too_Large);
+            return (Valid => False, Status => PAYLOAD_TOO_LARGE);
          end if;
       end loop;
       return (Valid => True, Value => Value);
@@ -135,7 +135,7 @@ package body Sparrow.Http.Parser is
       end if;
 
       if Head_End = 0 then
-         return (if Request'Length >= Within_Limits.Max_Head_Length then Invalid (Header_Fields_Too_Large)
+         return (if Request'Length >= Within_Limits.Max_Head_Length then Invalid (HEADER_FIELDS_TOO_LARGE)
                  else (Outcome => Incomplete));
       end if;
 
@@ -144,7 +144,7 @@ package body Sparrow.Http.Parser is
          if Request (Position) = LF
            and then (Position = Request'First or else Request (Position - 1) /= CR)
          then
-            return Invalid (Bad_Request);
+            return Invalid (BAD_REQUEST);
          end if;
       end loop;
 
@@ -152,12 +152,12 @@ package body Sparrow.Http.Parser is
       Line_End    := Find (Request, CR, Request'First, Head_End);
       First_Space := Find (Request, ' ', Request'First, Line_End);
       if First_Space >= Line_End or else First_Space = Request'First then
-         return Invalid (Bad_Request);
+         return Invalid (BAD_REQUEST);
       end if;
 
       Second_Space := Find (Request, ' ', First_Space + 1, Line_End);
       if Second_Space >= Line_End or else Second_Space = First_Space + 1 then
-         return Invalid (Bad_Request);
+         return Invalid (BAD_REQUEST);
       end if;
 
       --  (slices rather than renamings: SPARK allows no renaming of a slice with variable bounds)
@@ -166,7 +166,7 @@ package body Sparrow.Http.Parser is
       elsif Request (Second_Space + 1 .. Line_End - 1) = "HTTP/1.0" then
          Http_1_0 := True;
       else
-         return Invalid (Bad_Request);
+         return Invalid (BAD_REQUEST);
       end if;
 
       if not Is_Token (Request (Request'First .. First_Space - 1))
@@ -175,7 +175,7 @@ package body Sparrow.Http.Parser is
                  and then not (Request (First_Space + 1 .. Second_Space - 1) = "*"
                                and then Request (Request'First .. First_Space - 1) = "OPTIONS"))
       then
-         return Invalid (Bad_Request);   --  absolute-form targets are for proxies
+         return Invalid (BAD_REQUEST);   --  absolute-form targets are for proxies
       end if;
 
       Question := Find (Request, '?', First_Space + 1, Second_Space);
@@ -207,10 +207,10 @@ package body Sparrow.Http.Parser is
          begin
             --  No colon, or a name with a blank in it (also obs-fold continuation lines, which start with one).
             if Colon >= Next_Line_End or else not Is_Token (Request (Line_First .. Colon - 1)) then
-               return Invalid (Bad_Request);
+               return Invalid (BAD_REQUEST);
             end if;
             if Result.Header_Total = Max_Headers then
-               return Invalid (Header_Fields_Too_Large);
+               return Invalid (HEADER_FIELDS_TOO_LARGE);
             end if;
 
             Value_First := Colon + 1;
@@ -225,7 +225,7 @@ package body Sparrow.Http.Parser is
             --  The name is Request (Line_First .. Colon - 1), the value Request (Value_First .. Value_Last).
             begin
                if not Is_Field_Value (Request (Value_First .. Value_Last)) then
-                  return Invalid (Bad_Request);
+                  return Invalid (BAD_REQUEST);
                end if;
 
                if Same_Name (Request (Line_First .. Colon - 1), "content-length") then
@@ -238,23 +238,23 @@ package body Sparrow.Http.Parser is
                      if not Field.Valid then
                         return Invalid (Field.Status);
                      elsif Result.Chunked then
-                        return Invalid (Bad_Request);   --  a length and chunked: a smuggling attempt
+                        return Invalid (BAD_REQUEST);   --  a length and chunked: a smuggling attempt
                      elsif Has_Length and then Field.Value /= Result.Body_Length then
-                        return Invalid (Bad_Request);   --  two lengths: a smuggling attempt
+                        return Invalid (BAD_REQUEST);   --  two lengths: a smuggling attempt
                      end if;
                      Has_Length         := True;
                      Result.Body_Length := Field.Value;
                   end;
                elsif Same_Name (Request (Line_First .. Colon - 1), "transfer-encoding") then
                   if not Same_Name (Request (Value_First .. Value_Last), "chunked") then
-                     return Invalid (Not_Implemented);   --  gzip, deflate, or a list of codings
+                     return Invalid (NOT_IMPLEMENTED);   --  gzip, deflate, or a list of codings
                   elsif Has_Length or else Result.Chunked then
-                     return Invalid (Bad_Request);       --  with a length, or twice
+                     return Invalid (BAD_REQUEST);       --  with a length, or twice
                   end if;
                   Result.Chunked := True;
                elsif Same_Name (Request (Line_First .. Colon - 1), "host") then
                   if Has_Host then
-                     return Invalid (Bad_Request);
+                     return Invalid (BAD_REQUEST);
                   end if;
                   Has_Host := True;
                elsif Same_Name (Request (Line_First .. Colon - 1), "connection") then
@@ -275,7 +275,7 @@ package body Sparrow.Http.Parser is
       end loop;
 
       if not Has_Host and then not Http_1_0 then
-         return Invalid (Bad_Request);   --  RFC 9112 3.2: an HTTP/1.1 request without Host
+         return Invalid (BAD_REQUEST);   --  RFC 9112 3.2: an HTTP/1.1 request without Host
       end if;
       if Http_1_0 and then Wants_Alive then
          Result.Keep_Alive := True;

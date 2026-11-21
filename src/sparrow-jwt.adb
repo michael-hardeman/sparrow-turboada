@@ -209,8 +209,8 @@ package body Sparrow.Jwt is
          end Parse_Segment;
 
          function Seconds (Name : Str_UTF8) return Seconds_Claim is
-           (if Kind_Of (Claims, Member (Claims, Root, Name)) = Number_Kind
-            then Seconds_Of (Str (Value (Claims, Member (Claims, Root, Name))))
+           (if Kind_Of (Claims, Member (Claims, ROOT, Name)) = Number_Kind
+            then Seconds_Of (Str (Value (Claims, Member (Claims, ROOT, Name))))
             else (Valid => False));
 
          Parsed : Boolean;
@@ -221,7 +221,7 @@ package body Sparrow.Jwt is
          end if;
 
          declare
-            Algorithm_Node : constant Node_Count := Member (Claims, Root, "alg");
+            Algorithm_Node : constant Node_Count := Member (Claims, ROOT, "alg");
          begin
             if Kind_Of (Claims, Algorithm_Node) /= String_Kind
               or else Str (Value (Claims, Algorithm_Node)) /= Algorithm
@@ -231,11 +231,11 @@ package body Sparrow.Jwt is
          end;
 
          Parse_Segment (Token (First_Dot + 1 .. Second_Dot - 1), Parsed);
-         if not Parsed or else Kind_Of (Claims, Root) /= Object_Kind then
+         if not Parsed or else Kind_Of (Claims, ROOT) /= Object_Kind then
             return;
          end if;
 
-         if Member (Claims, Root, "exp") /= No_Node then
+         if Member (Claims, ROOT, "exp") /= NO_NODE then
             declare
                Expires : constant Seconds_Claim := Seconds ("exp");
             begin
@@ -247,7 +247,7 @@ package body Sparrow.Jwt is
             return;
          end if;
 
-         if Member (Claims, Root, "nbf") /= No_Node then
+         if Member (Claims, ROOT, "nbf") /= NO_NODE then
             declare
                Not_Before : constant Seconds_Claim := Seconds ("nbf");
             begin

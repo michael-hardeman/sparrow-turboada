@@ -72,7 +72,7 @@ package Sparrow.Http.Routers is
    Invalid_Pattern : exception;
 
    --  Raises Invalid_Pattern for a pattern that does not start with '/', has an empty or repeated name, more
-   --  than Requests.Max_Parameters names, or a '*' segment that is not last; Program_Error for a streamed body
+   --  than Requests.MAX_PARAMETERS names, or a '*' segment that is not last; Program_Error for a streamed body
    --  on the reactor.
    procedure Add
      (This    : in out Router;

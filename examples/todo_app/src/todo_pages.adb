@@ -103,7 +103,7 @@ package body Todo_Pages is
    begin
       Bind_Todos (Data, Worker_Database (Request), Filter_Of (Request));
       Set (Data, "oob", True);
-      Sparrow.Http.Responses.Begin_Content (Response, OK, Text_Html);
+      Sparrow.Http.Responses.Begin_Content (Response, OK, TEXT_HTML);
       Render (Response, "list", Data);
       Render (Response, "footer", Data);
    end Send_List;
@@ -113,7 +113,7 @@ package body Todo_Pages is
       Ours : constant Boolean := Sparrow.Http.Requests.Header (Request, "X-Requested-With") = "htmx";
    begin
       if not Ours then
-         Sparrow.Http.Responses.Fail (Response, Forbidden);
+         Sparrow.Http.Responses.Fail (Response, FORBIDDEN);
       end if;
       return Ours;
    end From_Our_Page;
@@ -139,7 +139,7 @@ package body Todo_Pages is
       Data : Binding_Set;
    begin
       Bind_Todos (Data, Worker_Database (Request), Filter_Of (Request));
-      Sparrow.Http.Responses.Begin_Content (Response, OK, Text_Html);
+      Sparrow.Http.Responses.Begin_Content (Response, OK, TEXT_HTML);
       Render (Response, "page", Data);
    end Home;
 
@@ -154,7 +154,7 @@ package body Todo_Pages is
       if not From_Our_Page (Request, Response) then
          return;
       elsif Title'Length not in 1 .. 200 then
-         Sparrow.Http.Responses.Send (Response, Unprocessable_Content, "A title is 1 to 200 bytes of text.");
+         Sparrow.Http.Responses.Send (Response, UNPROCESSABLE_CONTENT, "A title is 1 to 200 bytes of text.");
          return;
       end if;
       Prepare (Worker_Database (Request), Insert, "INSERT INTO todos (title) VALUES (?1)");

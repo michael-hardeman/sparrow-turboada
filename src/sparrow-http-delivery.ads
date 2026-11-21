@@ -39,7 +39,7 @@ package Sparrow.Http.Delivery is
       Slot       : Positive := 1;
       Generation : Natural := 0;          --  of the connection when the job left; a different one means it closed
       Stream     : Natural := 0;          --  the HTTP/2 stream it is for; 0: the connection itself
-      Trace      : Trace_Context := No_Trace;   --  Handle_Request, Socket_Message: the request's, for its logs
+      Trace      : Trace_Context := NO_TRACE;   --  Handle_Request, Socket_Message: the request's, for its logs
       Next       : Job_Access;
    end record;
 

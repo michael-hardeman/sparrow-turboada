@@ -44,7 +44,7 @@ package body Sparrow.Http.Routers is
 
    procedure Check_Pattern (Pattern : Str) is
       use Route_Patterns;
-      Found : constant Problem := (if Pattern'Last > Max_Index then No_Leading_Slash else Check (Pattern));
+      Found : constant Problem := (if Pattern'Last > MAX_INDEX then No_Leading_Slash else Check (Pattern));
    begin
       case Found is
          when None =>
@@ -126,7 +126,7 @@ package body Sparrow.Http.Routers is
       Path : constant Str := Requests.Path (Request);
       Verb : constant Method := Requests.Verb (Request);
    begin
-      if Path'First < 1 or else Path'Last > Route_Patterns.Max_Index then
+      if Path'First < 1 or else Path'Last > Route_Patterns.MAX_INDEX then
          Result := (Action => This.Fallback, Run => This.Fallback_Run, Path_Matched => False, Index => 0,
                     Body_Mode => Buffered);
          return;

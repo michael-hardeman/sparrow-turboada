@@ -8,7 +8,7 @@
 --        End_Array (W, Page);
 --     End_Object (W, Page);        -->  {"id":42,"tags":["ada"]}
 --
---  SPARK. Total: a call that does not fit the structure (a Key outside an object, nesting past Max_Depth, an
+--  SPARK. Total: a call that does not fit the structure (a Key outside an object, nesting past MAX_DEPTH, an
 --  End without its Begin) writes nothing and clears Well_Formed. Strings are escaped.
 with Sparrow.Buffers; use Sparrow.Buffers;
 
@@ -50,7 +50,7 @@ package Sparrow.Json.Writers is
 
 private
 
-   type Depth is range 0 .. Max_Depth;
+   type Depth is range 0 .. MAX_DEPTH;
 
    type Level is record
       In_Object : Boolean := False;

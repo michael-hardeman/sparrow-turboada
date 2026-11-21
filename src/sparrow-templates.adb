@@ -484,7 +484,7 @@ package body Sparrow.Templates is
       Into := null;
       Read := False;
       Size := OS.Size (Path);
-      if Size > Long (Buffers.Max_Capacity) then
+      if Size > Long (Buffers.MAX_CAPACITY) then
          return;
       end if;
       Into := new Str (1 .. Natural (Size));

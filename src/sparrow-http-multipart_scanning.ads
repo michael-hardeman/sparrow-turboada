@@ -9,20 +9,20 @@ with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Multipart_Scanning is
 
    --  The largest index the scanner accepts, leaving room to step past the end.
-   Max_Index : constant Positive := Positive'Last - 8;
+   MAX_INDEX : constant Positive := Positive'Last - 8;
 
    --  Where Pattern first starts in Text, or 0.
    function Find (Text, Pattern : Str) return Natural;
 
    --  Where the value of parameter Key (lower case; matched without regard to case) lies in a header value like
    --  form-data; name="a"; filename="b". A quoted value runs to the closing quote (browsers escape quotes in
-   --  names as %22); a bare one to the next ';', without spaces at either end. Empty when there is none.
+   --  names as %22); a bare one to the next ';', without spaces at either end. EMPTY when there is none.
    function Parameter (Value, Key : Str) return Span;
 
    --  What a part's header lines say: its Content-Disposition name and file name (only its last path segment:
-   --  old browsers send whole Windows paths), and its Content-Type. Each is Empty when absent.
+   --  old browsers send whole Windows paths), and its Content-Type. Each is EMPTY when absent.
    type Part_Head is record
-      Name, File_Name, Kind : Span := Empty;
+      Name, File_Name, Kind : Span := EMPTY;
    end record;
 
    --  Head: the part's header lines, CRLF between them, without the blank line after them.
@@ -32,8 +32,8 @@ package Sparrow.Http.Multipart_Scanning is
 
    type Step is record
       Kind    : Step_Kind := Malformed;
-      Head    : Span := Empty;   --  Part_Found: the part's header lines, for Read_Head
-      Content : Span := Empty;   --  Part_Found: its content
+      Head    : Span := EMPTY;   --  Part_Found: the part's header lines, for Read_Head
+      Content : Span := EMPTY;   --  Part_Found: its content
       Next    : Positive := 1;   --  Part_Found: where the next delimiter's Marker starts
    end record;
 

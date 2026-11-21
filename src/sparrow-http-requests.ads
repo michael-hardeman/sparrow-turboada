@@ -41,7 +41,7 @@ package Sparrow.Http.Requests is
    function Json_Nodes (This : Request) return Json.Node_Index;
    function Json_Text  (This : Request) return Positive;
    procedure Parse_Json
-     (This : Request; Into : in out Json.Document; Options : Json.Parse_Options := Json.Default_Options);
+     (This : Request; Into : in out Json.Document; Options : Json.Parse_Options := Json.DEFAULT_OPTIONS);
 
    --  What a route pattern's ":name" (or "*name") matched, percent-decoded.
    function Parameter (This : Request; Name : Str) return Str;
@@ -70,7 +70,7 @@ package Sparrow.Http.Requests is
 
    --  Where and when the handler runs (Sparrow.Http.Call_Context), and its parts.
    function Context (This : Request) return Call_Context;
-   function Worker (This : Request) return Worker_Count;            --  Reactor_Task, or the worker's number
+   function Worker (This : Request) return Worker_Count;            --  REACTOR_TASK, or the worker's number
    function Now (This : Request) return Sparrow.Times.Unix_Seconds;  --  read once, as the request arrived
    function Connection (This : Request) return Connection_Id;       --  to send to later: Sparrow.Http.Streams
    function Trace (This : Request) return Trace_Context;            --  see Sparrow.Http.Log
@@ -84,7 +84,7 @@ package Sparrow.Http.Requests is
 
    procedure Set_Context (This : in out Request; To : Call_Context);
 
-   Max_Parameters : constant := 8;
+   MAX_PARAMETERS : constant := 8;
 
    --  Make This the request whose bytes are Bytes (head and body): This takes the buffer, Bytes is left empty.
    --  Valid is False when Bytes does not hold exactly one complete request; a chunked one comes decoded,
@@ -99,7 +99,7 @@ package Sparrow.Http.Requests is
 
    --  Mark a request without a body as one whose (empty) body is streamed.
    procedure Set_Streamed (This : in out Request);
-   --  Record a path capture; ignored past Max_Parameters or for a name longer than 32.
+   --  Record a path capture; ignored past MAX_PARAMETERS or for a name longer than 32.
    procedure Add_Parameter (This : in out Request; Name : Str; Value : Span);
 
    --  Where Path starts in the request's bytes (spans given to Add_Parameter are positions there).
@@ -120,13 +120,13 @@ private
       Value       : Span;                     --  inside Bytes, still encoded
    end record;
 
-   type Captured_List is array (1 .. Max_Parameters) of Captured;
+   type Captured_List is array (1 .. MAX_PARAMETERS) of Captured;
 
    type Request is limited record
       Bytes           : Buffer;
       Head            : Parser.Request_Head;  --  Complete once loaded
       Parameters      : Captured_List;
-      Parameter_Total : Natural range 0 .. Max_Parameters := 0;
+      Parameter_Total : Natural range 0 .. MAX_PARAMETERS := 0;
       Called          : Call_Context;
       Streamed        : Boolean := False;
       Client          : Str (1 .. 45) := (others => ' ');

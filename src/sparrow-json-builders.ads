@@ -1,57 +1,49 @@
---  A JSON writer bound to the buffer it writes into, so calls name only what they write:
---
---     Responses.Begin_Content (Response, OK, Application_Json);
---     declare
---        Json : Builders.Builder (Response.Content'Access);
---     begin
---        Json.Begin_Object;
---        Json.Member ("id", 42);
---        Json.Member ("title", Title);
---        Json.Key ("tags");
---        Json.Begin_Array;
---        ...
---     end;
---
---  The same rules as Sparrow.Json.Writers, which it wraps: a call that does not fit the structure writes
---  nothing and clears Well_Formed. Writers stays for proved code; this is a thin layer over it.
-with Sparrow.Buffers; use Sparrow.Buffers;
-with Sparrow.Strings; use Sparrow.Strings;
+with Sparrow.Buffers;      use Sparrow.Buffers;
 with Sparrow.Json.Writers;
+with Sparrow.Strings;      use Sparrow.Strings;
 
 package Sparrow.Json.Builders is
 
-   type Builder (Into : not null access Buffer) is limited private;
+  type Builder (Into : not null access Buffer) is limited private;
 
-   function Well_Formed (This : Builder) return Boolean;
-   function Complete (This : Builder) return Boolean;   --  one whole value written
+  function Well_Formed (This : Builder) return Boolean;
+  function Complete    (This : Builder) return Boolean;
 
-   procedure Begin_Object (This : in out Builder);
-   procedure End_Object (This : in out Builder);
-   procedure Begin_Array (This : in out Builder);
-   procedure End_Array (This : in out Builder);
+  ---------------
+  -- Structure --
+  ---------------
 
-   procedure Key (This : in out Builder; Name : Str_UTF8);
+  procedure Begin_Object (This : in out Builder);
+  procedure End_Object   (This : in out Builder);
+  procedure Begin_Array  (This : in out Builder);
+  procedure End_Array    (This : in out Builder);
+  procedure Key          (This : in out Builder; Name : Str_UTF8);
 
-   procedure Value (This : in out Builder; Text : Str_UTF8);
-   procedure Value (This : in out Builder; Number : Long);
-   procedure Value (This : in out Builder; Number : Long_Float);   --  null when not finite
-   procedure Value (This : in out Builder; Flag : Boolean);
-   procedure Null_Value (This : in out Builder);
+  ------------
+  -- Values --
+  ------------
 
-   --  Already-encoded JSON, written as it is (for example a stored document).
-   procedure Raw_Value (This : in out Builder; Fragment : Str_UTF8);
+  procedure Value      (This : in out Builder; Text : Str_UTF8);
+  procedure Value      (This : in out Builder; Number : Long);
+  procedure Value      (This : in out Builder; Number : Long_Float);
+  procedure Value      (This : in out Builder; Flag : Boolean);
+  procedure Null_Value (This : in out Builder);
+  procedure Raw_Value  (This : in out Builder; Fragment : Str_UTF8);
 
-   --  Key then Value, inside an object.
-   procedure Member (This : in out Builder; Name : Str_UTF8; Text : Str_UTF8);
-   procedure Member (This : in out Builder; Name : Str_UTF8; Number : Long);
-   procedure Member (This : in out Builder; Name : Str_UTF8; Number : Long_Float);
-   procedure Member (This : in out Builder; Name : Str_UTF8; Flag : Boolean);
-   procedure Null_Member (This : in out Builder; Name : Str_UTF8);
+  -------------
+  -- Members --
+  -------------
+
+  procedure Member      (This : in out Builder; Name : Str_UTF8; Text : Str_UTF8);
+  procedure Member      (This : in out Builder; Name : Str_UTF8; Number : Long);
+  procedure Member      (This : in out Builder; Name : Str_UTF8; Number : Long_Float);
+  procedure Member      (This : in out Builder; Name : Str_UTF8; Flag : Boolean);
+  procedure Null_Member (This : in out Builder; Name : Str_UTF8);
 
 private
 
-   type Builder (Into : not null access Buffer) is limited record
+  type Builder (Into : not null access Buffer) is limited record
       State : Writers.Writer;
-   end record;
+    end record;
 
-end Sparrow.Json.Builders;
+end;

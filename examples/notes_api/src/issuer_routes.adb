@@ -31,7 +31,7 @@ package body Issuer_Routes is
    procedure Key_Set (Request : Http_Request; Response : in out Http_Response) is
       Json : Builder (Response.Content'Access);
    begin
-      Sparrow.Http.Responses.Begin_Content (Response, OK, Application_Json);
+      Sparrow.Http.Responses.Begin_Content (Response, OK, APPLICATION_JSON);
       Sparrow.Http.Responses.Set_Header (Response, "Cache-Control", "max-age=300");
       Begin_Object (Json);
       Key (Json, "keys");
@@ -58,7 +58,7 @@ package body Issuer_Routes is
    begin
       Sparrow.Http.Requests.Parse_Json (Request, Fields);
       if not Is_Valid (Fields) or else Problem (Fields, Token_Rules) /= "" then
-         Sparrow.Http.Responses.Send (Response, Bad_Request, "send {""user"": ""a name""}");
+         Sparrow.Http.Responses.Send (Response, BAD_REQUEST, "send {""user"": ""a name""}");
          return;
       end if;
       declare
@@ -72,7 +72,7 @@ package body Issuer_Routes is
          Member (Writer, "exp", Now + Lifetime);
          End_Object (Writer);
       end;
-      Sparrow.Http.Responses.Begin_Content (Response, OK, Application_Json);
+      Sparrow.Http.Responses.Begin_Content (Response, OK, APPLICATION_JSON);
       Begin_Object (Json);
       Member (Json, "token", Str_UTF8 (Sparrow.Jwt.Key_Sets.Sign
                                            (Sparrow.Crypto.Public_Keys.Ed25519_Private (Seed), Key_Id,
