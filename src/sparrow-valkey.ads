@@ -1,172 +1,102 @@
---  A client of Valkey (and of Redis, which speaks the same protocol): a cache, counters, short-lived keys, and a
---  place to keep sessions that several servers share (Sparrow.Valkey.Sessions).
---
---     Cache : Valkey.Connection;
---     ...
---     Valkey.Connect (Cache, Valkey.Server_At (Environment ("VALKEY_URL")));
---     Valkey.Set (Cache, "greeting", "hello", Lifetime => 60);
---     ... Valkey.Get (Cache, "greeting") ...
---
---  A connection belongs to one task and is blocking: give each worker its own (see
---  Sparrow.Http.Servers.Worker_Hooks), and never use one on a reactor.
---
---  The helpers (Get, Set, ...) cover the everyday commands and raise Command_Error when the server refuses one.
---  Any other command is built with Start and Add, and its reply read with Read_Reply; commands started before a
---  Read_Reply go out together, and their replies come back in order (a pipeline):
---
---     Valkey.Start (Cache, "HINCRBY"); Valkey.Add (Cache, "visits"); Valkey.Add (Cache, Page); Valkey.Add (Cache, 1);
---     Valkey.Read_Reply (Cache, Answer);
---     if Valkey.Kind (Answer) = Valkey.Number then ... Valkey.Number (Answer) ...
---
---  Connection_Error is raised when there is no answer: the host does not resolve, the connection, TLS or the
---  password fails, the time runs out or the server sends something that is not the protocol. The connection is
---  then closed; Connect it again to go on.
+with Ada.Finalization;
 with Sparrow.Buffers;
 with Sparrow.IO;
+with Sparrow.IO.Sockets;
+with Sparrow.Strings; use Sparrow.Strings;
 with Sparrow.Tls;
 with Sparrow.Valkey_Protocol;
-with Sparrow.Strings; use Sparrow.Strings;
-with Ada.Finalization;
-with Sparrow.IO.Sockets;
 
 package Sparrow.Valkey is
 
-   Connection_Error : exception;
-   Command_Error    : exception;   --  a helper's command was refused; the message is the server's
+  DEFAULT_PORT : constant := 6379;
 
-   --  Where the server is, and how to reach it.
-   type Server is private;
+  Connection_Error : exception;
+  Command_Error    : exception;
 
-   --  valkey://[[user]:password@]host[:port][/database], or valkeys:// for TLS (redis:// and rediss:// are
-   --  understood too). The port is 6379 unless given; user and password are percent-encoded. Trust_File is a PEM
-   --  file of root certificates for TLS ("" for the system's); Timeout bounds the connect and each reply, in
-   --  milliseconds. Constraint_Error for a URL of any other form.
-   function Server_At (Url : Str; Trust_File : Str := ""; Timeout : Positive := 5_000) return Server;
+  type Reply_Kind is (Status, Error, Number, Text, Nil, List);
+  type Server     is private;
+  type Reply      is private;
+  type Connection is limited private;
 
-   type Connection is limited private;
+  function Server_At (Url : Str; Trust_File : Str := ""; Timeout : Positive := 5_000) return Server;
 
-   function Is_Connected (This : Connection) return Boolean;
+  ----------------
+  -- Connection --
+  ----------------
 
-   --  Connect, sign in and select the database (or ask for a PING): Connection_Error when any of it fails, so a
-   --  server that is misconfigured or wants a password shows at once.
-   procedure Connect (This : in out Connection; Where : Server);
+  procedure Connect      (This : in out Connection; Where : Server);
+  procedure Close        (This : in out Connection);
+  function  Is_Connected (This : Connection) return Boolean;
+  function  Replies_Due  (This : Connection) return Natural;
+  function  Ready        (This : Connection) return Boolean is (Is_Connected (This) and then Replies_Due (This) = 0);
 
-   --  Close the connection (also done when This goes out of scope). Commands not yet read are dropped.
-   procedure Close (This : in out Connection);
+  --------------
+  -- Commands --
+  --------------
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  The everyday commands. Lifetimes are in seconds. Each waits for its reply, so none can run while replies
-   --  to commands built with Start are still due.
+  function  Get           (This : in out Connection; Key : Str; Default : Str := "")                          return Str;
+  function  Exists        (This : in out Connection; Key : Str)                                               return Boolean;
+  function  Increment     (This : in out Connection; Key : Str; By : Long := 1)                               return Long;
+  function  Increment     (This : in out Connection; Key : Str; By : Long := 1; Lifetime : Positive)          return Long;
+  function  Set_If_Absent (This : in out Connection; Key : Str; Value : Str; Lifetime : Natural := 0)         return Boolean;
+  function  Expire        (This : in out Connection; Key : Str; Lifetime : Positive)                          return Boolean;
+  procedure Set           (This : in out Connection; Key : Str; Value : Str; Lifetime : Natural := 0);
+  procedure Delete        (This : in out Connection; Key : Str);
 
-   function Replies_Due (This : Connection) return Natural;   --  commands sent or started, replies not yet read
-   function Ready (This : Connection) return Boolean is (Is_Connected (This) and then Replies_Due (This) = 0);
+  ------------------
+  -- Any Commands --
+  ------------------
 
-   --  The value of Key, or Default when there is none.
-   function Get (This : in out Connection; Key : Str; Default : Str := "") return Str;
-
-   --  Keep Value under Key: for Lifetime seconds, or until deleted when Lifetime is 0.
-   procedure Set (This : in out Connection; Key : Str; Value : Str; Lifetime : Natural := 0);
-
-   procedure Delete (This : in out Connection; Key : Str);
-
-   function Exists (This : in out Connection; Key : Str) return Boolean;
-
-   --  Add By to the number under Key (0 when there is none) and return the sum: a counter.
-   function Increment (This : in out Connection; Key : Str; By : Long := 1) return Long;
-
-   --  Increment, and give Key a lifetime of Lifetime seconds when it has none, both at once: a counter for a
-   --  window that starts at its first increment ("1000 calls an hour", failed logins in the last 15 minutes).
-   function Increment
-     (This : in out Connection; Key : Str; By : Long := 1; Lifetime : Positive)
-      return Long;
-
-   --  Keep Value under Key only when Key does not exist; True when it did not and now holds Value. Run once
-   --  (an idempotency key, a webhook already seen) or a short lock (Value: a token naming the holder).
-   function Set_If_Absent
-     (This : in out Connection; Key : Str; Value : Str; Lifetime : Natural := 0) return Boolean;
-
-   --  End Key after Lifetime seconds; False when there is no Key.
-   function Expire (This : in out Connection; Key : Str; Lifetime : Positive) return Boolean;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  Any command.
-
-   --  Begin a command named Name ("HSET", "LPUSH", ...); Add gives its arguments, in order.
-   procedure Start (This : in out Connection; Name : Str);
-
-   procedure Add (This : in out Connection; Argument : Str);
-   procedure Add (This : in out Connection; Argument : Long);
-
-   --  Send the commands started so far without waiting for their replies (Read_Reply sends them too).
-   procedure Flush (This : in out Connection);
-
-   type Reply is private;
-
-   --  The reply to the oldest command not yet read, after sending any started ones. It can be read until the
-   --  next Read_Reply. A command the server refuses is not an exception but an Error reply.
-   procedure Read_Reply (This : in out Connection; Answer : in out Reply);
-
-   type Reply_Kind is
-     (Status,    --  a short answer such as OK
-      Error,     --  the command was refused: Text says why
-      Number,
-      Text,      --  a string, of any bytes
-      Nil,       --  no value (a key that does not exist)
-      List);     --  Count replies, each read with Item
-
-   function Kind (Answer : Reply) return Reply_Kind;
-
-   function Text (This : Connection; Answer : Reply) return Str;
-
-   function Number (Answer : Reply) return Long;
-
-   function Count (Answer : Reply) return Natural;
-
-   function Item (This : Connection; Answer : Reply; Index : Positive) return Reply;
+  procedure Start      (This : in out Connection; Name : Str);
+  procedure Add        (This : in out Connection; Argument : Str);
+  procedure Add        (This : in out Connection; Argument : Long);
+  procedure Flush      (This : in out Connection);
+  procedure Read_Reply (This : in out Connection; Answer : in out Reply);
+  function  Kind       (Answer : Reply)                                     return Reply_Kind;
+  function  Text       (This : Connection; Answer : Reply)                  return Str;
+  function  Number     (Answer : Reply)                                     return Long;
+  function  Count      (Answer : Reply)                                     return Natural;
+  function  Item       (This : Connection; Answer : Reply; Index : Positive) return Reply;
 
 private
 
-   use Strings;
-
-   type Server is record
+  type Server is record
       Host       : Str_Unbound;
-      Port       : IO.Sockets.Port_Number := 6379;
+      Port       : IO.Sockets.Port_Number := DEFAULT_PORT;
       User       : Str_Unbound;
       Password   : Str_Unbound;
-      Database   : Natural := 0;
-      Use_Tls    : Boolean := False;
+      Database   : Natural                := 0;
+      Use_Tls    : Boolean                := False;
       Trust_File : Str_Unbound;
-      Timeout    : Positive := 5_000;
-   end record;
+      Timeout    : Positive               := 5_000;
+    end record;
 
-   type Reply is record
+  type Reply is record
       Kind : Reply_Kind := Nil;
-      Item : Valkey_Protocol.Element;   --  in the connection's input
-   end record;
+      Item : Valkey_Protocol.Element;
+    end record;
 
-   type Connection is new Ada.Finalization.Limited_Controlled with record
+  type Connection is new Ada.Finalization.Limited_Controlled with record
       Socket       : IO.Descriptor := IO.NO_DESCRIPTOR;
-      Use_Tls      : Boolean := False;
+      Use_Tls      : Boolean       := False;
       Context      : Tls.Context;
       Session      : Tls.Session;
-      Name         : Str_Unbound;          --  host:port, for messages
-      Output       : Buffers.Buffer;            --  commands to send
-      Arguments    : Buffers.Buffer;            --  the arguments of the command being built
-      Argument_Sum : Natural := 0;
-      Building     : Boolean := False;          --  a command is started and not yet in Output
-      Sent         : Natural := 0;              --  commands in Output, or sent, whose replies are due
-      Input        : Buffers.Buffer;            --  received bytes
-      Taken        : Natural := 0;              --  bytes of Input already read as replies
-   end record;
+      Name         : Str_Unbound;
+      Output       : Buffers.Buffer;
+      Arguments    : Buffers.Buffer;
+      Argument_Sum : Natural       := 0;
+      Building     : Boolean       := False;
+      Sent         : Natural       := 0;
+      Input        : Buffers.Buffer;
+      Taken        : Natural       := 0;
+    end record;
 
-   procedure Finalize (This : in out Connection);
+  procedure Finalize (This : in out Connection);
 
-   function Is_Connected (This : Connection) return Boolean is (IO."/=" (This.Socket, IO.NO_DESCRIPTOR));
+  function Is_Connected (This : Connection) return Boolean    is (IO."/=" (This.Socket, IO.NO_DESCRIPTOR));
+  function Replies_Due  (This : Connection) return Natural    is (This.Sent + (if This.Building then 1 else 0));
+  function Kind         (Answer : Reply)    return Reply_Kind is (Answer.Kind);
+  function Number       (Answer : Reply)    return Long       is (Answer.Item.Number);
+  function Count        (Answer : Reply)    return Natural    is (Natural (Answer.Item.Number));
 
-   function Replies_Due (This : Connection) return Natural is (This.Sent + (if This.Building then 1 else 0));
-
-   function Kind (Answer : Reply) return Reply_Kind is (Answer.Kind);
-   function Number (Answer : Reply) return Long is (Answer.Item.Number);
-   function Count (Answer : Reply) return Natural is (Natural (Answer.Item.Number));
-
-end Sparrow.Valkey;
+end;

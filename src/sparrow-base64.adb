@@ -63,11 +63,13 @@ package body Sparrow.Base64 is
       return Length;
     end;
 
-  procedure Decode (Text  : Str;
-                    Data  : in out Str;
-                    Last  : in out Natural;
-                    Valid : in out Boolean;
-                    Using : Alphabet := Standard) is
+  procedure Decode
+   (Text  : Str;
+    Data  : in out Str;
+    Last  : in out Natural;
+    Valid : in out Boolean;
+    Using : Alphabet := Standard)
+  is
     TABLE   : Value_Table renames VALUES (Using);
     LENGTH  : constant Natural := Unpadded_Length (Text);
     Pending : Natural          := 0;

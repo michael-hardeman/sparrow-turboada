@@ -392,7 +392,7 @@ package body Sparrow.Http.Http_2 is
       Free (Lines);
       Free (Cookies);
       Too_Large := Item.Head.Overflowed or else Item.Head.Length > This.Limits.Max_Head_Length
-                   or else Line_Count >= Parser.Max_Headers;
+                   or else Line_Count >= Parser.MAX_HEADERS;
    end Build_Head;
 
    --  A whole header block has arrived for Block_Stream: decode it, then act on it.

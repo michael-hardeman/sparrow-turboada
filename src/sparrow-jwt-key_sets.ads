@@ -1,74 +1,44 @@
---  Tokens signed with a public key: RS256, ES256 and EdDSA, the algorithms identity providers and other services
---  sign with. The keys come as a JWKS (the JSON an identity provider publishes at its jwks_uri), or one by one.
---
---     Keys : constant Key_Sets.Key_Set := Key_Sets.Parse_Jwks (Client.Content (Answer));
---     ...
---     Key_Sets.Verify (Keys, Token, Now, Claims, Valid);
---
---  A token names its key (kid) and algorithm (alg) in its header. Verify takes the key of that name only, and
---  only when the algorithm is the one that key is for: an RSA key never checks an HS256 or ES256 signature, so a
---  token cannot choose a weaker check than its key (the "algorithm confusion" attacks). The time claims are
---  then checked as Sparrow.Jwt.Verify checks them.
-with Sparrow.Crypto.Public_Keys; use Sparrow.Crypto.Public_Keys;
-with Sparrow.Strings; use Sparrow.Strings;
 with Ada.Containers.Vectors;
+with Sparrow.Crypto.Public_Keys; use Sparrow.Crypto.Public_Keys;
+with Sparrow.Strings;            use Sparrow.Strings;
 
 package Sparrow.Jwt.Key_Sets is
 
-   Max_Signed_Token_Length : constant := 16_384;   --  RSA signatures and identity claims make tokens long
+  MAX_SIGNED_TOKEN_LENGTH : constant := 16_384;
 
-   type Key_Set is private;
+  type Key_Set is private;
 
-   Empty_Set : constant Key_Set;
+  EMPTY_SET : constant Key_Set;
 
-   --  The keys of a JWKS that sign: RSA (2048 bits or more), EC P-256 and OKP Ed25519 keys, unless marked
-   --  "use": "enc". Others (encryption keys, shared secrets, unknown kinds, weak or malformed keys) are left out,
-   --  and an unreadable document gives Empty_Set.
-   function Parse_Jwks (Text : Str) return Key_Set;
+  function  Parse_Jwks   (Text : Str)                                        return Key_Set;
+  procedure Add          (Set : in out Key_Set; Key_Id : Str; Key : Public_Key);
+  function  Count        (Set : Key_Set)                                     return Natural;
+  function  Has_Key      (Set : Key_Set; Key_Id : Str)                       return Boolean;
+  function  Key_Id_Of    (Token : Str)                                       return Str;
+  function  Sign         (Key : Private_Key; Key_Id : Str; Claims : Str_UTF8) return Str;
+  function  Algorithm_Of (Kind : Key_Kind)                                   return Str;
 
-   --  Add Key under Key_Id ("" for a key that tokens do not name: then it must be the set's only key).
-   procedure Add (Set : in out Key_Set; Key_Id : Str; Key : Public_Key);
-
-   function Count (Set : Key_Set) return Natural;
-   function Has_Key (Set : Key_Set; Key_Id : Str) return Boolean;
-
-   --  The kid of Token's header, before anything is checked ("" when it has none): to tell a key the set does
-   --  not have yet (fetch the JWKS again) from a bad token.
-   function Key_Id_Of (Token : Str) return Str;
-
-   --  Valid when Token is signed by its key in Keys with that key's algorithm, exp (required unless
-   --  Require_Expiry is False) is after Now and nbf, if any, is not after Now. Claims then holds the payload.
-   procedure Verify
-     (Keys           : Key_Set;
-      Token          : Str;
-      Now            : Unix_Seconds;
-      Claims         : in out Json.Document;
-      Valid          : in out Boolean;
-      Require_Expiry : Boolean := True);
-
-   --  A token carrying Claims (a JSON object's text), signed with Key, naming Key_Id in its header: for others
-   --  to verify with the public key alone.
-   function Sign (Key : Private_Key; Key_Id : Str; Claims : Str_UTF8) return Str;
-
-   --  The algorithm a key of Kind signs with: "RS256", "ES256" or "EdDSA".
-   function Algorithm_Of (Kind : Key_Kind) return Str;
+  procedure Verify (Keys           : Key_Set;
+                    Token          : Str;
+                    Now            : Unix_Seconds;
+                    Claims         : in out Json.Document;
+                    Valid          : in out Boolean;
+                    Require_Expiry : Boolean := True);
 
 private
 
-   use Strings;
-
-   type Entry_Of_Set is record
+  type Entry_Of_Set is record
       Key_Id    : Str_Unbound;
-      Algorithm : Str_Unbound;   --  "" when the JWK did not say
+      Algorithm : Str_Unbound;
       Key       : Public_Key;
-   end record;
+    end record;
 
-   package Entry_Vectors is new Ada.Containers.Vectors (Positive, Entry_Of_Set);
+  package Entry_Vectors is new Ada.Containers.Vectors (Positive, Entry_Of_Set);
 
-   type Key_Set is record
+  type Key_Set is record
       Entries : Entry_Vectors.Vector;
-   end record;
+    end record;
 
-   Empty_Set : constant Key_Set := (Entries => Entry_Vectors.Empty_Vector);
+  EMPTY_SET : constant Key_Set := (Entries => Entry_Vectors.Empty_Vector);
 
-end Sparrow.Jwt.Key_Sets;
+end;

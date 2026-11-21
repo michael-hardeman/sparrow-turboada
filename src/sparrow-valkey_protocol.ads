@@ -1,50 +1,47 @@
---  RESP2, the protocol of Valkey (and Redis): a command is an array of bulk strings, and a reply is scanned for
---  completeness before it is read, element by element.
---
---  SPARK: no reply, however malformed or cut short, makes Scan or Element_At raise or read outside it.
-with Sparrow.Buffers; use Sparrow.Buffers;
+with Sparrow.Buffers;  use Sparrow.Buffers;
 with Sparrow.Encoding; use Sparrow.Encoding;
+with Sparrow.Strings;  use Sparrow.Strings;
 
-with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Valkey_Protocol is
 
-   Max_Elements    : constant := 1_000_000;          --  in one reply, nested arrays' included
-   Max_Bulk_Length : constant := 512 * 1_048_576;    --  Valkey's own limit for one string
+  MAX_ELEMENTS    : constant := 1_000_000;
+  MAX_BULK_LENGTH : constant := 512 * 1_048_576;
 
-   type Element_Kind is
-     (Simple_Text,     --  +OK
-      Error_Text,      --  -ERR ...
-      Whole_Number,    --  :42
-      Bulk_Text,       --  $5 hello
-      Nil,             --  $-1 (or *-1): no value
-      List,            --  *3, then its elements
-      Incomplete,      --  more bytes are needed
-      Malformed);
+  --------------
+  -- Elements --
+  --------------
 
-   type Element is record
+  type Element_Kind is (Simple_Text, Error_Text, Whole_Number, Bulk_Text, Nil, List, Incomplete, Malformed);
+
+  type Element is record
       Kind   : Element_Kind := Incomplete;
-      Text   : Span;                        --  Simple_Text, Error_Text, Bulk_Text
-      Number : Long := 0;      --  Whole_Number; the element count of a List
-      Next   : Positive := 1;               --  where the next element starts (a List's first element)
-   end record;
+      Text   : Span;
+      Number : Long         := 0;
+      Next   : Positive     := 1;
+    end record;
 
-   --  The element at Position: its kind and where it ends. Complete elements end inside Data.
-   function Element_At (Data : Str; Position : Positive) return Element;
+  function Element_At (Data : Str; Position : Positive) return Element;
 
-   type Scan_Outcome is (Complete, Waiting, Refused);
+  ----------
+  -- Scan --
+  ----------
 
-   type Scan_Result (Outcome : Scan_Outcome := Waiting) is record
+  type Scan_Outcome is (Complete, Waiting, Refused);
+
+  type Scan_Result (Outcome : Scan_Outcome := Waiting) is record
       case Outcome is
-         when Complete => Length : Positive;   --  the reply's bytes, from Data'First
-         when others   => null;
+        when Complete => Length : Positive;
+        when others   => null;
       end case;
-   end record;
+    end record;
 
-   --  Whether Data starts with a whole reply (nested arrays and all), and how long it is.
-   function Scan (Data : Str) return Scan_Result;
+  function Scan (Data : Str) return Scan_Result;
 
-   --  A command: Header (the argument count), then each argument.
-   function Header (Count : Positive) return Str;
-   procedure Append_Argument (To : in out Buffer; Argument : Str);
+  --------------
+  -- Commands --
+  --------------
 
-end Sparrow.Valkey_Protocol;
+  function  Header          (Count : Positive) return Str;
+  procedure Append_Argument (To : in out Buffer; Argument : Str);
+
+end;

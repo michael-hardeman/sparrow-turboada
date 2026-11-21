@@ -9,6 +9,8 @@ project Sparrow is
   for Main        use ("hello.adb", "rest_service.adb", "static_site.adb", "todo_app.adb", "blob_game.adb",
                        "forum.adb", "file_drop.adb", "notes_api.adb", "token_issuer.adb");
 
+  for Create_Missing_Dirs use "True";
+
   package Compiler is
     for Default_Switches ("Ada") use ("-O2");
   end Compiler;

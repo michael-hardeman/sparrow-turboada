@@ -1,343 +1,227 @@
-with Sparrow.Base64; use Sparrow.Base64;
+with Sparrow.Base64;       use Sparrow.Base64;
 with Sparrow.Buffers;
-with Sparrow.Json.Writers;
 with Sparrow.Encoding;
+with Sparrow.Json.Writers;
+with Sparrow.Strings;      use Sparrow.Strings;
 
-with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Jwt is
 
-   use Sparrow.Json;
+  use Sparrow.Json;
 
-   Encoded_Header : constant Str := Encode ("{""alg"":""HS256"",""typ"":""JWT""}", Url_Safe);
+  ENCODED_HEADER : constant Str := Encode ("{""alg"":""HS256"",""typ"":""JWT""}", Url_Safe);
+  LIMIT          : constant     := 10 ** 15;
+  PRECISION      : constant     := 10 ** 17;
+  MAX_SCALE      : constant     := 100_000;
+  MAC_LENGTH     : constant     := 32;
+  MAC_ROOM       : constant     := 48;
 
-   ------------
-   -- To_Key --
-   ------------
-
-   function To_Key (Secret : Str) return Key is (Mac => Crypto.Macs.To_Hmac_Key (Crypto.Sha256, Secret));
-
-   ----------
-   -- Sign --
-   ----------
-
-   function Sign (Using : Key; Claims : Str_UTF8) return Str is
-      Signed : constant Str := Encoded_Header & "." & Encode (Str (Claims), Url_Safe);
-      Result : constant Str := Signed & "." & Encode (Crypto.Macs.Hmac (Using.Mac, Signed), Url_Safe);
-      subtype From_One is Str (1 .. Result'Length);
-   begin
-      return From_One (Result);
-   end Sign;
-
-   ------------------
-   -- Sign_Subject --
-   ------------------
-
-   function Sign_Subject
-     (Using : Key; Subject : Str_UTF8; Now : Unix_Seconds; Lifetime : Unix_Seconds) return Str
-   is
-      use Sparrow.Buffers;
-      Quoted       : Buffer;
-      Subject_Text : constant Str_UTF8 (1 .. Subject'Length) := Subject;
-   begin
-      Sparrow.Json.Writers.Append_String (Quoted, Subject_Text);
-      declare
-         --  Sound: a JSON string literal made from text, and ASCII around it.
-         Claims : constant Str_UTF8 := Str_UTF8
-           ("{""sub"":" & Content (Quoted)
-            & ",""iat"":" & Encoding.Decimal_Image (Long (Now))
-            & ",""exp"":" & Encoding.Decimal_Image (Long (Now) + Long (Lifetime)) & "}");
-      begin
-         Free (Quoted);
-         return Sign (Using, Claims);
-      end;
-   end Sign_Subject;
-
-   --  A JSON number as whole seconds, rounded down; magnitudes above Limit saturate.
-   type Seconds_Claim (Valid : Boolean := False) is record
+  type Seconds_Claim (Valid : Boolean := False) is record
       case Valid is
-         when True  => Seconds : Unix_Seconds;
-         when False => null;
+        when True  => Seconds : Unix_Seconds;
+        when False => null;
       end case;
-   end record;
+    end record;
 
-   Limit : constant := 10 ** 15;
+  NO_CLAIM : constant Seconds_Claim := (Valid => False);
 
-   ----------------
-   -- Seconds_Of --
-   ----------------
+  -------------
+  -- Signing --
+  -------------
 
-   function Seconds_Of (Text : Str) return Seconds_Claim is
-      Precision   : constant := 10 ** 17; --  significant digits kept: below this, one more fits
-      Max_Scale   : constant := 100_000;  --  far beyond what can change a saturated or zero result
-      Position    : Natural := 0;         --  offset of the next character
-      Negative    : Boolean := False;
-      Significand : Long := 0;
-      Scale       : Integer range -2 * Max_Scale .. 2 * Max_Scale := 0; --  value = significand * 10 ** scale
-      Exponent    : Natural := 0;
-      Inexact     : Boolean := False;     --  a non-zero digit was dropped
-      Seen        : Boolean := False;
-      Magnitude   : Long;
+  function To_Key (Secret : Str) return Key is (Mac => Crypto.Macs.To_Hmac_Key (Crypto.Sha256, Secret));
 
-      -------------
-      -- Next_Is --
-      -------------
+  function Sign (Using : Key; Claims : Str_UTF8) return Str is
+    (declare
+       SIGNED : constant Str := ENCODED_HEADER & "." & Encode (Str (Claims), Url_Safe);
+     begin
+       Slid (SIGNED & "." & Encode (Crypto.Macs.Hmac (Using.Mac, SIGNED), Url_Safe)));
 
-      function Next_Is (Symbols : Str) return Boolean is
-        (Position < Text'Length and then (for some Symbol of Symbols => Text (Text'First + Position) = Symbol));
+  function Sign_Subject (Using : Key; Subject : Str_UTF8; Now : Unix_Seconds; Lifetime : Unix_Seconds) return Str is
+    Quoted : Buffers.Buffer;
+    begin
+      Json.Writers.Append_String (Quoted, Str_UTF8 (Slid (Str (Subject))));
+      declare
+        CLAIMS : constant Str_UTF8 := Str_UTF8 ("{""sub"":" & Buffers.Content (Quoted)
+                                                & ",""iat"":" & Encoding.Decimal_Image (Long (Now))
+                                                & ",""exp"":" & Encoding.Decimal_Image (Long (Now) + Long (Lifetime)) & "}");
+      begin
+        Buffers.Free (Quoted);
+        return Sign (Using, CLAIMS);
+      end;
+    end;
 
-      -----------
-      -- Digit --
-      -----------
+  ----------
+  -- Time --
+  ----------
 
-      function Digit return Natural is (Char'Pos (Text (Text'First + Position)) - Char'Pos ('0'));
+  function Seconds_Of (Text : Str) return Seconds_Claim is
+    Position    : Natural := 0;
+    Negative    : Boolean := False;
+    Significand : Long    := 0;
+    Scale       : Integer range -2 * MAX_SCALE..2 * MAX_SCALE := 0;
+    Exponent    : Natural := 0;
+    Inexact     : Boolean := False;
+    Seen        : Boolean := False;
+    Magnitude   : Long;
 
-      --------------
-      -- Is_Digit --
-      --------------
+    function Next_Is  (Symbols : Str) return Boolean is
+      (Position < Text'Length and then (for some Symbol of Symbols => Text (Text'First + Position) = Symbol));
+    function Is_Digit return Boolean is (Position < Text'Length and then Text (Text'First + Position) in '0'..'9');
+    function Digit    return Natural is (Char'Pos (Text (Text'First + Position)) - Char'Pos ('0'));
 
-      function Is_Digit return Boolean is (Position < Text'Length and then Text (Text'First + Position) in '0' .. '9');
-   begin
-      if Next_Is ("-") then
-         Negative := True;
-         Position := Position + 1;
-      end if;
+    procedure Skip (Symbols : Str; Found : out Boolean) is
+      begin
+        Found := Next_Is (Symbols);
+        if Found then Position := Position + 1; end if;
+      end;
 
-      while Is_Digit loop   --  whole part
-         Seen := True;
-         if Significand < Precision then
-            Significand := Significand * 10 + Long (Digit);
-         else
-            Scale   := Integer'Min (Scale + 1, Max_Scale);
-            Inexact := Inexact or else Digit /= 0;
-         end if;
-         Position := Position + 1;
+    Below, Point, Raised : Boolean;
+    begin
+      Skip ("-", Negative);
+      while Is_Digit loop
+        Seen := True;
+        if Significand < PRECISION then
+          Significand := Significand * 10 + Long (Digit);
+        else
+          Scale   := Integer'Min (Scale + 1, MAX_SCALE);
+          Inexact := Inexact or else Digit /= 0;
+        end if;
+        Position := Position + 1;
       end loop;
-
-      if not Seen then
-         return (Valid => False);
+      if not Seen then return NO_CLAIM; end if;
+      Skip (".", Point);
+      if Point then
+        if not Is_Digit then return NO_CLAIM; end if;
+        while Is_Digit loop
+          if Significand < PRECISION and then Scale > -MAX_SCALE then
+            Significand := Significand * 10 + Long (Digit);
+            Scale       := Scale - 1;
+          else
+            Inexact := Inexact or else Digit /= 0;
+          end if;
+          Position := Position + 1;
+        end loop;
       end if;
-
-      if Next_Is (".") then   --  fraction
-         Position := Position + 1;
-         if not Is_Digit then
-            return (Valid => False);
-         end if;
-         while Is_Digit loop
-            if Significand < Precision and then Scale > -Max_Scale then
-               Significand := Significand * 10 + Long (Digit);
-               Scale       := Scale - 1;
-            else
-               Inexact := Inexact or else Digit /= 0;
-            end if;
-            Position := Position + 1;
-         end loop;
+      Skip ("eE", Raised);
+      if Raised then
+        Skip ("-", Below);
+        if not Below then Skip ("+", Raised); end if;
+        if not Is_Digit then return NO_CLAIM; end if;
+        while Is_Digit loop
+          Exponent := Integer'Min (Exponent * 10 + Digit, MAX_SCALE);
+          Position := Position + 1;
+        end loop;
+        Scale := (if Below then Scale - Exponent else Scale + Exponent);
       end if;
-
-      if Next_Is ("eE") then   --  exponent
-         Position := Position + 1;
-         declare
-            Below : constant Boolean := Next_Is ("-");
-         begin
-            if Below or else Next_Is ("+") then
-               Position := Position + 1;
-            end if;
-            if not Is_Digit then
-               return (Valid => False);
-            end if;
-            while Is_Digit loop
-               Exponent := Integer'Min (Exponent * 10 + Digit, Max_Scale);
-               Position := Position + 1;
-            end loop;
-            Scale := (if Below then Scale - Exponent else Scale + Exponent);
-         end;
-      end if;
-
-      if Position /= Text'Length then
-         return (Valid => False);
-      end if;
-
+      if Position /= Text'Length then return NO_CLAIM; end if;
       Magnitude := Significand;
       if Scale > 0 then
-         for Step in 1 .. Scale loop
-            exit when Magnitude = 0 or else Magnitude > Limit;
-            Magnitude := Magnitude * 10;
-         end loop;
+        for Step in 1..Scale loop
+          exit when Magnitude = 0 or else Magnitude > LIMIT;
+          Magnitude := Magnitude * 10;
+        end loop;
       else
-         for Step in 1 .. -Scale loop
-            exit when Magnitude = 0;
-            Inexact   := Inexact or else Magnitude mod 10 /= 0;
-            Magnitude := Magnitude / 10;
-         end loop;
+        for Step in 1..-Scale loop
+          exit when Magnitude = 0;
+          Inexact   := Inexact or else Magnitude mod 10 /= 0;
+          Magnitude := Magnitude / 10;
+        end loop;
       end if;
+      return (Valid   => True,
+              Seconds => (if    Magnitude >= LIMIT then (if Negative then -LIMIT else LIMIT)
+                          elsif Negative           then Unix_Seconds (-Magnitude - (if Inexact then 1 else 0))
+                          else                          Unix_Seconds (Magnitude)));
+    end;
 
-      if Magnitude >= Limit then
-         return (Valid => True, Seconds => (if Negative then -Limit else Limit));
-      elsif Negative then
-         return (Valid => True, Seconds => Unix_Seconds (-Magnitude - (if Inexact then 1 else 0)));
-      else
-         return (Valid => True, Seconds => Unix_Seconds (Magnitude));
-      end if;
-   end Seconds_Of;
+  ------------
+  -- Tokens --
+  ------------
 
-   ------------------
-   -- Check_Signed --
-   ------------------
+  function Dots_Of (Token : Str) return Dots is
+    (if Count (Token, ".") /= 2 then (others => 0)
+     else (declare
+             FIRST : constant Positive := Index (Token, '.');
+           begin
+             (First => FIRST, Second => Index (Token (FIRST + 1..Token'Last), '.'))));
 
-   procedure Check_Signed
-     (Token          : Str;
-      First_Dot      : Positive;
-      Second_Dot     : Positive;
-      Algorithm      : Str;
-      Now            : Unix_Seconds;
-      Claims         : in out Json.Document;
-      Valid          : in out Boolean;
-      Require_Expiry : Boolean)
-   is
-   begin
-      Valid := False;
-      declare
-         Segment : Str (1 .. Decoded_Length (Token'Length));
+  procedure Check_Signed (Token          : Str;
+                          First_Dot      : Positive;
+                          Second_Dot     : Positive;
+                          Algorithm      : Str;
+                          Now            : Unix_Seconds;
+                          Claims         : in out Json.Document;
+                          Valid          : in out Boolean;
+                          Require_Expiry : Boolean) is
+    Segment : Str (1..Decoded_Length (Token'Length));
 
-         --  Decode and parse one base64url segment into Claims.
-         procedure Parse_Segment (Encoded : Str; Parsed : in out Boolean) is
-            Last : Natural;
-         begin
-            Decode (Encoded, Segment, Last, Parsed, Url_Safe);
-            if Parsed then
-               Parse (Claims, Segment (1 .. Last), Parsed);
-            end if;
-         end Parse_Segment;
-
-         function Seconds (Name : Str_UTF8) return Seconds_Claim is
-           (if Kind_Of (Claims, Member (Claims, ROOT, Name)) = Number_Kind
-            then Seconds_Of (Str (Value (Claims, Member (Claims, ROOT, Name))))
-            else (Valid => False));
-
-         Parsed : Boolean;
+    procedure Parse_Segment (Encoded : Str; Parsed : in out Boolean) is
+      Last : Natural;
       begin
-         Parse_Segment (Token (Token'First .. First_Dot - 1), Parsed);
-         if not Parsed then
-            return;
-         end if;
-
-         declare
-            Algorithm_Node : constant Node_Count := Member (Claims, ROOT, "alg");
-         begin
-            if Kind_Of (Claims, Algorithm_Node) /= String_Kind
-              or else Str (Value (Claims, Algorithm_Node)) /= Algorithm
-            then
-               return;
-            end if;
-         end;
-
-         Parse_Segment (Token (First_Dot + 1 .. Second_Dot - 1), Parsed);
-         if not Parsed or else Kind_Of (Claims, ROOT) /= Object_Kind then
-            return;
-         end if;
-
-         if Member (Claims, ROOT, "exp") /= NO_NODE then
-            declare
-               Expires : constant Seconds_Claim := Seconds ("exp");
-            begin
-               if not Expires.Valid or else Expires.Seconds <= Now then
-                  return;
-               end if;
-            end;
-         elsif Require_Expiry then
-            return;
-         end if;
-
-         if Member (Claims, ROOT, "nbf") /= NO_NODE then
-            declare
-               Not_Before : constant Seconds_Claim := Seconds ("nbf");
-            begin
-               if not Not_Before.Valid or else Not_Before.Seconds > Now then
-                  return;
-               end if;
-            end;
-         end if;
-
-         Valid := True;
-      end;
-   end Check_Signed;
-
-   ------------
-   -- Verify --
-   ------------
-
-   procedure Verify
-     (Using          : Key;
-      Token          : Str;
-      Now            : Unix_Seconds;
-      Claims         : in out Json.Document;
-      Valid          : in out Boolean;
-      Require_Expiry : Boolean := True)
-   is
-      First_Dot, Second_Dot : Natural := 0;
-   begin
-      Valid := False;
-      if Token'Length > Max_Token_Length then
-         return;
-      end if;
-
-      for Position in Token'Range loop
-         if Token (Position) = '.' then
-            if First_Dot = 0 then
-               First_Dot := Position;
-            elsif Second_Dot = 0 then
-               Second_Dot := Position;
-            else
-               return;
-            end if;
-         end if;
-      end loop;
-
-      if Second_Dot = 0 then
-         return;
-      end if;
-
-      --  The signature first: nothing else in the token is trusted until it matches.
-      declare
-         Signature : Str (1 .. 48);
-         Last      : Natural;
-         Decoded   : Boolean;
-      begin
-         Decode (Token (Second_Dot + 1 .. Token'Last), Signature, Last, Decoded, Url_Safe);
-         if not Decoded or else Last /= 32
-           or else not Crypto.Constant_Time_Equal
-                         (Left  => Signature (Signature'First .. Signature'First + 31),
-                          Right => Crypto.Macs.Hmac (Using.Mac, Token (Token'First .. Second_Dot - 1)))
-         then
-            return;
-         end if;
+        Decode (Encoded, Segment, Last, Parsed, Url_Safe);
+        if Parsed then Parse (Claims, Segment (1..Last), Parsed); end if;
       end;
 
-      Check_Signed (Token, First_Dot, Second_Dot, "HS256", Now, Claims, Valid, Require_Expiry);
-   end Verify;
+    function Seconds (Name : Str_UTF8) return Seconds_Claim is
+      (if Kind_Of (Claims, Member (Claims, ROOT, Name)) = Number_Kind
+       then Seconds_Of (Str (Value (Claims, Member (Claims, ROOT, Name))))
+       else NO_CLAIM);
 
-   ------------------
-   -- Bearer_Token --
-   ------------------
+    function Present (Name : Str_UTF8) return Boolean is (Member (Claims, ROOT, Name) /= NO_NODE);
 
-   function Bearer_Token (Authorization : Str) return Str is
-      Space : Natural := 0;
-   begin
-      for Index in Authorization'Range loop
-         if Authorization (Index) = ' ' then
-            Space := Index;
-            exit;
-         end if;
-      end loop;
+    Parsed : Boolean;
+    begin
+      Valid := False;
+      Parse_Segment (Token (Token'First..First_Dot - 1), Parsed);
+      if not Parsed then return; end if;
+      declare
+        ALGORITHM_NODE : constant Node_Count := Member (Claims, ROOT, "alg");
+      begin
+        if Kind_Of (Claims, ALGORITHM_NODE) /= String_Kind or else Str (Value (Claims, ALGORITHM_NODE)) /= Algorithm then
+          return;
+        end if;
+      end;
+      Parse_Segment (Token (First_Dot + 1..Second_Dot - 1), Parsed);
+      if not Parsed or else Kind_Of (Claims, ROOT) /= Object_Kind then return; end if;
+      declare
+        EXPIRES    : constant Seconds_Claim := Seconds ("exp");
+        NOT_BEFORE : constant Seconds_Claim := Seconds ("nbf");
+      begin
+        Valid := (if Present ("exp") then EXPIRES.Valid and then EXPIRES.Seconds > Now else not Require_Expiry)
+                   and then (not Present ("nbf") or else (NOT_BEFORE.Valid and then NOT_BEFORE.Seconds <= Now));
+      end;
+    end;
 
-      if Space = 0
-        or else Space = Authorization'Last
-        or else not (Encoding.Equal_Ignoring_Case (Authorization (Authorization'First .. Space - 1), "Bearer")
-                     or else Encoding.Equal_Ignoring_Case (Authorization (Authorization'First .. Space - 1), "Token"))
+  procedure Verify (Using          : Key;
+                    Token          : Str;
+                    Now            : Unix_Seconds;
+                    Claims         : in out Json.Document;
+                    Valid          : in out Boolean;
+                    Require_Expiry : Boolean := True) is
+    MARKS     : constant Dots := Dots_Of (Token);
+    Signature : Str (1..MAC_ROOM);
+    Last      : Natural;
+    Decoded   : Boolean;
+    begin
+      Valid := False;
+      if Token'Length > MAX_TOKEN_LENGTH or else MARKS.Second = 0 then return; end if;
+      Decode (Token (MARKS.Second + 1..Token'Last), Signature, Last, Decoded, Url_Safe);
+      if Decoded and then Last = MAC_LENGTH
+        and then Crypto.Constant_Time_Equal (Left  => Signature (1..MAC_LENGTH),
+                                             Right => Crypto.Macs.Hmac (Using.Mac, Token (Token'First..MARKS.Second - 1)))
       then
-         return "";
+        Check_Signed (Token, MARKS.First, MARKS.Second, "HS256", Now, Claims, Valid, Require_Expiry);
       end if;
+    end;
 
-      return Authorization (Space + 1 .. Authorization'Last);
-   end Bearer_Token;
+  function Bearer_Token (Authorization : Str) return Str is
+    (declare
+       SPACE  : constant Natural := Index (Authorization, ' ');
+       SCHEME : Str renames Authorization (Authorization'First..(if SPACE = 0 then Authorization'Last else SPACE - 1));
+     begin
+       (if SPACE = 0 or else SPACE = Authorization'Last
+             or else not (Encoding.Equal_Ignoring_Case (SCHEME, "Bearer")
+                            or else Encoding.Equal_Ignoring_Case (SCHEME, "Token"))
+        then ""
+        else Str'(Authorization (SPACE + 1..Authorization'Last))));
 
-end Sparrow.Jwt;
+end;

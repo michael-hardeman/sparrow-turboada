@@ -1,4 +1,5 @@
 with Ada.Finalization;
+with Sparrow.Buffers;
 with Sparrow.Strings;  use Sparrow.Strings;
 
 package Sparrow.Json is
@@ -122,9 +123,9 @@ private
   type Document (Node_Capacity : Node_Index; Text_Capacity : Positive) is new Ada.Finalization.Limited_Controlled with record
       Nodes       : Node_Array_Access;
       Node_Total  : Node_Count := 0;
-      Text        : Str (1..Text_Capacity) := (others => ' ');
-      Text_Length : Natural := 0;
-      Parsed      : Boolean := False;
+      Text_Length : Natural    := 0;
+      Parsed      : Boolean    := False;
+      Text        : Buffers.Ptr_Str;
     end record;
 
   procedure Initialize (This : in out Document);

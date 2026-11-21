@@ -1,92 +1,56 @@
---  A response as a handler builds it: a status, extra headers, and the body in a Buffer.
---
---  Content is the seam to everything that renders: Sparrow.Json.Writers, Sparrow.Templates, or any other
---  engine that can append to a Sparrow.Buffers.Buffer. The server adds Content-Length, Date and Connection.
 with Sparrow.Buffers; use Sparrow.Buffers;
+with Sparrow.Strings; use Sparrow.Strings;
 with Sparrow.Times;
 
-with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Responses is
 
-   --  Whole: Content is the body. Stream: the head goes out now, Content as the first piece, and the connection
-   --  stays open for Sparrow.Http.Streams to send more. Upgrade: the connection becomes a WebSocket (set by
-   --  Sparrow.Http.Websockets).
-   type Response_Mode is (Whole, Stream, Upgrade);
+  type Response_Mode    is (Whole, Stream, Upgrade);
+  type Same_Site_Policy is (Strict, Lax, None);
 
-   type Response is record
-      Status    : Status_Code := OK;
-      Headers   : Buffer;                 --  whole header lines, each ending in CRLF; use Set_Header
-      Content   : aliased Buffer;         --  the body (aliased for a Json.Builders.Builder)
-      Close     : Boolean := False;       --  close the connection once this response is out
+  type Response is record
+      Status    : Status_Code   := OK;
+      Headers   : Buffer;
+      Content   : aliased Buffer;
+      Close     : Boolean       := False;
       Mode      : Response_Mode := Whole;
-      Heartbeat : Boolean := False;       --  Stream: send an empty event when quiet (event streams)
-      Endpoint  : Natural := 0;           --  Upgrade: which WebSocket endpoint
-   end record;
+      Heartbeat : Boolean       := False;
+      Endpoint  : Natural       := 0;
+    end record;
 
-   function Valid (This : Response) return Boolean is (Valid (This.Headers) and then Valid (This.Content));
+  function Valid (This : Response) return Boolean is (Valid (This.Headers) and then Valid (This.Content));
 
-   --  Add a header line. Dropped when Name or Value could not be one (a line break, an empty name).
-   procedure Set_Header (This : in out Response; Name, Value : Str);
+  -------------
+  -- Headers --
+  -------------
 
-   procedure Set_Content_Type (This : in out Response; Media_Type : Str);
+  procedure Set_Header       (This : in out Response; Name, Value : Str);
+  procedure Set_Content_Type (This : in out Response; Media_Type : Str);
+  procedure Remove_Header    (This : in out Response; Name : Str);
+  function  Header           (This : Response; Name : Str) return Str;
 
-   --  The value of the first header line named Name (in any case), without blanks at either end; "" if none.
-   function Header (This : Response; Name : Str) return Str;
+  procedure Set_Cookie (This      : in out Response;
+                        Name      : Str;
+                        Value     : Str;
+                        Max_Age   : Integer          := 0;
+                        Path      : Str              := "/";
+                        Http_Only : Boolean          := True;
+                        Secure    : Boolean          := True;
+                        Same_Site : Same_Site_Policy := Lax);
 
-   --  Every header line named Name (in any case) taken out.
-   procedure Remove_Header (This : in out Response; Name : Str);
+  ------------
+  -- Bodies --
+  ------------
 
-   type Same_Site_Policy is (Strict, Lax, None);
+  procedure Send          (This : in out Response; Status : Status_Code; Text : Str_UTF8;
+                           Media_Type : Str := TEXT_PLAIN);
+  procedure Send_Bytes    (This : in out Response; Status : Status_Code; Content : Str; Media_Type : Str);
+  procedure Begin_Content (This : in out Response; Status : Status_Code; Media_Type : Str);
+  procedure Begin_Stream  (This : in out Response; Media_Type : Str; Status : Status_Code := OK);
+  procedure Fail          (This : in out Response; Status : Status_Code);
+  procedure Redirect      (This : in out Response; Location : Str; Status : Status_Code := SEE_OTHER);
+  procedure Clear         (This : in out Response);
+  procedure Free          (This : in out Response);
 
-   --  Max_Age in seconds; 0 makes a session cookie, a negative one deletes the cookie.
-   procedure Set_Cookie
-     (This      : in out Response;
-      Name      : Str;
-      Value     : Str;
-      Max_Age   : Integer := 0;
-      Path      : Str := "/";
-      Http_Only : Boolean := True;
-      Secure    : Boolean := True;
-      Same_Site : Same_Site_Policy := Lax);
+  procedure Write_Head (This : Response; Into : in out Buffer; Now : Sparrow.Times.Unix_Seconds; Keep_Alive : Boolean);
 
-   --  Whole responses: the status, the content type and Text as the body, replacing any content so far.
-   procedure Send
-     (This       : in out Response;
-      Status     : Status_Code;
-      Text       : Str_UTF8;
-      Media_Type : Str := TEXT_PLAIN);
-
-   --  Start a body to write straight into This.Content (with a Json.Writers.Writer, a template's Render, or
-   --  Append): the status and content type set, any content so far dropped.
-   procedure Begin_Content (This : in out Response; Status : Status_Code; Media_Type : Str);
-
-   --  Answer with a stream: the head now (chunked, no length), then whatever Sparrow.Http.Streams.Send sends
-   --  to Requests.Connection (Request), until Streams.Close or the client leaves. Content may hold the first piece.
-   procedure Begin_Stream (This : in out Response; Media_Type : Str; Status : Status_Code := OK);
-
-   --  The same for a body that is not text; say what it is.
-   procedure Send_Bytes
-     (This       : in out Response;
-      Status     : Status_Code;
-      Content    : Str;
-      Media_Type : Str);
-
-   --  The status with its reason phrase as a plain-text body.
-   procedure Fail (This : in out Response; Status : Status_Code);
-
-   procedure Redirect (This : in out Response; Location : Str; Status : Status_Code := SEE_OTHER);
-
-   --  Back to an empty 200, keeping the buffers' storage.
-   procedure Clear (This : in out Response);
-
-   procedure Free (This : in out Response);
-
-   --  The status line and every header line through the blank line, as the server sends them. Now is the
-   --  Date header's time.
-   procedure Write_Head
-     (This       : Response;
-      Into       : in out Buffer;
-      Now        : Sparrow.Times.Unix_Seconds;
-      Keep_Alive : Boolean);
-
-end Sparrow.Http.Responses;
+end;

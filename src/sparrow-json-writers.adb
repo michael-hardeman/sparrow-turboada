@@ -1,353 +1,257 @@
 with Text_IO;
 with Sparrow.Encoding;
-
 with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Json.Writers is
 
-   Hex_Digits : constant Str (1 .. 16) := "0123456789abcdef";
+  HEX_DIGITS     : constant Str (1..16) := "0123456789abcdef";
+  MAX_TEXT       : constant             := 2 ** 26;
+  LARGEST_WHOLE  : constant             := 1.0E15;
+  PLAIN_EXPONENT : constant             := 20;
+  SMALL_EXPONENT : constant             := -6;
 
-   -------------------
-   -- Append_String --
-   -------------------
+  package Float_Text is new Text_IO.Float_IO (Long_Float);
 
-   procedure Append_String (To : in out Buffer; Text : Str_UTF8) is
-      Start : Integer := Text'First;   --  of the run of characters that need no escape
+  function Too_Long (Text : Str_UTF8) return Boolean is (Text'Length > MAX_TEXT or else Text'Last = Integer'Last);
 
-      procedure Flush (Before : Integer)
-      is begin
-         if Before > Start then
-            Append (To, Str (Text (Start .. Before - 1)));
-         end if;
-      end Flush;
-   begin
-      if Text'Length = 0 then   --  (its bounds may be anything, such as 5 .. 2)
-         Append (To, '"');
-         Append (To, '"');
-         return;
+  -------------
+  -- Strings --
+  -------------
+
+  procedure Append_String (To : in out Buffer; Text : Str_UTF8) is
+    Start : Integer := Text'First;
+
+    procedure Flush (Before : Integer) is
+      begin
+        if Before > Start then Append (To, Str (Text (Start..Before - 1))); end if;
+      end;
+
+    begin
+      if Text'Length = 0 then
+        Append (To, '"');
+        Append (To, '"');
+        return;
       end if;
       Reserve (To, Natural'Min (Text'Length, MAX_CAPACITY - 2) + 2);
       Append (To, '"');
-
-      for Index in Text'Range loop
-         declare
-            Symbol : constant Char := Text (Index);
-         begin
-            if Symbol in '"' | '\' | NUL .. US then
-               Flush (Index);
-               Start := Index + 1;
-               case Symbol is
-                  when '"'      => Append (To, "\""");
-                  when '\'      => Append (To, "\\");
-                  when LF => Append (To, "\n");
-                  when CR => Append (To, "\r");
-                  when HT => Append (To, "\t");
-                  when others   =>
-                     Append (To, "\u00");
-                     Append (To, Hex_Digits (Char'Pos (Symbol) / 16 + 1));
-                     Append (To, Hex_Digits (Char'Pos (Symbol) mod 16 + 1));
-               end case;
-            end if;
-         end;
+      for I in Text'Range loop
+        declare
+          SYMBOL : constant Char := Text (I);
+        begin
+          if SYMBOL in '"' | '\' | NUL..US then
+            Flush (I);
+            Start := I + 1;
+            case SYMBOL is
+              when '"'    => Append (To, "\""");
+              when '\'    => Append (To, "\\");
+              when LF     => Append (To, "\n");
+              when CR     => Append (To, "\r");
+              when HT     => Append (To, "\t");
+              when others =>
+                Append (To, "\u00");
+                Append (To, HEX_DIGITS (Char'Pos (SYMBOL) / 16 + 1));
+                Append (To, HEX_DIGITS (Char'Pos (SYMBOL) mod 16 + 1));
+            end case;
+          end if;
+        end;
       end loop;
-
       Flush (Text'Last + 1);
       Append (To, '"');
-   end Append_String;
+    end;
 
-   -----------------
-   -- Begin_Value --
-   -----------------
+  ---------------
+  -- Structure --
+  ---------------
 
-   --  What comes before any value: nothing after a key or at the top, a comma between the items of an array.
-   --  Fits is False where a value cannot go: after the top-level value is done, or in an object without a key.
-   procedure Begin_Value (This : in out Writer; Into : in out Buffer; Fits : in out Boolean)
-   is begin
-      Fits := False;
+  function Starts (This : in out Writer; Into : in out Buffer) return Boolean is
+    begin
       if not This.Sound or else This.Done then
-         This.Sound := False;
+        This.Sound := False;
+        return False;
       elsif This.Current = 0 then
-         Fits := True;
-      else
-         declare
-            Top : constant Depth := This.Current;   --  (SPARK: no renaming at a variable index)
-         begin
-            if This.Levels (Top).In_Object then
-               if This.Levels (Top).After_Key then
-                  This.Levels (Top).After_Key := False;
-                  Fits                        := True;
-               else
-                  This.Sound := False;
-               end if;
-            else
-               if This.Levels (Top).Has_Items then
-                  Append (Into, ',');
-               end if;
-               This.Levels (Top).Has_Items := True;
-               Fits                        := True;
-            end if;
-         end;
+        return True;
       end if;
-   end Begin_Value;
+      declare
+        TOP : constant Depth := This.Current;
+      begin
+        if This.Levels (TOP).In_Object then
+          This.Sound := This.Levels (TOP).After_Key;
+          This.Levels (TOP).After_Key := False;
+          return This.Sound;
+        end if;
+        if This.Levels (TOP).Has_Items then Append (Into, ','); end if;
+        This.Levels (TOP).Has_Items := True;
+        return True;
+      end;
+    end;
 
-   ---------------
-   -- End_Value --
-   ---------------
+  procedure End_Value (This : in out Writer) is
+    begin
+      if This.Current = 0 then This.Done := True; end if;
+    end;
 
-   --  A value at the top level is the whole document.
-   procedure End_Value (This : in out Writer) is begin
-      if This.Current = 0 then
-         This.Done := True;
+  procedure Put (This : in out Writer; Into : in out Buffer; Text : Str) is
+    begin
+      if Starts (This, Into) then
+        Append (Into, Text);
+        End_Value (This);
       end if;
-   end End_Value;
+    end;
 
-   ----------
-   -- Open --
-   ----------
-
-   procedure Open (This : in out Writer; Into : in out Buffer; Bracket : Char; In_Object : Boolean)
-   is
-      Fits : Boolean;
-   begin
+  procedure Open (This : in out Writer; Into : in out Buffer; Bracket : Char; In_Object : Boolean) is
+    begin
       if This.Current = Depth'Last then
-         This.Sound := False;
-         return;
+        This.Sound := False;
+      elsif Starts (This, Into) then
+        Append (Into, Bracket);
+        This.Current               := This.Current + 1;
+        This.Levels (This.Current) := (In_Object => In_Object, Has_Items => False, After_Key => False);
       end if;
+    end;
 
-      Begin_Value (This, Into, Fits);
-      if Fits then
-         Append (Into, Bracket);
-         This.Current               := This.Current + 1;
-         This.Levels (This.Current) := (In_Object => In_Object, Has_Items => False, After_Key => False);
-      end if;
-   end Open;
-
-   -----------
-   -- Close --
-   -----------
-
-   procedure Close (This : in out Writer; Into : in out Buffer; Bracket : Char; In_Object : Boolean)
-   is begin
+  procedure Close (This : in out Writer; Into : in out Buffer; Bracket : Char; In_Object : Boolean) is
+    begin
       if not This.Sound
         or else This.Current = 0
         or else This.Levels (This.Current).In_Object /= In_Object
         or else This.Levels (This.Current).After_Key
       then
-         This.Sound := False;
-         return;
+        This.Sound := False;
+      else
+        Append (Into, Bracket);
+        This.Current := This.Current - 1;
+        End_Value (This);
       end if;
+    end;
 
-      Append (Into, Bracket);
-      This.Current := This.Current - 1;
-      End_Value (This);
-   end Close;
+  procedure Begin_Object (This : in out Writer; Into : in out Buffer) is begin Open  (This, Into, '{', In_Object => True);  end;
+  procedure End_Object   (This : in out Writer; Into : in out Buffer) is begin Close (This, Into, '}', In_Object => True);  end;
+  procedure Begin_Array  (This : in out Writer; Into : in out Buffer) is begin Open  (This, Into, '[', In_Object => False); end;
+  procedure End_Array    (This : in out Writer; Into : in out Buffer) is begin Close (This, Into, ']', In_Object => False); end;
 
-   procedure Begin_Object (This : in out Writer; Into : in out Buffer) is begin
-      Open (This, Into, '{', In_Object => True);
-   end Begin_Object;
-
-   procedure End_Object (This : in out Writer; Into : in out Buffer) is begin
-      Close (This, Into, '}', In_Object => True);
-   end End_Object;
-
-   procedure Begin_Array (This : in out Writer; Into : in out Buffer) is begin
-      Open (This, Into, '[', In_Object => False);
-   end Begin_Array;
-
-   procedure End_Array (This : in out Writer; Into : in out Buffer) is begin
-      Close (This, Into, ']', In_Object => False);
-   end End_Array;
-
-   ---------
-   -- Key --
-   ---------
-
-   procedure Key (This : in out Writer; Into : in out Buffer; Name : Str_UTF8) is begin
+  procedure Key (This : in out Writer; Into : in out Buffer; Name : Str_UTF8) is
+    begin
       if not This.Sound
         or else This.Current = 0
         or else not This.Levels (This.Current).In_Object
         or else This.Levels (This.Current).After_Key
-        or else Name'Length > 2 ** 26 or else Name'Last = Integer'Last   --  past what a document sensibly holds
+        or else Too_Long (Name)
       then
-         This.Sound := False;
-         return;
+        This.Sound := False;
+      else
+        if This.Levels (This.Current).Has_Items then Append (Into, ','); end if;
+        This.Levels (This.Current).Has_Items := True;
+        This.Levels (This.Current).After_Key := True;
+        Append_String (Into, Name);
+        Append (Into, ':');
       end if;
+    end;
 
-      if This.Levels (This.Current).Has_Items then
-         Append (Into, ',');
-      end if;
-      This.Levels (This.Current).Has_Items := True;
-      This.Levels (This.Current).After_Key := True;
-      Append_String (Into, Name);
-      Append (Into, ':');
-   end Key;
+  ------------
+  -- Values --
+  ------------
 
-   -----------
-   -- Value --
-   -----------
-
-   procedure Value (This : in out Writer; Into : in out Buffer; Text : Str_UTF8) is
-      Fits : Boolean;
-   begin
-      Begin_Value (This, Into, Fits);
-      if Fits and then (Text'Length > 2 ** 26 or else Text'Last = Integer'Last) then
-         This.Sound := False;   --  past what a document here can sensibly hold
-      elsif Fits then
-         Append_String (Into, Text);
-         End_Value (This);
-      end if;
-   end Value;
-
-   procedure Value (This : in out Writer; Into : in out Buffer; Number : Long) is
-      Fits : Boolean;
-   begin
-      Begin_Value (This, Into, Fits);
-      if Fits then
-         Append_Integer (Into, Number);
-         End_Value (This);
-      end if;
-   end Value;
-
-   --  The shortest of 15, 16 or 17 significant digits that reads back as Number, in JSON's number syntax.
-   --  Outside SPARK: text conversions of a floating-point type.
-   function Float_Image (Number : Long_Float) return Str;
-
-   function Float_Image (Number : Long_Float) return Str is
-      package Float_Text is new Text_IO.Float_IO (Long_Float);
-
-      --  "  -d.dddE+nn" the way JavaScript writes numbers: plain decimals for exponents from -6 to 20,
-      --  otherwise d.ddde[-]nn; no trailing zeros.
-      function As_Json (Image : Str) return Str is
-         E        : Natural := Image'First;
-         First    : Natural := Image'First;
-         Stop     : Natural;
-         Exponent : Integer;
+  function As_Json (Image : Str) return Str is
+    First : Natural := Image'First;
+    E     : Natural := Image'First;
+    Stop  : Natural;
+    begin
+      while Image (First) = ' ' loop First := First + 1; end loop;
+      while Image (E) /= 'E'    loop E     := E + 1;     end loop;
+      Stop := E - 1;
+      while Image (Stop) = '0'  loop Stop  := Stop - 1;  end loop;
+      declare
+        EXPONENT : constant Integer := Integer'Value (To_String (Image (E + 1..Image'Last)));
+        SIGN     : constant Str     := (if Image (First) = '-' then "-" else "");
+        START    : constant Natural := First + SIGN'Length;
+        REST     : constant Str     := Image (START + 2..Stop);
+        FIGURES  : constant Str     := Image (START) & REST;
       begin
-         while Image (First) = ' ' loop
-            First := First + 1;
-         end loop;
-         while Image (E) /= 'E' loop
-            E := E + 1;
-         end loop;
-         Exponent := Integer'Value (To_String (Image (E + 1 .. Image'Last)));
+        return (if EXPONENT in 0..PLAIN_EXPONENT and then REST'Length <= EXPONENT then
+                  SIGN & FIGURES & (1..EXPONENT - REST'Length => '0')
+                elsif EXPONENT in 0..PLAIN_EXPONENT then
+                  SIGN & FIGURES (FIGURES'First..FIGURES'First + EXPONENT) & "."
+                  & FIGURES (FIGURES'First + EXPONENT + 1..FIGURES'Last)
+                elsif EXPONENT in SMALL_EXPONENT..-1 then
+                  SIGN & "0." & (1..-EXPONENT - 1 => '0') & FIGURES
+                else
+                  SIGN & Image (START) & (if REST'Length > 0 then "." & REST else "") & "e"
+                  & Encoding.Decimal_Image (Long (EXPONENT)));
+      end;
+    end;
 
-         Stop := E - 1;
-         while Image (Stop) = '0' loop
-            Stop := Stop - 1;
-         end loop;
-
-         declare
-            Sign   : constant Str := (if Image (First) = '-' then "-" else "");
-            Start  : constant Natural := First + Sign'Length;                   --  the digit before the point
-            Rest   : constant Str := Image (Start + 2 .. Stop);              --  the digits after it
-            Figures : constant Str := Image (Start) & Rest;
-         begin
-            if Exponent in 0 .. 20 then
-               if Rest'Length <= Exponent then
-                  return Sign & Figures & (1 .. Exponent - Rest'Length => '0');
-               else
-                  return Sign & Figures (Figures'First .. Figures'First + Exponent) & "."
-                    & Figures (Figures'First + Exponent + 1 .. Figures'Last);
-               end if;
-            elsif Exponent in -6 .. -1 then
-               return Sign & "0." & (1 .. -Exponent - 1 => '0') & Figures;
-            else
-               return Sign & Image (Start) & (if Rest'Length > 0 then "." & Rest else "")
-                 & "e" & Sparrow.Encoding.Decimal_Image (Long (Exponent));
-            end if;
-         end;
-      end As_Json;
-   begin
-      if abs Number < 1.0E15 and then Number = Long_Float (Long (Number)) then
-         return Sparrow.Encoding.Decimal_Image (Long (Number));
+  function Float_Image (Number : Long_Float) return Str is
+    begin
+      if abs Number < LARGEST_WHOLE and then Number = Long_Float (Long (Number)) then
+        return Encoding.Decimal_Image (Long (Number));
       end if;
-
-      for Fraction_Digits in 14 .. 16 loop
-         declare
-            Text : String (1 .. 32);
-         begin
-            Float_Text.Put (Text, Number, Aft => Fraction_Digits, Exp => 4);
-            if Fraction_Digits = 16 or else Long_Float'Value (Text) = Number then
-               return As_Json (To_Str (Text));
-            end if;
-         end;
+      for Fraction_Digits in 14..16 loop
+        declare
+          Text : String (1..32);
+        begin
+          Float_Text.Put (Text, Number, Aft => Fraction_Digits, Exp => 4);
+          if Fraction_Digits = 16 or else Long_Float'Value (Text) = Number then return As_Json (To_Str (Text)); end if;
+        end;
       end loop;
+      return "0";
+    end;
 
-      return "0";   --  not reached
-   end Float_Image;
-
-   function Is_Finite (Number : Long_Float) return Boolean;
-   function Is_Finite (Number : Long_Float) return Boolean is (Number'Valid);
-
-   procedure Value (This : in out Writer; Into : in out Buffer; Number : Long_Float) is
-      Fits : Boolean;
-   begin
-      Begin_Value (This, Into, Fits);
-      if Fits then
-         if Is_Finite (Number) then
-            Append (Into, Float_Image (Number));
-         else
-            Append (Into, "null");
-         end if;
-         End_Value (This);
+  procedure Value (This : in out Writer; Into : in out Buffer; Text : Str_UTF8) is
+    begin
+      if Starts (This, Into) then
+        if Too_Long (Text) then
+          This.Sound := False;
+        else
+          Append_String (Into, Text);
+          End_Value (This);
+        end if;
       end if;
-   end Value;
+    end;
 
-   procedure Value (This : in out Writer; Into : in out Buffer; Flag : Boolean) is
-      Fits : Boolean;
-   begin
-      Begin_Value (This, Into, Fits);
-      if Fits then
-         Append (Into, (if Flag then "true" else "false"));
-         End_Value (This);
+  procedure Value (This : in out Writer; Into : in out Buffer; Number : Long) is
+    begin
+      if Starts (This, Into) then
+        Append_Integer (Into, Number);
+        End_Value (This);
       end if;
-   end Value;
+    end;
 
-   ----------------
-   -- Null_Value --
-   ----------------
+  procedure Value (This : in out Writer; Into : in out Buffer; Number : Long_Float) is
+    begin
+      Put (This, Into, (if Number'Valid then Float_Image (Number) else "null"));
+    end;
 
-   procedure Null_Value (This : in out Writer; Into : in out Buffer) is
-      Fits : Boolean;
-   begin
-      Begin_Value (This, Into, Fits);
-      if Fits then
-         Append (Into, "null");
-         End_Value (This);
-      end if;
-   end Null_Value;
+  procedure Value (This : in out Writer; Into : in out Buffer; Flag : Boolean) is
+    begin
+      Put (This, Into, (if Flag then "true" else "false"));
+    end;
 
-   ---------------
-   -- Raw_Value --
-   ---------------
+  procedure Null_Value (This : in out Writer; Into : in out Buffer) is
+    begin
+      Put (This, Into, "null");
+    end;
 
-   procedure Raw_Value (This : in out Writer; Into : in out Buffer; Fragment : Str_UTF8) is
-      Fits : Boolean;
-   begin
-      Begin_Value (This, Into, Fits);
-      if Fits then
-         Append_Text (Into, Fragment);
-         End_Value (This);
-      end if;
-   end Raw_Value;
+  procedure Raw_Value (This : in out Writer; Into : in out Buffer; Fragment : Str_UTF8) is
+    begin
+      Put (This, Into, Str (Fragment));
+    end;
 
-   ------------
-   -- Member --
-   ------------
-
-   procedure Member (This : in out Writer; Into : in out Buffer; Name : Str_UTF8; Text : Str_UTF8) is begin
+  procedure Member (This : in out Writer; Into : in out Buffer; Name : Str_UTF8; Text : Str_UTF8) is
+    begin
       Key (This, Into, Name);
       Value (This, Into, Text);
-   end Member;
+    end;
 
-   procedure Member (This : in out Writer; Into : in out Buffer; Name : Str_UTF8; Number : Long) is
-   begin
+  procedure Member (This : in out Writer; Into : in out Buffer; Name : Str_UTF8; Number : Long) is
+    begin
       Key (This, Into, Name);
       Value (This, Into, Number);
-   end Member;
+    end;
 
-   procedure Member (This : in out Writer; Into : in out Buffer; Name : Str_UTF8; Flag : Boolean) is begin
+  procedure Member (This : in out Writer; Into : in out Buffer; Name : Str_UTF8; Flag : Boolean) is
+    begin
       Key (This, Into, Name);
       Value (This, Into, Flag);
-   end Member;
+    end;
 
-end Sparrow.Json.Writers;
+end;

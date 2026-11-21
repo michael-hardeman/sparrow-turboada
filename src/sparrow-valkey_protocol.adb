@@ -2,156 +2,100 @@ with Sparrow.Strings; use Sparrow.Strings;
 
 package body Sparrow.Valkey_Protocol is
 
-   CRLF : constant Str := (CR, LF);
+  CRLF            : constant Str         := (CR, LF);
+  MAX_DIGITS      : constant             := 18;
+  NO_NUMBER       : constant Long        := Long'First;
+  BAD_ELEMENT     : constant Element     := (Kind => Malformed,  others => <>);
+  PARTIAL_ELEMENT : constant Element     := (Kind => Incomplete, others => <>);
+  WAIT_MORE       : constant Scan_Result := (Outcome => Waiting);
+  REFUSE          : constant Scan_Result := (Outcome => Refused);
 
-   --  The CR of the first CRLF at or after From; 0 when there is none.
-   function Line_End (Data : Str; From : Positive) return Natural
-   is begin
-      if From > Data'Last then
-         return 0;
-      end if;
-      for Index in From .. Data'Last - 1 loop
-         if Data (Index) = CR and then Data (Index + 1) = LF then
-            return Index;
-         end if;
+  function Line_End (Data : Str; From : Positive) return Natural is
+    begin
+      for I in From..Data'Last - 1 loop
+        if Data (I) = CR and then Data (I + 1) = LF then return I; end if;
       end loop;
       return 0;
-   end Line_End;
+    end;
 
-   type Parsed_Number (Valid : Boolean := False) is record
-      case Valid is
-         when True  => Value : Long;
-         when False => null;
-      end case;
-   end record;
+  function Number_Of (Text : Str) return Long is
+    (declare
+       NEGATIVE : constant Boolean := Text'Length > 0 and then Text (Text'First) = '-';
+       NUMERALS : Str renames Text ((if NEGATIVE then Text'First + 1 else Text'First)..Text'Last);
+     begin
+       (if NUMERALS'Length not in 1..MAX_DIGITS or else (for some Symbol of NUMERALS => Symbol not in '0'..'9')
+        then NO_NUMBER
+        elsif NEGATIVE then -Value (NUMERALS)
+        else Value (NUMERALS)));
 
-   --  An optional '-' then 1 to 18 digits.
-   function Number_Of (Text : Str) return Parsed_Number
-   is
-      Negative : constant Boolean := Text'Length > 0 and then Text (Text'First) = '-';
-      First    : constant Natural := (if Negative then Text'First + 1 else Text'First);
-      Value    : Long := 0;
-   begin
-      if Text'Length = 0 or else First > Text'Last or else Text'Last - First + 1 > 18 then
-         return (Valid => False);
-      end if;
-      for Index in First .. Text'Last loop
-         if Text (Index) not in '0' .. '9' or else Value > (Long'Last - 9) / 10 then
-            return (Valid => False);
-         end if;
-         Value := Value * 10 + Long (Char'Pos (Text (Index)) - Char'Pos ('0'));
-      end loop;
-      return (Valid => True, Value => (if Negative then -Value else Value));
-   end Number_Of;
+  function Element_At (Data : Str; Position : Positive) return Element is
+    (declare
+       MARK      : constant Char    := Data (Position);
+       LAST_LINE : constant Natural := (if Position < Data'Last then Line_End (Data, Position + 1) else 0);
+     begin
+       (if MARK not in '+' | '-' | ':' | '$' | '*' then BAD_ELEMENT
+        elsif LAST_LINE = 0 then PARTIAL_ELEMENT
+        else (declare
+                LINE   : constant Span     := (First => Position + 1, Last => LAST_LINE - 1);
+                NEXT   : constant Positive := LAST_LINE + 2;
+                NUMBER : constant Long     :=
+                  (if MARK in ':' | '$' | '*' then Number_Of (Data (Position + 1..LAST_LINE - 1)) else 0);
+              begin
+                (case MARK is
+                   when '+' => (Kind => Simple_Text, Text => LINE, Number => 0, Next => NEXT),
+                   when '-' => (Kind => Error_Text,  Text => LINE, Number => 0, Next => NEXT),
+                   when ':' => (if NUMBER = NO_NUMBER then BAD_ELEMENT
+                                else (Kind => Whole_Number, Text => EMPTY, Number => NUMBER, Next => NEXT)),
+                   when '*' => (if NUMBER < -1 or else NUMBER > MAX_ELEMENTS then BAD_ELEMENT
+                                elsif NUMBER = -1 then (Kind => Nil,  Text => EMPTY, Number => 0,      Next => NEXT)
+                                else                   (Kind => List, Text => EMPTY, Number => NUMBER, Next => NEXT)),
+                   when others =>
+                     (if NUMBER < -1 or else NUMBER > MAX_BULK_LENGTH then BAD_ELEMENT
+                      elsif NUMBER = -1 then (Kind => Nil, Text => EMPTY, Number => 0, Next => NEXT)
+                      elsif NEXT > Data'Last or else Long (Data'Last - NEXT) < NUMBER + 1 then PARTIAL_ELEMENT
+                      else (declare
+                              TEXT_LAST : constant Natural := NEXT + Natural (NUMBER) - 1;
+                            begin
+                              (if Data (TEXT_LAST + 1..TEXT_LAST + 2) /= CRLF then BAD_ELEMENT
+                               else (Kind   => Bulk_Text,
+                                     Text   => (First => NEXT, Last => TEXT_LAST),
+                                     Number => 0,
+                                     Next   => TEXT_LAST + 3))))))));
 
-   function Element_At (Data : Str; Position : Positive) return Element is
-      Malformed_Element  : constant Element := (Kind => Malformed, others => <>);
-      Incomplete_Element : constant Element := (Kind => Incomplete, others => <>);
-      Last_Line          : constant Natural := (if Position < Data'Last then Line_End (Data, Position + 1) else 0);
-   begin
-      if Data (Position) not in '+' | '-' | ':' | '$' | '*' then
-         return Malformed_Element;
-      elsif Last_Line = 0 then
-         return Incomplete_Element;
-      end if;
-
-      declare
-         Line : constant Span := (First => Position + 1, Last => Last_Line - 1);
-         Next : constant Positive := Last_Line + 2;   --  after the line's CRLF
-      begin
-         case Data (Position) is
-            when '+' =>
-               return (Kind => Simple_Text, Text => Line, Number => 0, Next => Next);
-            when '-' =>
-               return (Kind => Error_Text, Text => Line, Number => 0, Next => Next);
-            when ':' =>
-               declare
-                  Value : constant Parsed_Number := Number_Of (Data (Position + 1 .. Last_Line - 1));
-               begin
-                  if not Value.Valid then
-                     return Malformed_Element;
-                  end if;
-                  return (Kind => Whole_Number, Text => EMPTY, Number => Value.Value, Next => Next);
-               end;
-            when '$' | '*' =>
-               declare
-                  Count : constant Parsed_Number := Number_Of (Data (Position + 1 .. Last_Line - 1));
-               begin
-                  if not Count.Valid or else Count.Value < -1 then
-                     return Malformed_Element;
-                  elsif Count.Value = -1 then
-                     return (Kind => Nil, Text => EMPTY, Number => 0, Next => Next);
-                  elsif Data (Position) = '*' then
-                     if Count.Value > Max_Elements then
-                        return Malformed_Element;
-                     end if;
-                     return (Kind => List, Text => EMPTY, Number => Count.Value, Next => Next);
-                  elsif Count.Value > Max_Bulk_Length then
-                     return Malformed_Element;
-                  elsif Next > Data'Last or else Long (Data'Last - Next) < Count.Value + 1 then
-                     return Incomplete_Element;   --  the text and its CRLF are not all here
-                  end if;
-                  declare
-                     Text_Last : constant Natural := Next + Natural (Count.Value) - 1;
-                  begin
-                     if Data (Text_Last + 1 .. Text_Last + 2) /= CRLF then
-                        return Malformed_Element;
-                     end if;
-                     return (Kind => Bulk_Text, Text => (First => Next, Last => Text_Last), Number => 0,
-                             Next => Text_Last + 3);
-                  end;
-               end;
-            when others =>
-               return Malformed_Element;
-         end case;
-      end;
-   end Element_At;
-
-   function Scan (Data : Str) return Scan_Result is
-      Position : Positive := Data'First;
-      Pending  : Long := 1;   --  elements still to read
-      Total    : Long := 0;   --  elements the lists have announced
-   begin
-      if Data'Length = 0 then
-         return (Outcome => Waiting);
-      end if;
+  function Scan (Data : Str) return Scan_Result is
+    Position : Positive := Data'First;
+    Pending  : Long     := 1;
+    Total    : Long     := 0;
+    begin
+      if Data'Length = 0 then return WAIT_MORE; end if;
       loop
-         declare
-            Item : constant Element := Element_At (Data, Position);
-         begin
-            case Item.Kind is
-               when Incomplete =>
-                  return (Outcome => Waiting);
-               when Malformed =>
-                  return (Outcome => Refused);
-               when List =>
-                  if Item.Number > Max_Elements - Total then
-                     return (Outcome => Refused);
-                  end if;
-                  Total   := Total + Item.Number;
-                  Pending := Pending - 1 + Item.Number;
-               when others =>
-                  Pending := Pending - 1;
-            end case;
-            if Pending = 0 then
-               return (Outcome => Complete, Length => Item.Next - Data'First);
-            elsif Item.Next > Data'Last then
-               return (Outcome => Waiting);
-            elsif Pending > Max_Elements + 1 then
-               return (Outcome => Refused);
-            end if;
-            Position := Item.Next;
-         end;
+        declare
+          ITEM : constant Element := Element_At (Data, Position);
+        begin
+          case ITEM.Kind is
+            when Incomplete => return WAIT_MORE;
+            when Malformed  => return REFUSE;
+            when List       =>
+              if ITEM.Number > MAX_ELEMENTS - Total then return REFUSE; end if;
+              Total   := Total + ITEM.Number;
+              Pending := Pending - 1 + ITEM.Number;
+            when others     => Pending := Pending - 1;
+          end case;
+          if Pending = 0                then return (Outcome => Complete, Length => ITEM.Next - Data'First); end if;
+          if ITEM.Next > Data'Last      then return WAIT_MORE; end if;
+          if Pending > MAX_ELEMENTS + 1 then return REFUSE; end if;
+          Position := ITEM.Next;
+        end;
       end loop;
-   end Scan;
+    end;
 
-   function Header (Count : Positive) return Str is
-     ("*" & Decimal_Image (Long (Count)) & CRLF);
+  function Header (Count : Positive) return Str is ("*" & Decimal_Image (Long (Count)) & CRLF);
 
-   procedure Append_Argument (To : in out Buffer; Argument : Str) is begin
+  procedure Append_Argument (To : in out Buffer; Argument : Str) is
+    begin
       Append (To, "$" & Decimal_Image (Long (Argument'Length)) & CRLF);
       Append (To, Argument);
       Append (To, CRLF);
-   end Append_Argument;
+    end;
 
-end Sparrow.Valkey_Protocol;
+end;

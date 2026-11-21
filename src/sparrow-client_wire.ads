@@ -1,102 +1,77 @@
---  What an HTTP/1.1 client reads: a URL to send a request to, and the head of the response that comes back.
---  Nothing is copied: results are spans of the bytes given.
---
---  SPARK: nothing here can raise or read outside what it is given, on any input, and every span it returns lies
---  inside it.
 with Sparrow.Chunked;
 with Sparrow.Encoding; use Sparrow.Encoding;
+with Sparrow.Strings;  use Sparrow.Strings;
 
-with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Client_Wire is
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  URLs
+  MAX_HOST_LENGTH : constant := 255;
+  MAX_HEADERS     : constant := 100;
 
-   type Port_Number is range 0 .. 65_535;
+  type Port_Number   is range 0..65_535;
+  type Header_Count  is range 0..MAX_HEADERS;
+  type Parse_Outcome is (Complete, Incomplete, Invalid);
+  type Body_Framing  is (No_Body, Sized, Chunks, Until_Close);
 
-   Max_Host_Length : constant := 255;
+  subtype Header_Index is Header_Count range 1..MAX_HEADERS;
+  subtype Body_Size    is Chunked.Body_Size;
+  subtype Status_Code  is Natural range 100..999;
 
-   type Url_Parts (Valid : Boolean := False) is record
+  ----------
+  -- URLs --
+  ----------
+
+  type Url_Parts (Valid : Boolean := False) is record
       case Valid is
-         when True =>
-            Secure    : Boolean;       --  https
-            Host      : Span;          --  a name or an address; an IPv6 address without its brackets
-            Bracketed : Boolean;       --  the host is an IPv6 address
-            Port      : Port_Number;   --  the URL's, or its scheme's
-            Target    : Span;          --  the path and query; Empty for "/", and missing its '/' before a bare '?'
-         when False =>
-            null;
+        when True =>
+          Secure    : Boolean;
+          Host      : Span;
+          Bracketed : Boolean;
+          Port      : Port_Number;
+          Target    : Span;
+        when False =>
+          null;
       end case;
-   end record;
+    end record;
 
-   function Consistent (Parts : Url_Parts; Url : Str) return Boolean is
-     (not Parts.Valid
-      or else (Length (Parts.Host) in 1 .. Max_Host_Length
-               and then Within (Parts.Host, Url)
-               and then Within (Parts.Target, Url)));
+  function Consistent (Parts : Url_Parts; Url : Str) return Boolean is
+    (not Parts.Valid
+       or else (Length (Parts.Host) in 1..MAX_HOST_LENGTH and then Within (Parts.Host, Url) and then Within (Parts.Target, Url)));
 
-   --  An absolute http or https URL, its scheme in any case. Not valid: another scheme, credentials ("user@"),
-   --  an empty host, a host other than a name or an address, port 0 or past 65535, and a space or control byte
-   --  in the path or query. A fragment ("#...") is dropped.
-   function Split_Url (Url : Str) return Url_Parts;
+  function Split_Url (Url : Str) return Url_Parts;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  response heads (RFC 9112 2 to 6)
+  -----------
+  -- Heads --
+  -----------
 
-   Max_Headers : constant := 100;
-
-   type Header is record
+  type Header is record
       Name  : Span;
-      Value : Span;   --  trimmed of surrounding blanks
-   end record;
+      Value : Span;
+    end record;
 
-   type Header_Count is range 0 .. Max_Headers;
-   subtype Header_Index is Header_Count range 1 .. Max_Headers;
-   type Header_List is array (Header_Index) of Header;
+  type Header_List is array (Header_Index) of Header;
 
-   subtype Body_Size is Chunked.Body_Size;
-
-   --  Where the body ends.
-   type Body_Framing is
-     (No_Body,       --  an answer to HEAD, or a status of 1xx, 204 or 304
-      Sized,         --  after Body_Length bytes
-      Chunks,        --  chunked: read it with Sparrow.Chunked
-      Until_Close);  --  at the end of the connection
-
-   subtype Status_Code is Natural range 100 .. 999;
-
-   type Parse_Outcome is (Complete, Incomplete, Invalid);
-
-   type Response_Head (Outcome : Parse_Outcome := Incomplete) is record
+  type Response_Head (Outcome : Parse_Outcome := Incomplete) is record
       case Outcome is
-         when Complete =>
-            Status        : Status_Code;
-            Minor_Version : Natural range 0 .. 1;   --  HTTP/1.0 or HTTP/1.1
-            Headers       : Header_List;            --  1 .. Header_Total, in the order sent
-            Header_Total  : Header_Count;
-            Head_Length   : Positive;               --  through the blank line
-            Framing       : Body_Framing;
-            Body_Length   : Body_Size;              --  when Sized
-         when Incomplete | Invalid =>
-            null;
+        when Complete =>
+          Status        : Status_Code;
+          Minor_Version : Natural range 0..1;
+          Headers       : Header_List;
+          Header_Total  : Header_Count;
+          Head_Length   : Positive;
+          Framing       : Body_Framing;
+          Body_Length   : Body_Size;
+        when Incomplete | Invalid =>
+          null;
       end case;
-   end record;
+    end record;
 
-   --  Whether every span of a complete head lies inside Answer.
-   function Consistent (Head : Response_Head; Answer : Str) return Boolean is
-     (Head.Outcome /= Complete
-      or else (Head.Head_Length <= Answer'Length
-               and then (for all Index in 1 .. Head.Header_Total =>
-                            Within (Head.Headers (Index).Name, Answer)
-                            and then Within (Head.Headers (Index).Value, Answer))));
+  function Consistent (Head : Response_Head; Answer : Str) return Boolean is
+    (Head.Outcome /= Complete
+       or else (Head.Head_Length <= Answer'Length
+                  and then (for all I in 1..Head.Header_Total =>
+                              Within (Head.Headers (I).Name, Answer) and then Within (Head.Headers (I).Value, Answer))));
 
-   --  Parse the head at the start of Answer; Asked_Head: the request was HEAD, so no body follows. Incomplete
-   --  until its blank line arrives. Invalid: longer than Max_Head_Length, more than Max_Headers headers, a
-   --  version other than 1.0 and 1.1, a malformed line, a folded header, or a Content-Length that is not one
-   --  number.
-   function Parse_Head (Answer : Str; Asked_Head : Boolean; Max_Head_Length : Positive) return Response_Head;
+  function Parse_Head   (Answer : Str; Asked_Head : Boolean; Max_Head_Length : Positive) return Response_Head;
+  function Header_Value (Answer : Str; Head : Response_Head; Name : Str)                  return Span;
 
-   --  The value of the first header called Name (compared without case); Empty when there is none.
-   function Header_Value (Answer : Str; Head : Response_Head; Name : Str) return Span;
-
-end Sparrow.Client_Wire;
+end;

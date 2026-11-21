@@ -2,304 +2,227 @@ with Sparrow.Strings; use Sparrow.Strings;
 
 package body Sparrow.Http.Parser is
 
-   function Lower (Symbol : Char) return Char is
-     (if Symbol in 'A' .. 'Z' then Char'Val (Char'Pos (Symbol) + 32) else Symbol);
+  NO_SPAN : constant Span := (1, 0);
 
-   --  Case-insensitive comparison with a lower-case Name.
-   function Same_Name (Text : Str; Name : Str) return Boolean is
-     (Text'Length = Name'Length
-      and then (for all Offset in 0 .. Text'Length - 1 =>
-                  Lower (Text (Text'First + Offset)) = Name (Name'First + Offset)));
+  type Length_Field (Valid : Boolean := False) is record
+      case Valid is
+        when True  => Value  : Body_Size;
+        when False => Status : Status_Code;
+      end case;
+    end record;
 
-   --  Whether Token is one of the comma-separated elements of Text, compared without case.
-   function Contains_Token (Text : Str; Token : Str) return Boolean
-   is
-      First : Integer := Text'First;
-      Last  : Natural;
-   begin
+  function Invalid (Status : Status_Code) return Request_Head is (Outcome => Invalid, Status => Status);
+
+  function Lower (Symbol : Char) return Char is (if Symbol in 'A'..'Z' then Char'Val (Char'Pos (Symbol) + 32) else Symbol);
+
+  function Same_Name (Text : Str; Name : Str) return Boolean is
+    (Text'Length = Name'Length
+       and then (for all Offset in 0..Text'Length - 1 => Lower (Text (Text'First + Offset)) = Name (Name'First + Offset)));
+
+  function Is_Token_Character (Symbol : Char) return Boolean is
+    (Symbol in 'a'..'z' | 'A'..'Z' | '0'..'9' | '!' | '#' | '$' | '%' | '&' | ''' | '*' | '+' | '-' | '.' | '^' | '_' | '`'
+             | '|' | '~');
+
+  function Is_Token       (Text : Str) return Boolean is
+    (Text'Length > 0 and then (for all Symbol of Text => Is_Token_Character (Symbol)));
+  function Is_Target      (Text : Str) return Boolean is
+    (Text'Length > 0 and then (for all Symbol of Text => Symbol in '!'..'~'));
+  function Is_Field_Value (Text : Str) return Boolean is
+    (for all Symbol of Text => Symbol = HT or else (Symbol >= ' ' and then Symbol /= DEL));
+
+  function Verb_Of (Text : Str) return Method is
+    (if    Text = "GET"     then Get
+     elsif Text = "HEAD"    then Head
+     elsif Text = "POST"    then Post
+     elsif Text = "PUT"     then Put
+     elsif Text = "PATCH"   then Patch
+     elsif Text = "DELETE"  then Delete
+     elsif Text = "OPTIONS" then Options
+     else Other);
+
+  function Find (Text : Str; Symbol : Char; From, Before : Positive) return Positive is
+    Position : Positive := From;
+    begin
+      while Position < Before and then Text (Position) /= Symbol loop Position := Position + 1; end loop;
+      return Position;
+    end;
+
+  function Trimmed (Text : Str; First : Positive; Last : Natural) return Span is
+    Low  : Positive := First;
+    High : Natural  := Last;
+    begin
+      while Low <= High and then Text (Low) in ' ' | HT  loop Low  := Low + 1;  end loop;
+      while High >= Low and then Text (High) in ' ' | HT loop High := High - 1; end loop;
+      return (Low, High);
+    end;
+
+  function Contains_Token (Text : Str; Token : Str) return Boolean is
+    First : Integer := Text'First;
+    begin
       while First <= Text'Last loop
-         Last := First;
-         while Last <= Text'Last and then Text (Last) /= ',' loop
-            Last := Last + 1;
-         end loop;
-
-         declare
-            Element_First : Positive := First;
-            Element_Last  : Natural := Last - 1;
-         begin
-            while Element_First <= Element_Last and then Text (Element_First) in ' ' | HT loop
-               Element_First := Element_First + 1;
-            end loop;
-            while Element_Last >= Element_First and then Text (Element_Last) in ' ' | HT loop
-               Element_Last := Element_Last - 1;
-            end loop;
-            if Same_Name (Text (Element_First .. Element_Last), Token) then
-               return True;
-            end if;
-         end;
-         exit when Last >= Text'Last;
-         First := Last + 1;
+        declare
+          LAST    : constant Positive := Find (Text, ',', First, Text'Last + 1);
+          ELEMENT : constant Span     := Trimmed (Text, First, LAST - 1);
+        begin
+          if Same_Name (Text (ELEMENT.First..ELEMENT.Last), Token) then return True; end if;
+          exit when LAST >= Text'Last;
+          First := LAST + 1;
+        end;
       end loop;
       return False;
-   end Contains_Token;
+    end;
 
-   --  The position of the first Symbol in Text (From .. Before - 1), or Before.
-   function Find (Text : Str; Symbol : Char; From, Before : Positive) return Positive
-   is
-      Position : Positive := From;
-   begin
-      while Position < Before and then Text (Position) /= Symbol loop
-         Position := Position + 1;
-      end loop;
-      return Position;
-   end Find;
-
-   --  RFC 9110 tchar: what a method or a header name is made of.
-   function Is_Token_Character (Symbol : Char) return Boolean is
-     (Symbol in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9'
-              | '!' | '#' | '$' | '%' | '&' | ''' | '*' | '+' | '-' | '.' | '^' | '_' | '`' | '|' | '~');
-
-   function Is_Token (Text : Str) return Boolean is
-     (Text'Length > 0 and then (for all Symbol of Text => Is_Token_Character (Symbol)));
-
-   --  What a request target may hold: visible ASCII (RFC 9112 3.2), so no blanks, controls or bytes >= 128.
-   function Is_Target (Text : Str) return Boolean is
-     (Text'Length > 0 and then (for all Symbol of Text => Symbol in '!' .. '~'));
-
-   --  A header value: visible characters, blanks and bytes >= 128 (obs-text); never a control character.
-   function Is_Field_Value (Text : Str) return Boolean is
-     (for all Symbol of Text => Symbol = HT or else (Symbol >= ' ' and then Symbol /= DEL));
-
-   --  Content-Length: digits only (else 400), at most Limit (else 413).
-   type Length_Field (Valid : Boolean := False) is record
-      case Valid is
-         when True  => Value : Body_Size;
-         when False => Status : Status_Code;
-      end case;
-   end record;
-
-   function Body_Length_Of (Text : Str; Limit : Body_Size) return Length_Field is
-      Value : Body_Size := 0;
-   begin
-      if Text'Length = 0 or else (for some Symbol of Text => Symbol not in '0' .. '9') then
-         return (Valid => False, Status => BAD_REQUEST);
+  function Body_Length_Of (Text : Str; Limit : Body_Size) return Length_Field is
+    Value : Body_Size := 0;
+    begin
+      if Text'Length = 0 or else (for some Symbol of Text => Symbol not in '0'..'9') then
+        return (Valid => False, Status => BAD_REQUEST);
       end if;
-
       for Symbol of Text loop
-         if Value > (Body_Size'Last - 9) / 10 then
-            return (Valid => False, Status => PAYLOAD_TOO_LARGE);
-         end if;
-         Value := Value * 10 + (Char'Pos (Symbol) - Char'Pos ('0'));
-         if Value > Limit then
-            return (Valid => False, Status => PAYLOAD_TOO_LARGE);
-         end if;
+        if Value > (Body_Size'Last - 9) / 10 then return (Valid => False, Status => PAYLOAD_TOO_LARGE); end if;
+        Value := Value * 10 + (Char'Pos (Symbol) - Char'Pos ('0'));
+        if Value > Limit then return (Valid => False, Status => PAYLOAD_TOO_LARGE); end if;
       end loop;
       return (Valid => True, Value => Value);
-   end Body_Length_Of;
+    end;
 
-   function Verb_Of (Text : Str) return Method is
-     (if Text = "GET" then Get elsif Text = "HEAD" then Head elsif Text = "POST" then Post
-      elsif Text = "PUT" then Put elsif Text = "PATCH" then Patch elsif Text = "DELETE" then Delete
-      elsif Text = "OPTIONS" then Options else Other);
+  ----------------
+  -- Parse_Head --
+  ----------------
 
-   function Invalid (Status : Status_Code) return Request_Head is (Outcome => Invalid, Status => Status);
-
-   ----------------
-   -- Parse_Head --
-   ----------------
-
-   function Parse_Head (Request : Str; Within_Limits : Limits := Default_Limits) return Request_Head is
-      Head_End     : Natural := 0;   --  the last byte of the blank line
-      Line_End     : Positive;
-      First_Space  : Positive;
-      Second_Space : Positive;
-      Question     : Positive;
-      Query        : Span := (1, 0);
-      Line_First   : Positive;
-      Http_1_0     : Boolean;
-      Has_Host     : Boolean := False;
-      Has_Length   : Boolean := False;
-      Wants_Alive  : Boolean := False;   --  HTTP/1.0 with Connection: keep-alive
-      Result       : Request_Head (Complete);
-      Search_Last  : constant Integer :=
-        (if Request'Length > Within_Limits.Max_Head_Length then Request'First + Within_Limits.Max_Head_Length - 1
-         else Request'Last);
-   begin
-      if Request'Length >= 4 and then Search_Last >= Request'First + 3 then
-         for Position in Request'First .. Search_Last - 3 loop
-            if Request (Position .. Position + 3) = CRLF & CRLF then
-               Head_End := Position + 3;
-               exit;
-            end if;
-         end loop;
+  function Head_End_Of (Request : Str; Max_Head_Length : Positive) return Natural is
+    SEARCH_LAST : constant Integer :=
+      (if Request'Length > Max_Head_Length then Request'First + Max_Head_Length - 1 else Request'Last);
+    begin
+      if Request'Length >= 4 and then SEARCH_LAST >= Request'First + 3 then
+        for Position in Request'First..SEARCH_LAST - 3 loop
+          if Request (Position..Position + 3) = CRLF & CRLF then return Position + 3; end if;
+        end loop;
       end if;
+      return 0;
+    end;
 
-      if Head_End = 0 then
-         return (if Request'Length >= Within_Limits.Max_Head_Length then Invalid (HEADER_FIELDS_TOO_LARGE)
-                 else (Outcome => Incomplete));
+  function Has_Bare_Line_Feed (Request : Str; Last : Positive) return Boolean is
+    (for some Position in Request'First..Last =>
+       Request (Position) = LF and then (Position = Request'First or else Request (Position - 1) /= CR));
+
+  function Parse_Head (Request : Str; Within_Limits : Limits := DEFAULT_LIMITS) return Request_Head is
+    HEAD_END     : constant Natural := Head_End_Of (Request, Within_Limits.Max_Head_Length);
+    LENGTH_LIMIT : constant Body_Size :=
+      Body_Size'Max (Body_Size (Within_Limits.Max_Body_Length), Within_Limits.Max_Streamed_Length);
+    Line_End     : Positive;
+    First_Space  : Positive;
+    Second_Space : Positive;
+    Question     : Positive;
+    Line_First   : Positive;
+    Http_1_0     : Boolean;
+    Has_Host     : Boolean := False;
+    Has_Length   : Boolean := False;
+    Wants_Alive  : Boolean := False;
+    Result       : Request_Head (Complete);
+    begin
+      if HEAD_END = 0 then
+        return (if Request'Length >= Within_Limits.Max_Head_Length then Invalid (HEADER_FIELDS_TOO_LARGE)
+                else (Outcome => Incomplete));
+      elsif Has_Bare_Line_Feed (Request, HEAD_END) then
+        return Invalid (BAD_REQUEST);
       end if;
-
-      --  A bare LF anywhere in the head: a line break some other parser on the path may read differently.
-      for Position in Request'First .. Head_End loop
-         if Request (Position) = LF
-           and then (Position = Request'First or else Request (Position - 1) /= CR)
-         then
-            return Invalid (BAD_REQUEST);
-         end if;
-      end loop;
-
-      --  request line: METHOD SP target SP version
-      Line_End    := Find (Request, CR, Request'First, Head_End);
+      Line_End    := Find (Request, CR, Request'First, HEAD_END);
       First_Space := Find (Request, ' ', Request'First, Line_End);
-      if First_Space >= Line_End or else First_Space = Request'First then
-         return Invalid (BAD_REQUEST);
-      end if;
-
+      if First_Space >= Line_End or else First_Space = Request'First then return Invalid (BAD_REQUEST); end if;
       Second_Space := Find (Request, ' ', First_Space + 1, Line_End);
-      if Second_Space >= Line_End or else Second_Space = First_Space + 1 then
-         return Invalid (BAD_REQUEST);
+      if Second_Space >= Line_End or else Second_Space = First_Space + 1 then return Invalid (BAD_REQUEST); end if;
+      if    Request (Second_Space + 1..Line_End - 1) = "HTTP/1.1" then Http_1_0 := False;
+      elsif Request (Second_Space + 1..Line_End - 1) = "HTTP/1.0" then Http_1_0 := True;
+      else return Invalid (BAD_REQUEST);
       end if;
-
-      --  (slices rather than renamings: SPARK allows no renaming of a slice with variable bounds)
-      if Request (Second_Space + 1 .. Line_End - 1) = "HTTP/1.1" then
-         Http_1_0 := False;
-      elsif Request (Second_Space + 1 .. Line_End - 1) = "HTTP/1.0" then
-         Http_1_0 := True;
-      else
-         return Invalid (BAD_REQUEST);
-      end if;
-
-      if not Is_Token (Request (Request'First .. First_Space - 1))
-        or else not Is_Target (Request (First_Space + 1 .. Second_Space - 1))
+      if not Is_Token (Request (Request'First..First_Space - 1))
+        or else not Is_Target (Request (First_Space + 1..Second_Space - 1))
         or else (Request (First_Space + 1) /= '/'
-                 and then not (Request (First_Space + 1 .. Second_Space - 1) = "*"
-                               and then Request (Request'First .. First_Space - 1) = "OPTIONS"))
+                   and then not (Request (First_Space + 1..Second_Space - 1) = "*"
+                                   and then Request (Request'First..First_Space - 1) = "OPTIONS"))
       then
-         return Invalid (BAD_REQUEST);   --  absolute-form targets are for proxies
+        return Invalid (BAD_REQUEST);
       end if;
-
       Question := Find (Request, '?', First_Space + 1, Second_Space);
-      if Question < Second_Space then
-         Query := (Question + 1, Second_Space - 1);
-      end if;
-
-      Result := (Outcome      => Complete,
-                 Verb         => Verb_Of (Request (Request'First .. First_Space - 1)),
-                 Verb_Text    => (Request'First, First_Space - 1),
-                 Path         => (First_Space + 1, Question - 1),
-                 Query        => Query,
-                 Headers      => (others => (Name => (1, 0), Value => (1, 0))),
-                 Header_Total => 0,
-                 Head_Length  => Head_End - Request'First + 1,
-                 Body_Length  => 0,
-                 Chunked      => False,
-                 Keep_Alive   => not Http_1_0);
-
-      --  header lines, up to the blank one
+      Result   := (Outcome      => Complete,
+                   Verb         => Verb_Of (Request (Request'First..First_Space - 1)),
+                   Verb_Text    => (Request'First, First_Space - 1),
+                   Path         => (First_Space + 1, Question - 1),
+                   Query        => (if Question < Second_Space then (Question + 1, Second_Space - 1) else NO_SPAN),
+                   Headers      => (others => (Name => NO_SPAN, Value => NO_SPAN)),
+                   Header_Total => 0,
+                   Head_Length  => HEAD_END - Request'First + 1,
+                   Body_Length  => 0,
+                   Chunked      => False,
+                   Keep_Alive   => not Http_1_0);
       Line_First := Line_End + 2;
-      while Line_First < Head_End - 1 loop
-
-         declare
-            Next_Line_End : constant Positive := Find (Request, CR, Line_First, Head_End);
-            Colon         : constant Positive := Find (Request, ':', Line_First, Next_Line_End);
-            Value_First   : Positive;
-            Value_Last    : Natural;
-         begin
-            --  No colon, or a name with a blank in it (also obs-fold continuation lines, which start with one).
-            if Colon >= Next_Line_End or else not Is_Token (Request (Line_First .. Colon - 1)) then
-               return Invalid (BAD_REQUEST);
+      while Line_First < HEAD_END - 1 loop
+        declare
+          NEXT_LINE_END : constant Positive := Find (Request, CR, Line_First, HEAD_END);
+          COLON         : constant Positive := Find (Request, ':', Line_First, NEXT_LINE_END);
+          VALUE         : constant Span     := Trimmed (Request, COLON + 1, NEXT_LINE_END - 1);
+        begin
+          if COLON >= NEXT_LINE_END or else not Is_Token (Request (Line_First..COLON - 1)) then
+            return Invalid (BAD_REQUEST);
+          elsif Result.Header_Total = MAX_HEADERS then
+            return Invalid (HEADER_FIELDS_TOO_LARGE);
+          end if;
+          declare
+            NAME : Str renames Request (Line_First..COLON - 1);
+            TEXT : Str renames Request (VALUE.First..VALUE.Last);
+          begin
+            if not Is_Field_Value (TEXT) then return Invalid (BAD_REQUEST); end if;
+            if Same_Name (NAME, "content-length") then
+              declare
+                FIELD : constant Length_Field := Body_Length_Of (TEXT, LENGTH_LIMIT);
+              begin
+                if    not FIELD.Valid                                         then return Invalid (FIELD.Status);
+                elsif Result.Chunked                                          then return Invalid (BAD_REQUEST);
+                elsif Has_Length and then FIELD.Value /= Result.Body_Length then return Invalid (BAD_REQUEST);
+                end if;
+                Has_Length         := True;
+                Result.Body_Length := FIELD.Value;
+              end;
+            elsif Same_Name (NAME, "transfer-encoding") then
+              if    not Same_Name (TEXT, "chunked")        then return Invalid (NOT_IMPLEMENTED);
+              elsif Has_Length or else Result.Chunked then return Invalid (BAD_REQUEST);
+              end if;
+              Result.Chunked := True;
+            elsif Same_Name (NAME, "host") then
+              if Has_Host then return Invalid (BAD_REQUEST); end if;
+              Has_Host := True;
+            elsif Same_Name (NAME, "connection") then
+              if Contains_Token (TEXT, "close") then
+                Result.Keep_Alive := False;
+                Wants_Alive       := False;
+              elsif Http_1_0 and then Contains_Token (TEXT, "keep-alive") then
+                Wants_Alive := True;
+              end if;
             end if;
-            if Result.Header_Total = Max_Headers then
-               return Invalid (HEADER_FIELDS_TOO_LARGE);
-            end if;
-
-            Value_First := Colon + 1;
-            Value_Last  := Next_Line_End - 1;
-            while Value_First <= Value_Last and then Request (Value_First) in ' ' | HT loop
-               Value_First := Value_First + 1;
-            end loop;
-            while Value_Last >= Value_First and then Request (Value_Last) in ' ' | HT loop
-               Value_Last := Value_Last - 1;
-            end loop;
-
-            --  The name is Request (Line_First .. Colon - 1), the value Request (Value_First .. Value_Last).
-            begin
-               if not Is_Field_Value (Request (Value_First .. Value_Last)) then
-                  return Invalid (BAD_REQUEST);
-               end if;
-
-               if Same_Name (Request (Line_First .. Colon - 1), "content-length") then
-                  declare
-                     Field : constant Length_Field :=
-                       Body_Length_Of (Request (Value_First .. Value_Last),
-                                       Body_Size'Max (Body_Size (Within_Limits.Max_Body_Length),
-                                                      Within_Limits.Max_Streamed_Length));
-                  begin
-                     if not Field.Valid then
-                        return Invalid (Field.Status);
-                     elsif Result.Chunked then
-                        return Invalid (BAD_REQUEST);   --  a length and chunked: a smuggling attempt
-                     elsif Has_Length and then Field.Value /= Result.Body_Length then
-                        return Invalid (BAD_REQUEST);   --  two lengths: a smuggling attempt
-                     end if;
-                     Has_Length         := True;
-                     Result.Body_Length := Field.Value;
-                  end;
-               elsif Same_Name (Request (Line_First .. Colon - 1), "transfer-encoding") then
-                  if not Same_Name (Request (Value_First .. Value_Last), "chunked") then
-                     return Invalid (NOT_IMPLEMENTED);   --  gzip, deflate, or a list of codings
-                  elsif Has_Length or else Result.Chunked then
-                     return Invalid (BAD_REQUEST);       --  with a length, or twice
-                  end if;
-                  Result.Chunked := True;
-               elsif Same_Name (Request (Line_First .. Colon - 1), "host") then
-                  if Has_Host then
-                     return Invalid (BAD_REQUEST);
-                  end if;
-                  Has_Host := True;
-               elsif Same_Name (Request (Line_First .. Colon - 1), "connection") then
-                  if Contains_Token (Request (Value_First .. Value_Last), "close") then
-                     Result.Keep_Alive := False;
-                     Wants_Alive       := False;
-                  elsif Http_1_0 and then Contains_Token (Request (Value_First .. Value_Last), "keep-alive") then
-                     Wants_Alive := True;
-                  end if;
-               end if;
-
-               Result.Header_Total                  := Result.Header_Total + 1;
-               Result.Headers (Result.Header_Total) := (Name  => (Line_First, Colon - 1),
-                                                        Value => (Value_First, Value_Last));
-            end;
-            Line_First := Next_Line_End + 2;
-         end;
+          end;
+          Result.Header_Total                  := Result.Header_Total + 1;
+          Result.Headers (Result.Header_Total) := (Name => (Line_First, COLON - 1), Value => VALUE);
+          Line_First                           := NEXT_LINE_END + 2;
+        end;
       end loop;
-
-      if not Has_Host and then not Http_1_0 then
-         return Invalid (BAD_REQUEST);   --  RFC 9112 3.2: an HTTP/1.1 request without Host
-      end if;
-      if Http_1_0 and then Wants_Alive then
-         Result.Keep_Alive := True;
-      end if;
+      if not Has_Host and then not Http_1_0 then return Invalid (BAD_REQUEST); end if;
+      Result.Keep_Alive := Result.Keep_Alive or else (Http_1_0 and then Wants_Alive);
       return Result;
-   end Parse_Head;
+    end;
 
-   ------------------
-   -- Header_Value --
-   ------------------
-
-   function Header_Value (Request : Str; Head : Request_Head; Name : Str) return Span is begin
-      for Index in 1 .. Head.Header_Total loop
-         declare
-            Item : constant Header := Head.Headers (Index);
-         begin
-            if Length (Item.Name) = Name'Length
-              and then Equal_Ignoring_Case (Slice (Request, Item.Name), Name)
-            then
-               return Item.Value;
-            end if;
-         end;
+  function Header_Value (Request : Str; Head : Request_Head; Name : Str) return Span is
+    begin
+      for I in 1..Head.Header_Total loop
+        declare
+          ITEM : constant Header := Head.Headers (I);
+        begin
+          if Length (ITEM.Name) = Name'Length and then Equal_Ignoring_Case (Slice (Request, ITEM.Name), Name) then
+            return ITEM.Value;
+          end if;
+        end;
       end loop;
-      return (1, 0);
-   end Header_Value;
+      return NO_SPAN;
+    end;
 
-end Sparrow.Http.Parser;
+end;

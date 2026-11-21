@@ -1,366 +1,324 @@
-with Sparrow.OS;
 with Unchecked_Deallocation;
 with Sparrow.Buffers;
 with Sparrow.Crypto.Random;
 with Sparrow.Encoding;
 with Sparrow.Http.Bodies;
 with Sparrow.Http.Multipart_Scanning;
-
+with Sparrow.OS;
 with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Http.Multipart is
 
-   package Scanning renames Sparrow.Http.Multipart_Scanning;
+  package Scanning renames Sparrow.Http.Multipart_Scanning;
 
-   --  Where Pattern first starts in Text (whose indices the scanner accepts), or 0.
-   function Find_In (Text, Pattern : Str) return Natural is (Scanning.Find (Text, Pattern));
+  MEDIA_TYPE      : constant Str := "multipart/form-data";
+  MAX_BOUNDARY    : constant     := 70;
+  MAX_HEAD        : constant     := 16_384;
+  MAX_MARKER_LINE : constant     := 256;
+  PIECE_LENGTH    : constant     := 65_536;
+  TOKEN_BYTES     : constant     := 18;
+  TOKEN_LENGTH    : constant     := 24;
 
-   --  The text at Item.
-   function Text_At (Text : Str; Item : Encoding.Span) return Str renames Encoding.Slice;
+  function Text_At (Text : Str; Item : Encoding.Span) return Str renames Encoding.Slice;
 
-   function Boundary_Of (Content_Type : Str) return Str is
-     (if Content_Type'Last > Scanning.MAX_INDEX then ""
-      else Text_At (Content_Type, Scanning.Parameter (Content_Type, "boundary")));
+  function Boundary_Of (Content_Type : Str) return Str is
+    (if Content_Type'Last > Scanning.MAX_INDEX then "" else Text_At (Content_Type, Scanning.Parameter (Content_Type, "boundary")));
 
-   --  A part described by its header lines (Head, without the blank line that ends them), with no content yet;
-   --  its Name is "" when it has no Content-Disposition name.
-   function Part_Of (Head : Str) return Part is
-      Found        : constant Scanning.Part_Head := Scanning.Read_Head (Head);
-      Name      : constant Str := Slid (Text_At (Head, Found.Name));
-      File_Name : constant Str := Slid (Text_At (Head, Found.File_Name));
-      Kind      : constant Str := Slid (Text_At (Head, Found.Kind));
-   begin
-      return (Name_Length => Name'Length, File_Length => File_Name'Length, Type_Length => Kind'Length,
-              Content_Length => 0, Path_Length => 0, Name => Name, File_Name => File_Name,
-              Content_Type => Kind, Content => "", Path => "", Size => 0);
-   end Part_Of;
+  function Accepts (Request : Requests.Request; Boundary : Str) return Boolean is
+    (Requests.Has_Content_Type (Request, MEDIA_TYPE) and then Boundary'Length in 1..MAX_BOUNDARY);
 
-   --  The same part with Content.
-   function With_Content (Item : Part; Data : Str) return Part is
-      Text : constant Str := Slid (Data);
-   begin
-      return (Name_Length => Item.Name_Length, File_Length => Item.File_Length, Type_Length => Item.Type_Length,
-              Content_Length => Text'Length, Path_Length => 0, Name => Item.Name, File_Name => Item.File_Name,
-              Content_Type => Item.Content_Type, Content => Text, Path => "", Size => Text'Length);
-   end With_Content;
+  -----------
+  -- Parts --
+  -----------
 
-   procedure Parse (Request : Requests.Request; Into : in out Form; Valid : in out Boolean) is
-      Media    : constant Str := Requests.Header (Request, "Content-Type");
-      Boundary : constant Str := Boundary_Of (Media);
-      Data     : constant Str := Requests.Content (Request);
-      Marker   : constant Str := "--" & Boundary;
-      Position : Natural;
-   begin
+  function Part_Of (Head : Str; Content : Str := ""; Path : Str := ""; Size : Long := 0) return Part is
+    (declare
+       FOUND     : constant Scanning.Part_Head := Scanning.Read_Head (Head);
+       NAME      : constant Str                := Slid (Text_At (Head, FOUND.Name));
+       FILE_NAME : constant Str                := Slid (Text_At (Head, FOUND.File_Name));
+       KIND      : constant Str                := Slid (Text_At (Head, FOUND.Kind));
+     begin
+       (Name_Length => NAME'Length, File_Length => FILE_NAME'Length, Type_Length => KIND'Length,
+        Content_Length => Content'Length, Path_Length => Path'Length, Name => NAME, File_Name => FILE_NAME,
+        Content_Type => KIND, Content => Slid (Content), Path => Slid (Path), Size => Size));
+
+  function Completed (Item : Part; Content : Str := ""; Path : Str := ""; Size : Long := 0) return Part is
+    (Name_Length => Item.Name_Length, File_Length => Item.File_Length, Type_Length => Item.Type_Length,
+     Content_Length => Content'Length, Path_Length => Path'Length, Name => Item.Name, File_Name => Item.File_Name,
+     Content_Type => Item.Content_Type, Content => Slid (Content), Path => Slid (Path), Size => Size);
+
+  procedure Parse (Request : Requests.Request; Into : in out Form; Valid : in out Boolean) is
+    BOUNDARY : constant Str := Boundary_Of (Requests.Header (Request, "Content-Type"));
+    DATA     : constant Str := Requests.Content (Request);
+    MARKER   : constant Str := "--" & BOUNDARY;
+    Position : Natural;
+    begin
       Into  := (others => <>);
       Valid := False;
-      if not Requests.Has_Content_Type (Request, "multipart/form-data") or else Boundary'Length not in 1 .. 70
-        or else Data'Last > Scanning.MAX_INDEX
-      then
-         return;
-      end if;
-      Position := Scanning.Find (Data, Marker);   --  anything before is a preamble, ignored
-      if Position = 0 then
-         return;
-      end if;
+      if not Accepts (Request, BOUNDARY) or else DATA'Last > Scanning.MAX_INDEX then return; end if;
+      Position := Scanning.Find (DATA, MARKER);
+      if Position = 0 then return; end if;
       loop
-         declare
-            Next : constant Scanning.Step := Scanning.Next_Part (Data, Marker, Position);
-         begin
-            case Next.Kind is
-               when Scanning.Closed =>
-                  Valid := True;
-                  return;
-               when Scanning.Malformed =>
-                  return;
-               when Scanning.Part_Found =>
-                  declare
-                     Item : constant Part := Part_Of (Text_At (Data, Next.Head));
-                  begin
-                     if Item.Name'Length = 0 then
-                        return;
-                     end if;
-                     Into.Parts.Append (With_Content (Item, Text_At (Data, Next.Content)));
-                  end;
-                  Position := Next.Next;
-            end case;
-         end;
+        declare
+          NEXT : constant Scanning.Step := Scanning.Next_Part (DATA, MARKER, Position);
+        begin
+          case NEXT.Kind is
+            when Scanning.Closed     => Valid := True; return;
+            when Scanning.Malformed  => return;
+            when Scanning.Part_Found =>
+              declare
+                CONTENT : constant Str  := Text_At (DATA, NEXT.Content);
+                ITEM    : constant Part := Part_Of (Text_At (DATA, NEXT.Head), CONTENT, Size => CONTENT'Length);
+              begin
+                if ITEM.Name'Length = 0 then return; end if;
+                Into.Parts.Append (ITEM);
+              end;
+              Position := NEXT.Next;
+          end case;
+        end;
       end loop;
-   end Parse;
+    end;
 
-   function Part_Count (This : Form) return Natural is (Natural (This.Parts.Length));
-   function Name (This : Form; Index : Positive) return Str is (This.Parts (Index).Name);
-   function File_Name (This : Form; Index : Positive) return Str is (This.Parts (Index).File_Name);
-   function Content_Type (This : Form; Index : Positive) return Str is (This.Parts (Index).Content_Type);
-   function Content (This : Form; Index : Positive) return Str is (This.Parts (Index).Content);
+  function Part_Count   (This : Form)                   return Natural is (Natural (This.Parts.Length));
+  function Name         (This : Form; Index : Positive) return Str     is (This.Parts (Index).Name);
+  function File_Name    (This : Form; Index : Positive) return Str     is (This.Parts (Index).File_Name);
+  function Content_Type (This : Form; Index : Positive) return Str     is (This.Parts (Index).Content_Type);
+  function Content      (This : Form; Index : Positive) return Str     is (This.Parts (Index).Content);
+  function Saved_Path   (This : Form; Index : Positive) return Str     is (This.Parts (Index).Path);
+  function Saved_Size   (This : Form; Index : Positive) return Long    is (This.Parts (Index).Size);
 
-   function Find (This : Form; Name : Str) return Natural is begin
-      for Index in 1 .. Part_Count (This) loop
-         if This.Parts (Index).Name = Name then
-            return Index;
-         end if;
+  function Find (This : Form; Name : Str) return Natural is
+    begin
+      for I in 1..Part_Count (This) loop
+        if This.Parts (I).Name = Name then return I; end if;
       end loop;
       return 0;
-   end Find;
+    end;
 
-   function Field (This : Form; Name : Str; Default : Str_UTF8 := "") return Str_UTF8 is
-      Index : constant Natural := Find (This, Name);
-   begin
-      if Index = 0 or else This.Parts (Index).File_Name'Length > 0
-        or else not Encoding.Valid_Utf8 (This.Parts (Index).Content)
-      then
-         return Default;
-      end if;
-      return Str_UTF8 (This.Parts (Index).Content);
-   end Field;
+  function Is_File (This : Form; Index : Natural) return Boolean is (Index > 0 and then This.Parts (Index).File_Name'Length > 0);
 
-   function Has_File (This : Form; Name : Str) return Boolean is
-      Index : constant Natural := Find (This, Name);
-   begin
-      return Index > 0 and then This.Parts (Index).File_Name'Length > 0;
-   end Has_File;
+  function Has_File (This : Form; Name : Str) return Boolean is (Is_File (This, Find (This, Name)));
 
-   procedure Save (This : Form; Name : Str; Path : Str) is
-      Index : constant Natural := Find (This, Name);
-      File  : OS.File_Handle;
-   begin
-      if Index = 0 then
-         raise Name_Error with To_String ("no part named " & Name);
+  function Field (This : Form; Name : Str; Default : Str_UTF8 := "") return Str_UTF8 is
+    (declare
+       INDEX : constant Natural := Find (This, Name);
+     begin
+       (if INDEX = 0 or else Is_File (This, INDEX) or else not Encoding.Valid_Utf8 (This.Parts (INDEX).Content) then Default
+        else Str_UTF8 (This.Parts (INDEX).Content)));
+
+  procedure Save (This : Form; Name : Str; Path : Str) is
+    INDEX : constant Natural := Find (This, Name);
+    File  : OS.File_Handle;
+    begin
+      if INDEX = 0 then raise Name_Error with To_String ("no part named " & Name); end if;
+      if This.Parts (INDEX).Path_Length > 0 then
+        declare
+          SAVED : constant Str := This.Parts (INDEX).Path;
+        begin
+          if OS.Exists (Path) then OS.Delete_File (Path); end if;
+          if not OS.Rename (SAVED, Path) then
+            OS.Copy_File (SAVED, Path);
+            OS.Delete_File (SAVED);
+          end if;
+        end;
+      else
+        File := OS.Create_File (Path);
+        OS.Write_File (File, This.Parts (INDEX).Content);
+        OS.Close_File (File);
       end if;
-      if This.Parts (Index).Path_Length > 0 then
-         declare
-            Saved : constant Str := This.Parts (Index).Path;
-         begin
-            if OS.Exists (Path) then
-               OS.Delete_File (Path);
-            end if;
-            if not OS.Rename (Saved, Path) then   --  another file system: copy, then delete
-               OS.Copy_File (Saved, Path);
-               OS.Delete_File (Saved);
-            end if;
-            return;
-         end;
-      end if;
-      File := OS.Create_File (Path);
-      OS.Write_File (File, This.Parts (Index).Content);
-      OS.Close_File (File);
-   exception
+    exception
       when others =>
-         OS.Close_File (File);
-         raise;
-   end Save;
+        OS.Close_File (File);
+        raise;
+    end;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  Streamed bodies
-
-   function Saved_Path (This : Form; Index : Positive) return Str is (This.Parts (Index).Path);
-   function Saved_Size (This : Form; Index : Positive) return Long is (This.Parts (Index).Size);
-
-   procedure Discard (This : Form) is begin
+  procedure Discard (This : Form) is
+    begin
       for Item of This.Parts loop
-         if Item.Path_Length > 0 and then OS.Exists (Item.Path) then
-            OS.Delete_File (Item.Path);
-         end if;
+        if Item.Path_Length > 0 and then OS.Exists (Item.Path) then OS.Delete_File (Item.Path); end if;
       end loop;
-   end Discard;
+    end;
 
-   procedure Save_Stream
-     (Request          : Requests.Request;
-      Directory        : Str;
-      Into             : in out Form;
-      Valid            : in out Boolean;
-      Max_Field_Length : Positive := 65_536;
-      Max_Parts        : Positive := 100)
-   is
-      use Sparrow.Buffers;
+  ---------------
+  -- Streaming --
+  ---------------
 
-      Boundary  : constant Str := Boundary_Of (Requests.Header (Request, "Content-Type"));
-      Marker    : constant Str := "--" & Boundary;
-      Delimiter : constant Str := CRLF & Marker;   --  what ends a part's content
-      Max_Head  : constant := 16_384;                 --  a part's header lines
+  procedure Save_Stream (Request          : Requests.Request;
+                         Directory        : Str;
+                         Into             : in out Form;
+                         Valid            : in out Boolean;
+                         Max_Field_Length : Positive := 65_536;
+                         Max_Parts        : Positive := 100) is
+    use Sparrow.Buffers;
 
-      type Stage is (Preamble, After_Marker, Part_Head, Part_Content, Epilogue);
+    type Stage       is (Preamble, After_Marker, Part_Head, Part_Content, Epilogue);
+    type Part_Access is access Part;
 
-      Field_Too_Long : exception;
+    procedure Free is new Unchecked_Deallocation (Part, Part_Access);
 
-      Window    : Buffer;             --  bytes read and not yet used
-      At_End    : Boolean := False;   --  the body has no more
-      Current   : Stage := Preamble;
-      type Part_Access is access Part;
-      procedure Free is new Unchecked_Deallocation (Part, Part_Access);
-      Head      : Part_Access;        --  the current part, without content
-      Field     : Buffer;             --  a field's value so far
-      File      : OS.File_Handle;
-      Size      : Long := 0;
-      Path      : Buffers.Ptr_Str;
+    Field_Too_Long : exception;
 
-      --  More of the body into Window; At_End once there is none.
-      procedure Read_More is
-         Piece : Str (1 .. 65_536);
-         Last  : Natural;
+    BOUNDARY  : constant Str := Boundary_Of (Requests.Header (Request, "Content-Type"));
+    MARKER    : constant Str := "--" & BOUNDARY;
+    DELIMITER : constant Str := CRLF & MARKER;
+    Window    : Buffer;
+    At_End    : Boolean := False;
+    Current   : Stage   := Preamble;
+    Head      : Part_Access;
+    Field     : Buffer;
+    File      : OS.File_Handle;
+    Size      : Long    := 0;
+    Path      : Buffers.Ptr_Str;
+    Found     : Natural;
+
+    procedure Read_More is
+      Piece : Str (1..PIECE_LENGTH);
+      Last  : Natural;
       begin
-         Bodies.Read (Request, Piece, Last);
-         if Last < Piece'First then
-            At_End := True;
-         else
-            Append (Window, Piece (1 .. Last));
-         end if;
-      end Read_More;
+        Bodies.Read (Request, Piece, Last);
+        if Last < Piece'First then At_End := True; else Append (Window, Piece (1..Last)); end if;
+      end;
 
-      --  A new file in Directory, with a random name.
-      function New_Path return Str is
-         Token : Str (1 .. 24);
-         Last  : Natural;
+    function New_Path return Str is
+      Token : Str (1..TOKEN_LENGTH);
+      Last  : Natural;
       begin
-         Crypto.Random.Token (18, Token, Last);
-         return OS.Compose (Directory, "upload-" & Token (1 .. Last));
-      end New_Path;
+        Crypto.Random.Token (TOKEN_BYTES, Token, Last);
+        return OS.Compose (Directory, "upload-" & Token (1..Last));
+      end;
 
-      --  Content bytes of the current part.
-      procedure Take_Content (Bytes : Str) is begin
-         if OS.Is_Open (File) then
-            OS.Write_File (File, Bytes);
-            Size := Size + Bytes'Length;
-         elsif Field.Length + Bytes'Length > Max_Field_Length then
-            raise Field_Too_Long;
-         else
-            Append (Field, Bytes);
-         end if;
-      end Take_Content;
+    procedure Take_Content (Bytes : Str) is
+      begin
+        if OS.Is_Open (File) then
+          OS.Write_File (File, Bytes);
+          Size := Size + Bytes'Length;
+        elsif Field.Length + Bytes'Length > Max_Field_Length then
+          raise Field_Too_Long;
+        else
+          Append (Field, Bytes);
+        end if;
+      end;
 
-      --  The current part is complete.
-      procedure End_Part is begin
-         if OS.Is_Open (File) then
-            OS.Close_File (File);
-            Into.Parts.Append
-              (Part'(Name_Length => Head.Name_Length, File_Length => Head.File_Length, Type_Length => Head.Type_Length,
-                Content_Length => 0, Path_Length => Path'Length, Name => Head.Name, File_Name => Head.File_Name,
-                Content_Type => Head.Content_Type, Content => "", Path => Slid (Path.all), Size => Size));
-            Free (Path);
-         else
-            Into.Parts.Append (With_Content (Head.all, Content (Field)));
-            Clear (Field);
-         end if;
-      end End_Part;
+    procedure End_Part is
+      begin
+        if OS.Is_Open (File) then
+          OS.Close_File (File);
+          Into.Parts.Append (Completed (Head.all, Path => Path.all, Size => Size));
+          Free (Path);
+        else
+          Into.Parts.Append (Completed (Head.all, Content (Field), Size => Long (Field.Length)));
+          Clear (Field);
+        end if;
+      end;
 
-      procedure Clean_Up is begin
-         OS.Close_File (File);
-         if Path /= null then
-            if OS.Exists (Path.all) then
-               OS.Delete_File (Path.all);
-            end if;
-            Free (Path);
-         end if;
-         Discard (Into);
-         Into := (others => <>);
-         Free (Window);
-         Free (Field);
-         Free (Head);
-      end Clean_Up;
+    procedure Release is
+      begin
+        Free (Window);
+        Free (Field);
+        Free (Head);
+      end;
 
-      Found : Natural;
-   begin
+    procedure Clean_Up is
+      begin
+        OS.Close_File (File);
+        if Path /= null then
+          if OS.Exists (Path.all) then OS.Delete_File (Path.all); end if;
+          Free (Path);
+        end if;
+        Discard (Into);
+        Into := (others => <>);
+        Release;
+      end;
+
+    function Starts_With (Text : Str) return Boolean is (Window.Length >= 2 and then Window.Data (1..2) = Text);
+
+    begin
       Into  := (others => <>);
       Valid := False;
-      if not Requests.Has_Content_Type (Request, "multipart/form-data") or else Boundary'Length not in 1 .. 70 then
-         return;
-      end if;
-
+      if not Accepts (Request, BOUNDARY) then return; end if;
       loop
-         case Current is
-            when Preamble =>   --  up to the first marker; what comes before it is ignored
-               Found := Find_In (Content (Window), Marker);
-               if Found > 0 then
-                  Consume (Window, Found - 1 + Marker'Length);
-                  Current := After_Marker;
-               elsif At_End then
-                  exit;
-               else
-                  if Window.Length > Marker'Length then
-                     Consume (Window, Window.Length - Marker'Length);
-                  end if;
-                  Read_More;
-               end if;
-
-            when After_Marker =>   --  "--" ends the body; else blanks, then the line's end
-               if Window.Length >= 2 and then Window.Data (1 .. 2) = "--" then
-                  Current := Epilogue;
-               else
-                  Found := Find_In (Content (Window), CRLF);
-                  if Found > 0 then
-                     exit when (for some Symbol of Window.Data (1 .. Found - 1) => Symbol not in ' ' | HT);
-                     Consume (Window, Found + 1);
-                     Current := Part_Head;
-                  elsif At_End or else Window.Length > 256 then
-                     exit;
-                  else
-                     Read_More;
-                  end if;
-               end if;
-
-            when Part_Head =>
-               if Window.Length >= 2 and then Window.Data (1 .. 2) = CRLF then
-                  Found := 1;   --  no header lines
-               else
-                  Found := Find_In (Content (Window), CRLF & CRLF);
-                  Found := (if Found = 0 then 0 else Found + 2);
-               end if;
-               if Found > 0 then
-                  exit when Natural (Into.Parts.Length) = Max_Parts;
-                  declare
-                     Item : constant Part := Part_Of (Window.Data (1 .. Found - 1 - (if Found = 1 then 0 else 2)));
-                  begin
-                     exit when Item.Name'Length = 0;
-                     Free (Head);
-                     Head := new Part'(Item);
-                  end;
-                  Consume (Window, Found + 1);
-                  if Head.File_Length > 0 then
-                     Path := new Str'(New_Path);
-                     File := OS.Create_File (Path.all);
-                     Size := 0;
-                  end if;
-                  Current := Part_Content;
-               elsif At_End or else Window.Length > Max_Head then
-                  exit;
-               else
-                  Read_More;
-               end if;
-
-            when Part_Content =>   --  up to CRLF and the marker; keep what might be the start of one
-               Found := Find_In (Content (Window), Delimiter);
-               if Found > 0 then
-                  Take_Content (Window.Data (1 .. Found - 1));
-                  Consume (Window, Found - 1 + Delimiter'Length);
-                  End_Part;
-                  Current := After_Marker;
-               elsif At_End then
-                  exit;
-               else
-                  if Window.Length >= Delimiter'Length then
-                     Take_Content (Window.Data (1 .. Window.Length - Delimiter'Length + 1));
-                     Consume (Window, Window.Length - Delimiter'Length + 1);
-                  end if;
-                  Read_More;
-               end if;
-
-            when Epilogue =>   --  read to the end, so the connection stays usable
-               Clear (Window);
-               if At_End then
-                  Valid := True;
-                  Free (Window);
-                  Free (Field);
-                  Free (Head);
-                  return;
-               end if;
-               Read_More;
-         end case;
+        case Current is
+          when Preamble =>
+            Found := Scanning.Find (Content (Window), MARKER);
+            if Found > 0 then
+              Consume (Window, Found - 1 + MARKER'Length);
+              Current := After_Marker;
+            elsif At_End then
+              exit;
+            else
+              if Window.Length > MARKER'Length then Consume (Window, Window.Length - MARKER'Length); end if;
+              Read_More;
+            end if;
+          when After_Marker =>
+            Found := Scanning.Find (Content (Window), CRLF);
+            if Starts_With ("--") then
+              Current := Epilogue;
+            elsif Found > 0 then
+              exit when (for some Symbol of Window.Data (1..Found - 1) => Symbol not in ' ' | HT);
+              Consume (Window, Found + 1);
+              Current := Part_Head;
+            elsif At_End or else Window.Length > MAX_MARKER_LINE then
+              exit;
+            else
+              Read_More;
+            end if;
+          when Part_Head =>
+            Found := (if Starts_With (CRLF) then 1 else Scanning.Find (Content (Window), CRLF & CRLF));
+            Found := (if Found <= 1 then Found else Found + 2);
+            if Found > 0 then
+              exit when Natural (Into.Parts.Length) = Max_Parts;
+              declare
+                ITEM : constant Part := Part_Of (Window.Data (1..Found - 1 - (if Found = 1 then 0 else 2)));
+              begin
+                exit when ITEM.Name'Length = 0;
+                Free (Head);
+                Head := new Part'(ITEM);
+              end;
+              Consume (Window, Found + 1);
+              if Head.File_Length > 0 then
+                Path := new Str'(New_Path);
+                File := OS.Create_File (Path.all);
+                Size := 0;
+              end if;
+              Current := Part_Content;
+            elsif At_End or else Window.Length > MAX_HEAD then
+              exit;
+            else
+              Read_More;
+            end if;
+          when Part_Content =>
+            Found := Scanning.Find (Content (Window), DELIMITER);
+            if Found > 0 then
+              Take_Content (Window.Data (1..Found - 1));
+              Consume (Window, Found - 1 + DELIMITER'Length);
+              End_Part;
+              Current := After_Marker;
+            elsif At_End then
+              exit;
+            else
+              if Window.Length >= DELIMITER'Length then
+                Take_Content (Window.Data (1..Window.Length - DELIMITER'Length + 1));
+                Consume (Window, Window.Length - DELIMITER'Length + 1);
+              end if;
+              Read_More;
+            end if;
+          when Epilogue =>
+            Clear (Window);
+            if At_End then
+              Valid := True;
+              Release;
+              return;
+            end if;
+            Read_More;
+        end case;
       end loop;
-      Clean_Up;   --  malformed
-   exception
+      Clean_Up;
+    exception
       when Field_Too_Long =>
-         Clean_Up;
+        Clean_Up;
       when others =>
-         Clean_Up;
-         raise;
-   end Save_Stream;
+        Clean_Up;
+        raise;
+    end;
 
-end Sparrow.Http.Multipart;
+end;

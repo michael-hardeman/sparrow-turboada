@@ -33,7 +33,7 @@ package body Note_Routes is
       function Keys return Key_Set;
       function Fetched return Unix_Seconds;
    private
-      Current : Key_Set := Empty_Set;
+      Current : Key_Set := EMPTY_SET;
       When_At : Unix_Seconds := 0;
    end Trusted;
 
@@ -201,7 +201,7 @@ package body Note_Routes is
       Claims : Document (Node_Capacity => 32, Text_Capacity => 2048);
       Valid  : Boolean := False;
    begin
-      if Token'Length in 1 .. Max_Signed_Token_Length then
+      if Token'Length in 1 .. MAX_SIGNED_TOKEN_LENGTH then
          --  A key this server has not seen: the issuer may have rotated its keys since they were fetched.
          if not Has_Key (Trusted.Keys, Key_Id_Of (Token)) and then Now - Trusted.Fetched >= Refetch_After then
             Fetch_Keys (Now);

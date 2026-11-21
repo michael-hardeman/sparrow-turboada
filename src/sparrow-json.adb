@@ -1,4 +1,5 @@
 with Unchecked_Deallocation;
+with Sparrow.Buffers;
 with Sparrow.Encoding;
 with Sparrow.Strings;        use Sparrow.Strings;
 
@@ -6,8 +7,17 @@ package body Sparrow.Json is
 
   procedure Free is new Unchecked_Deallocation (Node_Array, Node_Array_Access);
 
-  procedure Initialize (This : in out Document) is begin This.Nodes := new Node_Array (1..This.Node_Capacity); end;
-  procedure Finalize   (This : in out Document) is begin Free (This.Nodes); end;
+  procedure Initialize (This : in out Document) is
+    begin
+      This.Nodes := new Node_Array (1..This.Node_Capacity);
+      This.Text  := new Str (1..This.Text_Capacity);
+    end;
+
+  procedure Finalize (This : in out Document) is
+    begin
+      Free (This.Nodes);
+      Buffers.Free (This.Text);
+    end;
 
   NO_SPAN : constant Span := (First => 1, Last => 0);
 

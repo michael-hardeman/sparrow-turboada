@@ -759,7 +759,7 @@ package body Sparrow.Postgres is
       for Row in 0 .. Rows - 1 loop
          for Column in 0 .. Columns - 1 loop
             if PQgetisnull (Source, Row, Column) = 1 then
-               Add_Field (This.Fields, This.Field_Count, Field (Postgres_Wire.Null_Field), Added);
+               Add_Field (This.Fields, This.Field_Count, Field (Postgres_Wire.NULL_FIELD), Added);
             else
                declare
                   Length : constant Natural := Natural (PQgetlength (Source, Row, Column));
@@ -926,7 +926,7 @@ package body Sparrow.Postgres is
       if This.Fields = null or else Row > Result.Row_Count or else Column > Result.Column_Count
         or else Index > Long (This.Field_Count)
       then
-         return Field (Postgres_Wire.Null_Field);   --  outside the result: reads as NULL
+         return Field (Postgres_Wire.NULL_FIELD);   --  outside the result: reads as NULL
       end if;
       return This.Fields (Positive (Index));
    end Field_At;

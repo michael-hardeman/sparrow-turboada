@@ -17,12 +17,15 @@ out once the compiler is fixed.
 | 6 | `Ptr'Access`, where `Ptr` is an aliased object of an access type, raises CONSTRAINT_ERROR when `Ptr` is null, as if the prefix were dereferenced. | Resolving any host name raised CONSTRAINT_ERROR. | `getaddrinfo` takes `Result'Address`. |
 | 8 | A slice passed to a constrained array subtype parameter is not slid (`F (Data (13..16))` with `Item : Four_Bytes`); CONSTRAINT_ERROR. | `Sparrow.IO.Addresses.Image` raised on every IPv4-mapped address (`::ffff:a.b.c.d`). | `Quad_Image` takes the unconstrained `Byte_Array`. |
 | 9 | A positional aggregate as a branch of a conditional expression, assigned to a slice (`Into (1..2) := (if F then (5, 6) else (6, 5))`), raises CONSTRAINT_ERROR. Qualified (`Bytes'(5, 6)`) it works. | Every server failed to start (`Socket_Storage.Encode`). | Qualify each branch aggregate. |
+| 11 | In a `Limited_Controlled` extension with a discriminant-sized array component, the components after the array, the array's default value and the object's size are computed as if the parent part were absent: the next component overlaps the array's last 4 bytes, the default is written 4 bytes early, and an allocated object is 4 bytes short. | `Sparrow.Json.Parse` rejected `"abc"` and `12345678` (Text_Length overwritten by the text), raised CONSTRAINT_ERROR on fuzz inputs, and corrupted the heap when the document was allocated (JWKS parsing). | `Document.Text` is on the heap, allocated in `Initialize`. |
 
 ## Rejected Ada
 
 | # | Bug | Seen as | Workaround in Sparrow |
 |---|-----|---------|-----------------------|
 | 7 | With `Image (Long)` and `Image (Integer)` both visible, `Image (Long (X) - 900)` is called ambiguous, though the operand is a `Long` (a converted operand and a literal). | Test programs only. | Qualify the operand: `Image (Long'(Long (X) - 900))`. |
+| 10 | A use clause in one unit's body (`use P.Sig` in `P.User`) is also applied in another unit's body compiled with it, so a call there that names a subprogram of both packages is called ambiguous. | Differential tests that compile an old copy of `Sparrow.S3` beside the new one. | Qualify the calls (`Old_Sig.Uri_Encode`); Sparrow itself has no such pair. |
+| 12 | A function overloading an enumeration literal of the same package (`type Kind is (Text, ...)` and `function Text (A, B : Integer)`) is not found by a selected call with arguments: `P.Text (1, 2)` resolves to the literal and is rejected. | Differential tests calling `Valkey.Text (Connection, Reply)`. | A renaming of the function in the test; Sparrow's own calls are unselected. |
 
 ## Build
 

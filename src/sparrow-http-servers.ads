@@ -32,7 +32,7 @@ package Sparrow.Http.Servers is
       Port              : IO.Sockets.Port_Number  := 8080;
       Reactors          : Natural                 := 0;        --  0: one per processor
       Workers           : Worker_Id               := 8;
-      Limits            : Parser.Limits           := Parser.Default_Limits;
+      Limits            : Parser.Limits           := Parser.DEFAULT_LIMITS;
       --  Per reactor. An unused slot costs 16 bytes; a connection's record (under 1 KiB, plus its buffers) is
       --  allocated when its slot is first used and kept for the next connection, so memory follows the most
       --  connections open at once. The start-up log line reports both.

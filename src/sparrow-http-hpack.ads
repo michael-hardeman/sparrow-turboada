@@ -1,98 +1,69 @@
---  HPACK (RFC 7541), the header compression of HTTP/2: a decoder for the header blocks clients send, and an
---  encoder for the server's responses.
---
---  The decoder keeps the dynamic table the client's encoder fills, so one Decoder serves one connection and sees
---  every header block of it, in order. Its table lives in a fixed array (Table_Capacity bytes, the size HTTP/2
---  starts with and the most a client may choose): nothing is allocated.
---
---  The encoder keeps no state: every field is sent as a literal that is not indexed, naming a static-table entry
---  where one fits. Responses compress less than they could, but nothing a client says can change what the
---  encoder holds.
 with Sparrow.Buffers; use Sparrow.Buffers;
-
 with Sparrow.Strings; use Sparrow.Strings;
+
 package Sparrow.Http.Hpack is
 
-   Table_Capacity : constant := 4096;   --  SETTINGS_HEADER_TABLE_SIZE as the server announces it
+  TABLE_CAPACITY : constant := 4096;
 
-   type Decoder is private;
+  type Decoder is private;
+  type Outcome is (Decoded, Malformed, Too_Large);
 
-   --  A decoder with an empty table.
-   function New_Decoder return Decoder;
-
-   --  Where one decoded field is in the text Decode writes: Name_First .. Name_Last, Value_First .. Value_Last
-   --  (empty when Last < First).
-   type Field is record
+  type Field is record
       Name_First  : Positive := 1;
-      Name_Last   : Natural := 0;
+      Name_Last   : Natural  := 0;
       Value_First : Positive := 1;
-      Value_Last  : Natural := 0;
-   end record;
+      Value_Last  : Natural  := 0;
+    end record;
 
-   type Field_Array is array (Positive range <>) of Field;
+  type Field_Array is array (Positive range <>) of Field;
 
-   type Outcome is
-     (Decoded,
-      Malformed,     --  not HPACK: a connection error (COMPRESSION_ERROR)
-      Too_Large);    --  more text than Text holds, or more fields than Fields
+  function New_Decoder return Decoder;
 
-   --  Whether Item's name and value lie within Text (1 .. Last).
-   function Within (Item : Field; Last : Natural) return Boolean is
-     (Item.Name_First - 1 <= Item.Name_Last and then Item.Name_Last <= Last
-      and then Item.Value_First - 1 <= Item.Value_Last and then Item.Value_Last <= Last);
+  function Within (Item : Field; Last : Natural) return Boolean is
+    (Item.Name_First - 1 <= Item.Name_Last and then Item.Name_Last <= Last
+       and then Item.Value_First - 1 <= Item.Value_Last and then Item.Value_Last <= Last);
 
-   --  Decode one whole header block: the fields' names and values go into Text (1 .. Text_Last), one after
-   --  another, and Fields (1 .. Count) say where. After Malformed or Too_Large the table no longer matches the
-   --  client's: end the connection.
-   procedure Decode
-     (This      : in out Decoder;
-      Block     : Str;
-      Text      : in out Str;
-      Text_Last : in out Natural;
-      Fields    : in out Field_Array;
-      Count     : in out Natural;
-      Result    : in out Outcome);
+  procedure Decode (This      : in out Decoder;
+                    Block     : Str;
+                    Text      : in out Str;
+                    Text_Last : in out Natural;
+                    Fields    : in out Field_Array;
+                    Count     : in out Natural;
+                    Result    : in out Outcome);
 
-   --  The encoder. Name must already be lower case, as HTTP/2 requires.
-   procedure Encode_Status (Into : in out Buffer; Status : Status_Code);
-
-   procedure Encode_Field (Into : in out Buffer; Name, Value : Str);
-
-   --  Primitives, also for tests: an integer with an N-bit prefix (RFC 7541 5.1) whose first byte carries Flags
-   --  above the prefix, and Huffman decoding (5.2).
-   procedure Encode_Integer (Into : in out Buffer; Value : Natural; Prefix_Bits : Positive; Flags : Natural);
-
-   procedure Decode_Huffman (Source : Str; Text : in out Str; Last : in out Natural; Result : in out Outcome);
+  procedure Encode_Status  (Into : in out Buffer; Status : Status_Code);
+  procedure Encode_Field   (Into : in out Buffer; Name, Value : Str);
+  procedure Encode_Integer (Into : in out Buffer; Value : Natural; Prefix_Bits : Positive; Flags : Natural);
+  procedure Decode_Huffman (Source : Str; Text : in out Str; Last : in out Natural; Result : in out Outcome);
 
 private
 
-   type Ring_Position is mod Table_Capacity;
-   Max_Entries : constant := Table_Capacity / 32;   --  every entry counts 32 bytes beyond its text
-   type Entry_Position is mod Max_Entries;
+  MAX_ENTRIES : constant := TABLE_CAPACITY / 32;
 
-   subtype Table_Size is Natural range 0 .. Table_Capacity;
+  type Ring_Position  is mod TABLE_CAPACITY;
+  type Entry_Position is mod MAX_ENTRIES;
 
-   type Table_Entry is record
-      Start        : Ring_Position := 0;   --  the name, then the value, from here round the ring
-      Name_Length  : Table_Size := 0;
-      Value_Length : Table_Size := 0;
-   end record;
+  subtype Table_Size is Natural range 0..TABLE_CAPACITY;
 
-   type Byte_Ring is array (Ring_Position) of Char;
-   type Entry_Ring is array (Entry_Position) of Table_Entry;
+  type Table_Entry is record
+      Start        : Ring_Position := 0;
+      Name_Length  : Table_Size    := 0;
+      Value_Length : Table_Size    := 0;
+    end record;
 
-   --  The entries are a queue: Count of them, the newest at Newest, older ones before it round the ring. Their
-   --  text is a queue in Bytes too, Next_Byte where the next entry's goes.
-   type Decoder is record
-      Bytes     : Byte_Ring := (others => ' ');
-      Next_Byte : Ring_Position := 0;
+  type Byte_Ring  is array (Ring_Position)  of Char;
+  type Entry_Ring is array (Entry_Position) of Table_Entry;
+
+  type Decoder is record
+      Bytes     : Byte_Ring                    := (others => ' ');
+      Next_Byte : Ring_Position                := 0;
       Entries   : Entry_Ring;
-      Newest    : Entry_Position := Entry_Position'Last;
-      Count     : Natural range 0 .. Max_Entries := 0;
-      Size      : Table_Size := 0;               --  RFC 7541 4.1: each entry's name and value, plus 32
-      Max_Size  : Table_Size := Table_Capacity;  --  as the client's last size update set it
-   end record;
+      Newest    : Entry_Position               := Entry_Position'Last;
+      Count     : Natural range 0..MAX_ENTRIES := 0;
+      Size      : Table_Size                   := 0;
+      Max_Size  : Table_Size                   := TABLE_CAPACITY;
+    end record;
 
-   function New_Decoder return Decoder is ((others => <>));
+  function New_Decoder return Decoder is ((others => <>));
 
-end Sparrow.Http.Hpack;
+end;

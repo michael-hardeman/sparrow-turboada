@@ -190,7 +190,7 @@ package body Sparrow.Http.Servers is
      (Where      : Str;
       Occurrence : Exception_Occurrence;
       Trace      : Trace_Context := NO_TRACE;
-      Details    : Logs.Fields := Logs.No_Fields)
+      Details    : Logs.Fields := Logs.NO_FIELDS)
    is begin
       Logs.Error (Where & " failed",
                   Log.Trace_Fields (Trace) & Details
@@ -710,7 +710,7 @@ package body Sparrow.Http.Servers is
          Access_Log (Item.Log, 499, 0, "abandoned");
       end if;
       if Item.Body_Open then
-         Lanes (Owner.Id) (Slot).Pipes (Place).Break (Client_Closed);   --  the handler reading it gets Body_Error
+         Lanes (Owner.Id) (Slot).Pipes (Place).Break (CLIENT_CLOSED);   --  the handler reading it gets Body_Error
       end if;
       Drop_Held (Item);
       Set_Lane_Live (Owner, Slot, Place, 0);
@@ -769,7 +769,7 @@ package body Sparrow.Http.Servers is
          end;
       end if;
       if This.Streaming then
-         Pipes (Owner.Id) (Slot).Break (Client_Closed);   --  the handler reading it gets Body_Error
+         Pipes (Owner.Id) (Slot).Break (CLIENT_CLOSED);   --  the handler reading it gets Body_Error
       end if;
       This.Streaming    := False;
       This.Decoding     := False;
@@ -1718,7 +1718,7 @@ package body Sparrow.Http.Servers is
       then
          Pipe.Finish;   --  what follows in Input is the next request
       elsif This.Peer_Done then
-         Pipe.Break (Client_Closed);
+         Pipe.Break (CLIENT_CLOSED);
          This.Close_After := True;
       else
          return;
@@ -2130,7 +2130,7 @@ package body Sparrow.Http.Servers is
                   elsif Current and then This.Busy then
                      This.Busy := False;
                      if This.Streaming then   --  answered before reading the whole body: close after
-                        Pipes (Owner.Id) (Slot).Break (Client_Closed);
+                        Pipes (Owner.Id) (Slot).Break (CLIENT_CLOSED);
                         This.Streaming    := False;
                         This.Decoding     := False;
                         This.Body_Blocked := False;

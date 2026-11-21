@@ -4,7 +4,7 @@ with Sparrow.Strings;           use Sparrow.Strings;
 generic
   type Worker_Index is range <>;
   Path     : Str;
-  Settings : Options              := Default_Options;
+  Settings : Options              := DEFAULT_OPTIONS;
   Schema   : Str                  := "";
   Steps    : Migrations.Step_List := Migrations.NO_STEPS;
 package Sparrow.Sqlite.Per_Worker is

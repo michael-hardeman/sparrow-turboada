@@ -1,146 +1,108 @@
---  A request as a handler sees it: the parsed head, the body, and what the router captured from the path.
---  A Request owns its bytes for as long as the handler runs, on whichever task that is.
---
---  Accessors are total: whatever is absent reads as "". They return bytes: what the client sent, unchecked.
-with Sparrow.Buffers; use Sparrow.Buffers;
+with Sparrow.Buffers;     use Sparrow.Buffers;
+with Sparrow.Encoding;    use Sparrow.Encoding;
 with Sparrow.Http.Parser;
-with Sparrow.Encoding; use Sparrow.Encoding;
 with Sparrow.Json;
+with Sparrow.Strings;     use Sparrow.Strings;
 with Sparrow.Times;
 
-with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Requests is
 
-   type Request is limited private;
+  MAX_PARAMETERS : constant := 8;
 
-   function Verb (This : Request) return Method;
+  type Request is limited private;
 
-   --  The path as sent (still percent-encoded), without the query.
-   function Path (This : Request) return Str;
+  -----------
+  -- Reads --
+  -----------
 
-   --  The whole query string as sent, without the '?'.
-   function Query (This : Request) return Str;
+  function Verb             (This : Request)                     return Method;
+  function Path             (This : Request)                     return Str;
+  function Query            (This : Request)                     return Str;
+  function Content          (This : Request)                     return Str;
+  function Body_Streamed    (This : Request)                     return Boolean;
+  function Header           (This : Request; Name : Str)         return Str;
+  function Has_Header       (This : Request; Name : Str)         return Boolean;
+  function Has_Content_Type (This : Request; Media_Type : Str)   return Boolean;
+  function Parameter        (This : Request; Name : Str)         return Str;
+  function Query_Value      (This : Request; Name : Str)         return Str;
+  function Has_Query_Value  (This : Request; Name : Str)         return Boolean;
+  function Form_Value       (This : Request; Name : Str)         return Str;
+  function Cookie           (This : Request; Name : Str)         return Str;
 
-   --  A header's value; the first one when it is repeated. Names are compared without case.
-   function Header (This : Request; Name : Str) return Str;
-   function Has_Header (This : Request; Name : Str) return Boolean;
+  function Parameter_Text    (This : Request; Name : Str; Default : Str_UTF8 := "") return Str_UTF8;
+  function Query_Text        (This : Request; Name : Str; Default : Str_UTF8 := "") return Str_UTF8;
+  function Form_Text         (This : Request; Name : Str; Default : Str_UTF8 := "") return Str_UTF8;
+  function Integer_Parameter (This : Request; Name : Str; Default : Long := 0)      return Long;
+  function Integer_Query     (This : Request; Name : Str; Default : Long := 0)      return Long;
 
-   --  Whether the Content-Type header names Media_Type ("application/json"), ignoring case and any parameters
-   --  ("; charset=utf-8").
-   function Has_Content_Type (This : Request; Media_Type : Str) return Boolean;
+  ----------
+  -- JSON --
+  ----------
 
-   --  The body, as sent (a chunked body decoded). Parse it with Parse_Json, or read a form with Form_Value.
-   --  "" on a route with Body_Mode => Streamed: read the body with Sparrow.Http.Bodies instead.
-   function Content (This : Request) return Str;
+  function Json_Nodes (This : Request) return Json.Node_Index;
+  function Json_Text  (This : Request) return Positive;
+  procedure Parse_Json (This    : Request;
+                        Into    : in out Json.Document;
+                        Options : Json.Parse_Options := Json.DEFAULT_OPTIONS);
 
-   --  Whether the body is read as it arrives (Sparrow.Http.Bodies) rather than held in Content.
-   function Body_Streamed (This : Request) return Boolean;
+  -------------
+  -- Context --
+  -------------
 
-   --  The body parsed as JSON: declare the document with Json_Nodes and Json_Text as its capacities, which fit the
-   --  body and no more, then Parse_Json into it. Check Json.Is_Valid before reading it.
-   function Json_Nodes (This : Request) return Json.Node_Index;
-   function Json_Text  (This : Request) return Positive;
-   procedure Parse_Json
-     (This : Request; Into : in out Json.Document; Options : Json.Parse_Options := Json.DEFAULT_OPTIONS);
+  function Context        (This : Request) return Call_Context;
+  function Worker         (This : Request) return Worker_Count;
+  function Now            (This : Request) return Sparrow.Times.Unix_Seconds;
+  function Connection     (This : Request) return Connection_Id;
+  function Trace          (This : Request) return Trace_Context;
+  function Client_Address (This : Request) return Str;
 
-   --  What a route pattern's ":name" (or "*name") matched, percent-decoded.
-   function Parameter (This : Request; Name : Str) return Str;
+  ------------
+  -- Server --
+  ------------
 
-   --  A query string value, percent-decoded ('+' is a space).
-   function Query_Value (This : Request; Name : Str) return Str;
-   function Has_Query_Value (This : Request; Name : Str) return Boolean;
-
-   --  The same for an application/x-www-form-urlencoded body.
-   function Form_Value (This : Request; Name : Str) return Str;
-
-   --  A cookie of the Cookie header.
-   function Cookie (This : Request; Name : Str) return Str;
-
-   --  The same values checked into text: Default when absent or not well-formed UTF-8.
-   function Parameter_Text (This : Request; Name : Str; Default : Str_UTF8 := "") return Str_UTF8;
-   function Query_Text (This : Request; Name : Str; Default : Str_UTF8 := "") return Str_UTF8;
-   function Form_Text (This : Request; Name : Str; Default : Str_UTF8 := "") return Str_UTF8;
-
-   --  A path capture or query value read as a decimal integer: Default when absent or not one ("/items/:id"
-   --  with database ids from 1 reads a malformed id as Default => 0, which no row has).
-   function Integer_Parameter (This : Request; Name : Str; Default : Long := 0)
-      return Long;
-   function Integer_Query (This : Request; Name : Str; Default : Long := 0)
-      return Long;
-
-   --  Where and when the handler runs (Sparrow.Http.Call_Context), and its parts.
-   function Context (This : Request) return Call_Context;
-   function Worker (This : Request) return Worker_Count;            --  REACTOR_TASK, or the worker's number
-   function Now (This : Request) return Sparrow.Times.Unix_Seconds;  --  read once, as the request arrived
-   function Connection (This : Request) return Connection_Id;       --  to send to later: Sparrow.Http.Streams
-   function Trace (This : Request) return Trace_Context;            --  see Sparrow.Http.Log
-
-   --  The client's IP address as text: the connection's peer, or with Servers.Behind_Proxy the address the
-   --  proxy names in X-Forwarded-For. "" outside a server.
-   function Client_Address (This : Request) return Str;
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  For the server, and for tests that call handlers directly.
-
-   procedure Set_Context (This : in out Request; To : Call_Context);
-
-   MAX_PARAMETERS : constant := 8;
-
-   --  Make This the request whose bytes are Bytes (head and body): This takes the buffer, Bytes is left empty.
-   --  Valid is False when Bytes does not hold exactly one complete request; a chunked one comes decoded,
-   --  every byte after the head being body.
-   procedure Load (This : in out Request; Bytes : in out Buffer; Valid : in out Boolean);
-
-   --  The same with only the head, for a request whose body is streamed.
-   procedure Load_Head (This : in out Request; Bytes : in out Buffer; Valid : in out Boolean);
-
-   --  Record the client's address (at most 45 characters: the longest IPv6 text).
-   procedure Set_Client_Address (This : in out Request; Address : Str);
-
-   --  Mark a request without a body as one whose (empty) body is streamed.
-   procedure Set_Streamed (This : in out Request);
-   --  Record a path capture; ignored past MAX_PARAMETERS or for a name longer than 32.
-   procedure Add_Parameter (This : in out Request; Name : Str; Value : Span);
-
-   --  Where Path starts in the request's bytes (spans given to Add_Parameter are positions there).
-   function Path_First (This : Request) return Positive;
-
-   --  Whether This holds no storage.
-   function Is_Empty (This : Request) return Boolean;
-
-   procedure Free (This : in out Request);
+  procedure Set_Context        (This : in out Request; To : Call_Context);
+  procedure Load               (This : in out Request; Bytes : in out Buffer; Valid : in out Boolean);
+  procedure Load_Head          (This : in out Request; Bytes : in out Buffer; Valid : in out Boolean);
+  procedure Set_Client_Address (This : in out Request; Address : Str);
+  procedure Set_Streamed       (This : in out Request);
+  procedure Add_Parameter      (This : in out Request; Name : Str; Value : Span);
+  procedure Free               (This : in out Request);
+  function  Path_First         (This : Request) return Positive;
+  function  Is_Empty           (This : Request) return Boolean;
 
 private
 
-   subtype Parameter_Name is Str (1 .. 32);
+  MAX_NAME    : constant := 32;
+  MAX_ADDRESS : constant := 45;
 
-   type Captured is record
-      Name        : Parameter_Name := (others => ' ');
-      Name_Length : Natural range 0 .. 32 := 0;
-      Value       : Span;                     --  inside Bytes, still encoded
-   end record;
+  subtype Parameter_Name is Str (1..MAX_NAME);
 
-   type Captured_List is array (1 .. MAX_PARAMETERS) of Captured;
+  type Captured is record
+      Name        : Parameter_Name            := (others => ' ');
+      Name_Length : Natural range 0..MAX_NAME := 0;
+      Value       : Span;
+    end record;
 
-   type Request is limited record
+  type Captured_List is array (1..MAX_PARAMETERS) of Captured;
+
+  type Request is limited record
       Bytes           : Buffer;
-      Head            : Parser.Request_Head;  --  Complete once loaded
+      Head            : Parser.Request_Head;
       Parameters      : Captured_List;
-      Parameter_Total : Natural range 0 .. MAX_PARAMETERS := 0;
+      Parameter_Total : Natural range 0..MAX_PARAMETERS := 0;
       Called          : Call_Context;
-      Streamed        : Boolean := False;
-      Client          : Str (1 .. 45) := (others => ' ');
-      Client_Length   : Natural range 0 .. 45 := 0;
-   end record;
-   function Client_Address (This : Request) return Str is (This.Client (1 .. This.Client_Length));
-   function Body_Streamed (This : Request) return Boolean is (This.Streamed);
+      Streamed        : Boolean                        := False;
+      Client          : Str (1..MAX_ADDRESS)           := (others => ' ');
+      Client_Length   : Natural range 0..MAX_ADDRESS   := 0;
+    end record;
 
-   function Context (This : Request) return Call_Context is (This.Called);
-   function Worker (This : Request) return Worker_Count is (This.Called.Worker);
-   function Now (This : Request) return Sparrow.Times.Unix_Seconds is (This.Called.Now);
-   function Connection (This : Request) return Connection_Id is (This.Called.Connection);
-   function Trace (This : Request) return Trace_Context is (This.Called.Trace);
+  function Client_Address (This : Request) return Str                        is (This.Client (1..This.Client_Length));
+  function Body_Streamed  (This : Request) return Boolean                    is (This.Streamed);
+  function Context        (This : Request) return Call_Context               is (This.Called);
+  function Worker         (This : Request) return Worker_Count               is (This.Called.Worker);
+  function Now            (This : Request) return Sparrow.Times.Unix_Seconds is (This.Called.Now);
+  function Connection     (This : Request) return Connection_Id              is (This.Called.Connection);
+  function Trace          (This : Request) return Trace_Context              is (This.Called.Trace);
+  function Is_Empty       (This : Request) return Boolean                    is (This.Bytes.Data = null);
 
-   function Is_Empty (This : Request) return Boolean is (This.Bytes.Data = null);
-
-end Sparrow.Http.Requests;
+end;
