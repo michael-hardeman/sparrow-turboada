@@ -35,4 +35,4 @@ package Sparrow.Http.Static is
 
   function Folder (Root : Str; Capture : Str := "file"; Max_Age : Natural := 0) return Routers.Route_Handler;
 
-end Sparrow.Http.Static;
+end;

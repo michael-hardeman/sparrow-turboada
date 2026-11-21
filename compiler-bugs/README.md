@@ -26,6 +26,7 @@ out once the compiler is fixed.
 | 7 | With `Image (Long)` and `Image (Integer)` both visible, `Image (Long (X) - 900)` is called ambiguous, though the operand is a `Long` (a converted operand and a literal). | Test programs only. | Qualify the operand: `Image (Long'(Long (X) - 900))`. |
 | 10 | A use clause in one unit's body (`use P.Sig` in `P.User`) is also applied in another unit's body compiled with it, so a call there that names a subprogram of both packages is called ambiguous. | Differential tests that compile an old copy of `Sparrow.S3` beside the new one. | Qualify the calls (`Old_Sig.Uri_Encode`); Sparrow itself has no such pair. |
 | 12 | A function overloading an enumeration literal of the same package (`type Kind is (Text, ...)` and `function Text (A, B : Integer)`) is not found by a selected call with arguments: `P.Text (1, 2)` resolves to the literal and is rejected. | Differential tests calling `Valkey.Text (Connection, Reply)`. | A renaming of the function in the test; Sparrow's own calls are unselected. |
+| 13 | A private type whose full view derives from another (`type Field is new W.Field` in the private part) shows clients the full view's inherited primitives: `P.Is_Null (F)`, where `P.Is_Null` is declared in the visible part, is called ambiguous with the inherited `W.Is_Null`. | Differential tests calling `Postgres.Is_Null`. | None needed: Sparrow calls it only from `Sparrow.Postgres.Queries`, through `Row`. |
 
 ## Build
 

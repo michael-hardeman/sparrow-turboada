@@ -1,10 +1,10 @@
-with Sparrow;                use Sparrow;
-with Sparrow.Crypto;         use Sparrow.Crypto;
+with Sparrow;         use Sparrow;
+with Sparrow.Crypto;  use Sparrow.Crypto;
 with Sparrow.Crypto.Hashes;
+with Sparrow.Http;    use Sparrow.Http;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
-with Sparrow.Strings;        use Sparrow.Strings;
-with Sparrow.Http;           use Sparrow.Http;
+with Sparrow.Strings; use Sparrow.Strings;
 
 package body Hello_Routes is
 
@@ -22,9 +22,9 @@ package body Hello_Routes is
   -----------
 
   procedure Greet (Request : Http_Request; Response : in out Http_Response) is
-    Name : constant Str := Sparrow.Http.Requests.Parameter (Request, "name");
+    NAME : constant Str := Sparrow.Http.Requests.Parameter (Request, "name");
     begin
-      Sparrow.Http.Responses.Send (Response, OK, Str_UTF8 (Str'("Hello, ") & Name & "!" & LF));
+      Sparrow.Http.Responses.Send (Response, OK, Str_UTF8 (Str'("Hello, ") & NAME & "!" & LF));
     end;
 
   ------------
@@ -32,10 +32,11 @@ package body Hello_Routes is
   ------------
 
   procedure Digest (Request : Http_Request; Response : in out Http_Response) is
-    Name : constant Str := Sparrow.Http.Requests.Parameter (Request, "name");
-    Hash : constant Str := To_Hex (Sparrow.Crypto.Hashes.Hash (Sha256, Name));
+    NAME : constant Str := Sparrow.Http.Requests.Parameter (Request, "name");
+    HASH : constant Str := To_Hex (Sparrow.Crypto.Hashes.Hash (Sha256, NAME));
     begin
-      Sparrow.Http.Responses.Send (Response, OK, Str_UTF8 (Str'("{""name"": """) & Name & """, ""sha256"": """ & Hash & """}"),
-                      Media_Type => "application/json");
+      Sparrow.Http.Responses.Send (Response, OK, Str_UTF8 (Str'("{""name"": """) & NAME & """, ""sha256"": """ & HASH & """}"),
+                                   Media_Type => "application/json");
     end;
+
 end;

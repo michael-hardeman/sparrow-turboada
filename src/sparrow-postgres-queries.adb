@@ -170,10 +170,10 @@ package body Sparrow.Postgres.Queries is
        (if From.Position = 0 or else Is_Null (ITEM) then ""
         elsif From.Result.As_Text then Postgres.Text (DB, ITEM)
         else (case Column_Type (DB, From.Result, Column) is
-                when Int2_Oid | Int4_Oid | Int8_Oid => Str_UTF8 (Encoding.Decimal_Image (Integer_Value (DB, ITEM))),
-                when Bool_Oid                       => (if Boolean_Value (DB, ITEM) then "true" else "false"),
-                when Float4_Oid | Float8_Oid        => Str_UTF8 (Float_Image (Float_Value (DB, ITEM))),
-                when Timestamptz_Oid                => Str_UTF8 (Times.Rfc3339 (Timestamp_Value (DB, ITEM))),
+                when INT2_OID | INT4_OID | INT8_OID => Str_UTF8 (Encoding.Decimal_Image (Integer_Value (DB, ITEM))),
+                when BOOL_OID                       => (if Boolean_Value (DB, ITEM) then "true" else "false"),
+                when FLOAT4_OID | FLOAT8_OID        => Str_UTF8 (Float_Image (Float_Value (DB, ITEM))),
+                when TIMESTAMPTZ_OID                => Str_UTF8 (Times.Rfc3339 (Timestamp_Value (DB, ITEM))),
                 when others                         => Postgres.Text (DB, ITEM))));
 
 end;

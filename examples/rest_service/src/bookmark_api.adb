@@ -1,269 +1,261 @@
+with Sparrow;               use Sparrow;
+with Sparrow.Encoding;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.Http.Spans;
 with Sparrow.IO.Process;
-with Sparrow.Json; use Sparrow.Json;
+with Sparrow.Json;          use Sparrow.Json;
 with Sparrow.Json.Builders; use Sparrow.Json.Builders;
 with Sparrow.Jwt;
-with Sparrow.Sqlite; use Sparrow.Sqlite;
+with Sparrow.Sqlite;        use Sparrow.Sqlite;
 with Sparrow.Sqlite.Migrations;
 with Sparrow.Sqlite.Per_Worker;
-with Sparrow.Encoding;
-with Sparrow.Times; use Sparrow.Times;
+with Sparrow.Strings;       use Sparrow.Strings;
+with Sparrow.Times;         use Sparrow.Times;
 
-with Sparrow; use Sparrow;
-with Sparrow.Strings; use Sparrow.Strings;
 package body Bookmark_Api is
 
-   package Requests renames Sparrow.Http.Requests;
-   package Responses renames Sparrow.Http.Responses;
+  package Requests  renames Sparrow.Http.Requests;
+  package Responses renames Sparrow.Http.Responses;
 
-   Signing_Key : Sparrow.Jwt.Key;
+  Signing_Key : Sparrow.Jwt.Key;
 
-   --  The schema, one step per change; add steps, never edit one that has run.
-   Steps : constant Sparrow.Sqlite.Migrations.Step_List :=
-     (1 => Sparrow.Sqlite.Migrations.Step
-        (1, Str'("CREATE TABLE IF NOT EXISTS bookmarks (")
-            & "  id      INTEGER PRIMARY KEY,"
-            & "  url     TEXT NOT NULL,"
-            & "  title   TEXT NOT NULL,"
-            & "  note    TEXT NOT NULL DEFAULT '',"
-            & "  created INTEGER NOT NULL)"));
+  STEPS : constant Sparrow.Sqlite.Migrations.Step_List :=
+    (1 => Sparrow.Sqlite.Migrations.Step (1, Str'("CREATE TABLE IF NOT EXISTS bookmarks (")
+                                             & "  id      INTEGER PRIMARY KEY,"
+                                             & "  url     TEXT NOT NULL,"
+                                             & "  title   TEXT NOT NULL,"
+                                             & "  note    TEXT NOT NULL DEFAULT '',"
+                                             & "  created INTEGER NOT NULL)"));
 
-   --  Every query returns these columns, for Write_Bookmark.
-   Columns : constant Str := "id, url, title, note, created";
+  COLUMNS       : constant Str := "id, url, title, note, created";
+  DATABASE_PATH : constant Str := Sparrow.IO.Process.Environment ("DATABASE", Default => "bookmarks.db");
 
-   package Databases is new Sparrow.Sqlite.Per_Worker
-     (Worker_Id, Path => Sparrow.IO.Process.Environment ("DATABASE", Default => "bookmarks.db"), Steps => Steps);
+  package Databases is new Sparrow.Sqlite.Per_Worker (Worker_Id, Path => DATABASE_PATH, Steps => STEPS);
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  set-up
+  -----------
+  -- Setup --
+  -----------
 
-   procedure Set_Secret (Secret : Str) is begin
+  procedure Set_Secret (Secret : Str) is
+    begin
       Signing_Key := Sparrow.Jwt.To_Key (Secret);
-   end Set_Secret;
+    end;
 
-   function Demo_Token (Subject : Str_UTF8) return Str is
-      Now : Unix_Seconds;
-   begin
+  function Demo_Token (Subject : Str_UTF8) return Str is
+    Now : Unix_Seconds;
+    begin
       Sparrow.IO.Process.Read_Clock (Now);
       return Sparrow.Jwt.Sign_Subject (Signing_Key, Subject, Now, Lifetime => 3600);
-   end Demo_Token;
+    end;
 
-   procedure Open_Connection (Worker : Worker_Id) renames Databases.Open;
-   procedure Close_Connection (Worker : Worker_Id) renames Databases.Close;
+  procedure Open_Connection  (Worker : Worker_Id) renames Databases.Open;
+  procedure Close_Connection (Worker : Worker_Id) renames Databases.Close;
 
-   --  The database connection of the worker running Request's handler.
-   function Worker_Database (Request : Http_Request) return Databases.Reference is
-     (Databases.Connection (Sparrow.Http.Requests.Worker (Request)));
+  function Worker_Database (Request : Http_Request) return Databases.Reference is
+    (Databases.Connection (Requests.Worker (Request)));
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  answers
+  -------------
+  -- Answers --
+  -------------
 
-   procedure Send_Error (Response : in out Http_Response; Status : Status_Code; Message : Str_UTF8) is
-      Json : Builder (Response.Content'Access);
-   begin
-      Sparrow.Http.Responses.Begin_Content (Response, Status, APPLICATION_JSON);
+  procedure Send_Error (Response : in out Http_Response; Status : Status_Code; Message : Str_UTF8) is
+    Json : Builder (Response.Content'Access);
+    begin
+      Responses.Begin_Content (Response, Status, APPLICATION_JSON);
       Begin_Object (Json);
       Member (Json, "error", Message);
       End_Object (Json);
-   end Send_Error;
+    end;
 
-   --  The current row of Row (the Columns) as a JSON object.
-   procedure Write_Bookmark (Json : in out Builder; Row : Statement) is
-      CREATED : constant Unix_Seconds := Unix_Seconds (Integer_Value (Row, "created"));
-   begin
+  procedure Write_Bookmark (Json : in out Builder; Row : Statement) is
+    CREATED : constant Unix_Seconds := Unix_Seconds (Integer_Value (Row, "created"));
+    begin
       Begin_Object (Json);
-      Member (Json, "id", Integer_Value (Row, "id"));
-      Member (Json, "url", Text (Row, "url"));
-      Member (Json, "title", Text (Row, "title"));
-      Member (Json, "note", Text (Row, "note"));
+      Member (Json, "id",      Integer_Value (Row, "id"));
+      Member (Json, "url",     Text (Row, "url"));
+      Member (Json, "title",   Text (Row, "title"));
+      Member (Json, "note",    Text (Row, "note"));
       Member (Json, "created", Str_UTF8 (Rfc3339 (To_Microseconds (CREATED))));
       End_Object (Json);
-   end Write_Bookmark;
+    end;
 
-   --  Answer with the row Query found (Status), or 404 when there is none.
-   procedure Send_Bookmark (Response : in out Http_Response; Query : in out Statement; Status : Status_Code := OK) is
-      Json : Builder (Response.Content'Access);
-   begin
+  procedure Send_Bookmark (Response : in out Http_Response; Query : in out Statement; Status : Status_Code := OK) is
+    Json : Builder (Response.Content'Access);
+    begin
       if not Next_Row (Query) then
-         Send_Error (Response, NOT_FOUND, "no such bookmark");
-         return;
+        Send_Error (Response, NOT_FOUND, "no such bookmark");
+        return;
       end if;
-      Sparrow.Http.Responses.Begin_Content (Response, Status, APPLICATION_JSON);
+      Responses.Begin_Content (Response, Status, APPLICATION_JSON);
       Write_Bookmark (Json, Query);
-   end Send_Bookmark;
+    end;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  checks
+  ------------
+  -- Checks --
+  ------------
 
-   --  Whether the request carries a valid token; answers 401 when not.
-   function Authorized
-     (Request : Http_Request; Response : in out Http_Response) return Boolean
-   is
-      Claims : Document (Node_Capacity => 16, Text_Capacity => 1024);
-      Valid  : Boolean;
-   begin
-      Sparrow.Jwt.Verify
-        (Signing_Key, Sparrow.Jwt.Bearer_Token (Sparrow.Http.Requests.Header (Request, "Authorization")), Sparrow.Http.Requests.Now (Request),
-         Claims, Valid);
+  function Authorized (Request : Http_Request; Response : in out Http_Response) return Boolean is
+    Claims : Document (Node_Capacity => 16, Text_Capacity => 1024);
+    Valid  : Boolean;
+    begin
+      Sparrow.Jwt.Verify (Signing_Key,
+                          Sparrow.Jwt.Bearer_Token (Requests.Header (Request, "Authorization")),
+                          Requests.Now (Request),
+                          Claims,
+                          Valid);
       if not Valid then
-         Sparrow.Http.Responses.Set_Header (Response, "WWW-Authenticate", "Bearer");
-         Send_Error (Response, UNAUTHORIZED, "a valid bearer token is required");
+        Responses.Set_Header (Response, "WWW-Authenticate", "Bearer");
+        Send_Error (Response, UNAUTHORIZED, "a valid bearer token is required");
       end if;
       return Valid;
-   end Authorized;
+    end;
 
-   --  What a bookmark's body must hold, for Create and Replace.
-   Bookmark_Rules : constant Rule_List :=
-     (Required ("url", Text_Shape, Shortest => 1, Longest => 2048),
-      Required ("title", Text_Shape, Shortest => 1, Longest => 200),
-      Optional ("note", Text_Shape, Longest => 2000));
+  BOOKMARK_RULES : constant Rule_List :=
+    (Required ("url",   Text_Shape, Shortest => 1, Longest => 2048),
+     Required ("title", Text_Shape, Shortest => 1, Longest => 200),
+     Optional ("note",  Text_Shape, Longest => 2000));
 
-   --  Whether Fields (the body) will do for a bookmark; answers 415, 400 or 422 when not.
-   function Acceptable (Request : Http_Request; Response : in out Http_Response; Fields : Document) return Boolean is
-      Url : constant Str_UTF8 := Text (Fields, "url");
-   begin
-      if not Sparrow.Http.Requests.Has_Content_Type (Request, "application/json") then
-         Send_Error (Response, UNSUPPORTED_MEDIA_TYPE, "send application/json");
-         return False;
+  function Starts (Text, Prefix : Str_UTF8) return Boolean is
+    (Text'Length >= Prefix'Length and then Text (Text'First..Text'First + Prefix'Length - 1) = Prefix);
+
+  function Acceptable (Request : Http_Request; Response : in out Http_Response; Fields : Document) return Boolean is
+    URL : constant Str_UTF8 := Text (Fields, "url");
+    begin
+      if not Requests.Has_Content_Type (Request, "application/json") then
+        Send_Error (Response, UNSUPPORTED_MEDIA_TYPE, "send application/json");
+        return False;
       elsif not Is_Valid (Fields) then
-         Send_Error (Response, BAD_REQUEST, "the body is not JSON");
-         return False;
-      elsif Problem (Fields, Bookmark_Rules) /= "" then
-         Send_Error (Response, UNPROCESSABLE_CONTENT, Problem (Fields, Bookmark_Rules));
-         return False;
-      elsif not (Url'Length > 7 and then (Url (Url'First .. Url'First + 6) = "http://"
-                                          or else Url (Url'First .. Url'First + 7) = "https://"))
-      then
-         Send_Error (Response, UNPROCESSABLE_CONTENT, "url: must be an http or https URL");
-         return False;
+        Send_Error (Response, BAD_REQUEST, "the body is not JSON");
+        return False;
+      elsif Problem (Fields, BOOKMARK_RULES) /= "" then
+        Send_Error (Response, UNPROCESSABLE_CONTENT, Problem (Fields, BOOKMARK_RULES));
+        return False;
+      elsif URL'Length <= 7 or else not (Starts (URL, "http://") or else Starts (URL, "https://")) then
+        Send_Error (Response, UNPROCESSABLE_CONTENT, "url: must be an http or https URL");
+        return False;
       end if;
       return True;
-   end Acceptable;
+    end;
 
-   --  Fields into Query's parameters 1 (url), 2 (title) and 3 (note).
-   procedure Bind_Fields (Query : in out Statement; Fields : Document) is begin
+  procedure Bind_Fields (Query : in out Statement; Fields : Document) is
+    begin
       Bind (Query, 1, Text (Fields, "url"));
       Bind (Query, 2, Text (Fields, "title"));
-      Bind (Query, 3, Text (Fields, "note"));   --  "" when absent
-   end Bind_Fields;
+      Bind (Query, 3, Text (Fields, "note"));
+    end;
 
-   --  Text as a LIKE pattern matching it anywhere, with its own % and _ taken literally (ESCAPE '\').
-   function Contains_Pattern (Text : Str_UTF8) return Str_UTF8 is
-      Result : Str_UTF8 (1 .. 2 * Text'Length + 2);
-      Last   : Natural := 1;
-   begin
+  function Contains_Pattern (Text : Str_UTF8) return Str_UTF8 is
+    Result : Str_UTF8 (1..2 * Text'Length + 2);
+    Last   : Natural := 1;
+    begin
       Result (1) := '%';
       for Symbol of Text loop
-         if Symbol in '%' | '_' | '\' then
-            Last := Last + 1;
-            Result (Last) := '\';
-         end if;
-         Last := Last + 1;
-         Result (Last) := Symbol;
+        if Symbol in '%' | '_' | '\' then
+          Last := Last + 1;
+          Result (Last) := '\';
+        end if;
+        Last := Last + 1;
+        Result (Last) := Symbol;
       end loop;
       Last := Last + 1;
       Result (Last) := '%';
-      return Result (1 .. Last);
-   end Contains_Pattern;
+      return Result (1..Last);
+    end;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  handlers
+  --------------
+  -- Handlers --
+  --------------
 
-   procedure List (Request : Http_Request; Response : in out Http_Response) is
-      Db     : Database renames Worker_Database (Request);
-      Search : constant Str_UTF8 := Sparrow.Http.Requests.Query_Text (Request, "q");
-      Limit  : constant Long := Long'Min (200, Sparrow.Http.Requests.Integer_Query (Request, "limit", 50));
-      Query  : Statement;
-      Json   : Builder (Response.Content'Access);
-      Timed  : constant Sparrow.Http.Spans.Span := Sparrow.Http.Spans.Start (Request, "search bookmarks");   --  in the trace, when traced
-   begin
-      Prepare (Db, Query,
-               "SELECT " & Columns & " FROM bookmarks"
-               & " WHERE ?1 = '' OR title LIKE ?2 ESCAPE '\' OR url LIKE ?2 ESCAPE '\'"
-               & " ORDER BY id DESC LIMIT ?3");
-      Bind (Query, 1, Search);
-      Bind (Query, 2, Contains_Pattern (Search));
-      Bind (Query, 3, Long'Max (1, Limit));
+  procedure List (Request : Http_Request; Response : in out Http_Response) is
+    SEARCH : constant Str_UTF8                := Requests.Query_Text (Request, "q");
+    LIMIT  : constant Long                    := Long'Min (200, Requests.Integer_Query (Request, "limit", 50));
+    TIMED  : constant Sparrow.Http.Spans.Span := Sparrow.Http.Spans.Start (Request, "search bookmarks");
+    Db     : Database renames Worker_Database (Request);
+    Query  : Statement;
+    Json   : Builder (Response.Content'Access);
+    begin
+      Prepare (Db, Query, "SELECT " & COLUMNS & " FROM bookmarks"
+                          & " WHERE ?1 = '' OR title LIKE ?2 ESCAPE '\' OR url LIKE ?2 ESCAPE '\'"
+                          & " ORDER BY id DESC LIMIT ?3");
+      Bind (Query, 1, SEARCH);
+      Bind (Query, 2, Contains_Pattern (SEARCH));
+      Bind (Query, 3, Long'Max (1, LIMIT));
 
-      Sparrow.Http.Responses.Begin_Content (Response, OK, APPLICATION_JSON);
+      Responses.Begin_Content (Response, OK, APPLICATION_JSON);
       Begin_Object (Json);
       Key (Json, "bookmarks");
       Begin_Array (Json);
       while Next_Row (Query) loop
-         Write_Bookmark (Json, Query);
+        Write_Bookmark (Json, Query);
       end loop;
       End_Array (Json);
       End_Object (Json);
-   end List;
+    end;
 
-   procedure Show (Request : Http_Request; Response : in out Http_Response) is
-      Db    : Database renames Worker_Database (Request);
-      Query : Statement;
-   begin
-      Prepare (Db, Query, "SELECT " & Columns & " FROM bookmarks WHERE id = ?1");
-      Bind (Query, 1, Sparrow.Http.Requests.Integer_Parameter (Request, "id"));
+  procedure Show (Request : Http_Request; Response : in out Http_Response) is
+    Db    : Database renames Worker_Database (Request);
+    Query : Statement;
+    begin
+      Prepare (Db, Query, "SELECT " & COLUMNS & " FROM bookmarks WHERE id = ?1");
+      Bind (Query, 1, Requests.Integer_Parameter (Request, "id"));
       Send_Bookmark (Response, Query);
-   end Show;
+    end;
 
-   procedure Create (Request : Http_Request; Response : in out Http_Response) is
-      Db     : Database renames Worker_Database (Request);
-      Fields : Document (Sparrow.Http.Requests.Json_Nodes (Request), Sparrow.Http.Requests.Json_Text (Request));
-      Insert : Statement;
-   begin
-      Sparrow.Http.Requests.Parse_Json (Request, Fields);
+  procedure Create (Request : Http_Request; Response : in out Http_Response) is
+    Db     : Database renames Worker_Database (Request);
+    Fields : Document (Requests.Json_Nodes (Request), Requests.Json_Text (Request));
+    Insert : Statement;
+    begin
+      Requests.Parse_Json (Request, Fields);
       if not Authorized (Request, Response) or else not Acceptable (Request, Response, Fields) then
-         return;
+        return;
       end if;
-      Prepare (Db, Insert,
-               "INSERT INTO bookmarks (url, title, note, created) VALUES (?1, ?2, ?3, ?4) RETURNING " & Columns);
+      Prepare (Db, Insert, "INSERT INTO bookmarks (url, title, note, created) VALUES (?1, ?2, ?3, ?4) RETURNING " & COLUMNS);
       Bind_Fields (Insert, Fields);
-      Bind (Insert, 4, Long (Sparrow.Http.Requests.Now (Request)));
+      Bind (Insert, 4, Long (Requests.Now (Request)));
       Send_Bookmark (Response, Insert, Status => CREATED);
-      Sparrow.Http.Responses.Set_Header
-        (Response, "Location", "/api/bookmarks/" & Sparrow.Encoding.Decimal_Image (Last_Insert_Id (Db)));
-   end Create;
+      Responses.Set_Header (Response, "Location", "/api/bookmarks/" & Sparrow.Encoding.Decimal_Image (Last_Insert_Id (Db)));
+    end;
 
-   procedure Replace (Request : Http_Request; Response : in out Http_Response) is
-      Db     : Database renames Worker_Database (Request);
-      Fields : Document (Sparrow.Http.Requests.Json_Nodes (Request), Sparrow.Http.Requests.Json_Text (Request));
-      Update : Statement;
-   begin
-      Sparrow.Http.Requests.Parse_Json (Request, Fields);
+  procedure Replace (Request : Http_Request; Response : in out Http_Response) is
+    Db     : Database renames Worker_Database (Request);
+    Fields : Document (Requests.Json_Nodes (Request), Requests.Json_Text (Request));
+    Update : Statement;
+    begin
+      Requests.Parse_Json (Request, Fields);
       if not Authorized (Request, Response) or else not Acceptable (Request, Response, Fields) then
-         return;
+        return;
       end if;
-      Prepare (Db, Update,
-               "UPDATE bookmarks SET url = ?1, title = ?2, note = ?3 WHERE id = ?4 RETURNING " & Columns);
+      Prepare (Db, Update, "UPDATE bookmarks SET url = ?1, title = ?2, note = ?3 WHERE id = ?4 RETURNING " & COLUMNS);
       Bind_Fields (Update, Fields);
-      Bind (Update, 4, Sparrow.Http.Requests.Integer_Parameter (Request, "id"));
+      Bind (Update, 4, Requests.Integer_Parameter (Request, "id"));
       Send_Bookmark (Response, Update);
-   end Replace;
+    end;
 
-   procedure Remove (Request : Http_Request; Response : in out Http_Response) is
-      Db     : Database renames Worker_Database (Request);
-      Delete : Statement;
-   begin
+  procedure Remove (Request : Http_Request; Response : in out Http_Response) is
+    Db     : Database renames Worker_Database (Request);
+    Delete : Statement;
+    begin
       if not Authorized (Request, Response) then
-         return;
+        return;
       end if;
       Prepare (Db, Delete, "DELETE FROM bookmarks WHERE id = ?1");
-      Bind (Delete, 1, Sparrow.Http.Requests.Integer_Parameter (Request, "id"));
+      Bind (Delete, 1, Requests.Integer_Parameter (Request, "id"));
       Run (Delete);
       if Changes (Db) = 0 then
-         Send_Error (Response, NOT_FOUND, "no such bookmark");
+        Send_Error (Response, NOT_FOUND, "no such bookmark");
       else
-         Response.Status := NO_CONTENT;
+        Response.Status := NO_CONTENT;
       end if;
-   end Remove;
+    end;
 
-   function Database_Ready (Request : Http_Request) return Boolean is
-      Db    : Database renames Worker_Database (Request);
-      Query : Statement;
-   begin
+  function Database_Ready (Request : Http_Request) return Boolean is
+    Db    : Database renames Worker_Database (Request);
+    Query : Statement;
+    begin
       Prepare (Db, Query, "SELECT 1");
       return Next_Row (Query);
-   end Database_Ready;
+    end;
 
-end Bookmark_Api;
+end;

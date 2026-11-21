@@ -1,228 +1,227 @@
---  Over libpq in pipeline mode. Parameters are encoded here (binary, at the widths the statements declare) into
---  a command stream, which Flush hands to libpq; results are copied field by field into one buffer and read
---  back through Sparrow.Postgres_Wire.
+with Interfaces.C;
 with Unchecked_Conversion;
 with Unchecked_Deallocation;
-with Sparrow.OS;
-with System;
-with Interfaces.C;
 with Sparrow.Encoding;
-
+with Sparrow.OS;
 with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Postgres is
 
-   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
+  use Interfaces.C;
 
-   package Encoding renames Sparrow.Encoding;
+  subtype Handle is System.Address;
 
-   procedure Free is new Unchecked_Deallocation (Field_Array, Field_Array_Access);
-   procedure Free is new Unchecked_Deallocation (Type_Oid_Array, Type_Oid_Array_Access);
+  type Address_Array is array (Positive range <>) of aliased System.Address with Convention => C;
+  type Int_Array     is array (Positive range <>) of aliased int            with Convention => C;
+  type Oid_Array     is array (Positive range <>) of aliased unsigned       with Convention => C;
 
-   Max_Fields : constant := 2 ** 26;
-
-   --  Postgres counts timestamps in microseconds from 2000-01-01T00:00:00Z.
-   Postgres_Epoch : constant := 946_684_800_000_000;
-
-   Execute_Command : constant Char := 'E';
-   Sync_Command    : constant Char := 'S';
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  libpq
-
-   subtype Handle is System.Address;   --  PGconn, PGresult
-
-   type Address_Array is array (Positive range <>) of aliased System.Address with Convention => C;
-   type Int_Array is array (Positive range <>) of aliased int with Convention => C;
-   type Oid_Array is array (Positive range <>) of aliased unsigned with Convention => C;
-
-   function PQlibVersion return int with Import, Convention => C, External_Name => "PQlibVersion";
-   function PQconnectdbParams (Keywords, Values : System.Address; Expand_Dbname : int) return Handle
-      with Import, Convention => C, External_Name => "PQconnectdbParams";
-   function PQstatus (Connection : Handle) return int with Import, Convention => C, External_Name => "PQstatus";
-   function PQerrorMessage (Connection : Handle) return System.Address
-      with Import, Convention => C, External_Name => "PQerrorMessage";
-   procedure PQfinish (Connection : Handle) with Import, Convention => C, External_Name => "PQfinish";
-   function PQprepare
-     (Connection : Handle; Name, Query : System.Address; Count : int; Types : System.Address) return Handle
-      with Import, Convention => C, External_Name => "PQprepare";
-   function PQexec (Connection : Handle; Query : System.Address) return Handle
-      with Import, Convention => C, External_Name => "PQexec";
-   function PQenterPipelineMode (Connection : Handle) return int
-      with Import, Convention => C, External_Name => "PQenterPipelineMode";
-   function PQexitPipelineMode (Connection : Handle) return int
-      with Import, Convention => C, External_Name => "PQexitPipelineMode";
-   function PQsendQueryPrepared
-     (Connection : Handle; Name : System.Address; Count : int; Values, Lengths, Formats : System.Address;
-      Result_Format : int) return int
-      with Import, Convention => C, External_Name => "PQsendQueryPrepared";
-   function PQpipelineSync (Connection : Handle) return int
-      with Import, Convention => C, External_Name => "PQpipelineSync";
-   function PQflush (Connection : Handle) return int with Import, Convention => C, External_Name => "PQflush";
-   function PQgetResult (Connection : Handle) return Handle
-      with Import, Convention => C, External_Name => "PQgetResult";
-   function PQresultStatus (Result : Handle) return int
-      with Import, Convention => C, External_Name => "PQresultStatus";
-   function PQresultErrorField (Result : Handle; Code : int) return System.Address
-      with Import, Convention => C, External_Name => "PQresultErrorField";
-   function PQntuples (Result : Handle) return int with Import, Convention => C, External_Name => "PQntuples";
-   function PQnfields (Result : Handle) return int with Import, Convention => C, External_Name => "PQnfields";
-   function PQfname (Result : Handle; Column : int) return System.Address
-      with Import, Convention => C, External_Name => "PQfname";
-   function PQdescribePrepared (Connection : Handle; Name : System.Address) return Handle
-      with Import, Convention => C, External_Name => "PQdescribePrepared";
-   function PQnparams (Result : Handle) return int with Import, Convention => C, External_Name => "PQnparams";
-   function PQftype (Result : Handle; Column : int) return unsigned
-      with Import, Convention => C, External_Name => "PQftype";
-   function PQparamtype (Result : Handle; Index : int) return unsigned
-      with Import, Convention => C, External_Name => "PQparamtype";
-   function PQgetisnull (Result : Handle; Row, Column : int) return int
-      with Import, Convention => C, External_Name => "PQgetisnull";
-   function PQgetlength (Result : Handle; Row, Column : int) return int
-      with Import, Convention => C, External_Name => "PQgetlength";
-   function PQgetvalue (Result : Handle; Row, Column : int) return System.Address
-      with Import, Convention => C, External_Name => "PQgetvalue";
-   function PQcmdTuples (Result : Handle) return System.Address
-      with Import, Convention => C, External_Name => "PQcmdTuples";
-   procedure PQclear (Result : Handle) with Import, Convention => C, External_Name => "PQclear";
-
-   CONNECTION_OK          : constant := 0;
-   PGRES_EMPTY_QUERY      : constant := 0;
-   PGRES_COMMAND_OK       : constant := 1;
-   PGRES_TUPLES_OK        : constant := 2;
-   PGRES_FATAL_ERROR      : constant := 7;
-   PGRES_PIPELINE_SYNC    : constant := 10;
-   PG_DIAG_SQLSTATE       : constant := Char'Pos ('C');
-   PG_DIAG_MESSAGE        : constant := Char'Pos ('M');
-   Binary_Format          : constant := 1;
-
-   --  A C string as Ada text; "" for null.
-   function To_Ada (Item : System.Address) return Str is (From_C (Item));
-
-   --  At most 512 bytes of Text, from its end: libpq reports each host it tried in turn, so the reason that
-   --  decided comes last.
-   function Clip (Text : Str) return Str is
-     (if Text'Length <= 512 then Text else "..." & Text (Text'Last - 508 .. Text'Last));
-
-   --  libpq's message without its trailing line break.
-   function Trimmed (Text : Str) return Str is
-      Last : Natural := Text'Last;
-   begin
-      while Last >= Text'First and then Text (Last) in LF | CR | ' ' loop
-         Last := Last - 1;
-      end loop;
-      return Text (Text'First .. Last);
-   end Trimmed;
-
-   procedure Remember (This : in out Connection; Message : Str) is
-      Kept : constant Str := Clip (Trimmed (Message));
-   begin
-      This.Reason (1 .. Kept'Length) := Kept;
-      This.Reason_Length             := Kept'Length;
-   end Remember;
-
-   --  Record why, then raise Connection_Error.
-   procedure Fail (This : in out Connection; Message : Str) is
-   begin
-      Remember (This, Message);
-      raise Connection_Error with To_String (Clip (Trimmed (Message)));
-   end Fail;
-
-   --  Fail with libpq's own account of what went wrong.
-   procedure Fail_From_Library (This : in out Connection; What : Str) is begin
-      Fail (This, What & ": " & Trimmed (To_Ada (PQerrorMessage (This.Handle))));
-   end Fail_From_Library;
-
-   function Has_Nul (Text : Str) return Boolean is (for some Symbol of Text => Symbol = Sparrow.NUL);
-
-   ---------------------------------------------------------------------------------------------------------------
-   --  connecting
-
-   --  PQconninfoOption
-   type Option is record
+  type Option is record
       Keyword, Environment_Name, Compiled_Default, Value, Label, Display : System.Address;
       Display_Size                                                      : int;
-   end record with Convention => C;
-   type Option_Array is array (Natural) of Option with Convention => C;
-   type Option_Array_Access is access all Option_Array with Convention => C;
+    end record with Convention => C;
 
-   function PQconninfoParse (Text : System.Address; Error : access System.Address) return Option_Array_Access
-      with Import, Convention => C, External_Name => "PQconninfoParse";
-   procedure PQconninfoFree (Options : Option_Array_Access)
-      with Import, Convention => C, External_Name => "PQconninfoFree";
-   procedure PQfreemem (Item : System.Address) with Import, Convention => C, External_Name => "PQfreemem";
+  type Option_Array        is array (Natural) of Option with Convention => C;
+  type Option_Array_Access is access all Option_Array with Convention => C;
 
-   --  Whether Url (NUL-terminated) asks for verify-full and names no roots: then the system's are meant. (libpq
-   --  would look in ~/.postgresql, and accepts sslrootcert=system only with verify-full.)
-   function Wants_System_Roots (Url : Str) return Boolean is
-      Error   : aliased System.Address := System.Null_Address;
-      Options : constant Option_Array_Access := PQconninfoParse (Url'Address, Error'Access);
-      Mode    : Boolean := False;
-      Roots   : Boolean := False;
-      Index   : Natural := 0;
-   begin
-      if Error /= System.Null_Address then
-         PQfreemem (Error);
-      end if;
-      if Options = null then
-         return False;   --  Connect reports why
-      end if;
-      while Options (Index).Keyword /= System.Null_Address loop
-         declare
-            Keyword : constant Str := From_C (Options (Index).Keyword);
-            Given   : constant Str := To_Ada (Options (Index).Value);
-         begin
-            Mode  := Mode or else (Keyword = "sslmode" and then Given = "verify-full");
-            Roots := Roots or else (Keyword = "sslrootcert" and then Given /= "");
-         end;
-         Index := Index + 1;
+  MAX_FIELDS          : constant := 2 ** 26;
+  FIRST_FIELDS        : constant := 4096;
+  FIRST_BOUND_TYPES   : constant := 16;
+  POSTGRES_EPOCH      : constant := 946_684_800_000_000;
+  MINIMUM_LIBPQ       : constant := 16_00_00;
+  NULL_LENGTH         : constant := 16#FFFF_FFFF#;
+  EXECUTE_COMMAND     : constant Char := 'E';
+  SYNC_COMMAND        : constant Char := 'S';
+  CONNECTION_OK       : constant := 0;
+  PGRES_EMPTY_QUERY   : constant := 0;
+  PGRES_COMMAND_OK    : constant := 1;
+  PGRES_TUPLES_OK     : constant := 2;
+  PGRES_FATAL_ERROR   : constant := 7;
+  PGRES_PIPELINE_SYNC : constant := 10;
+  PG_DIAG_SQLSTATE    : constant := Char'Pos ('C');
+  PG_DIAG_MESSAGE     : constant := Char'Pos ('M');
+  BINARY_FORMAT       : constant := 1;
+
+  procedure Free is new Unchecked_Deallocation (Field_Array, Field_Array_Access);
+  procedure Free is new Unchecked_Deallocation (Type_Oid_Array, Type_Oid_Array_Access);
+
+  -----------
+  -- Libpq --
+  -----------
+
+  function PQlibVersion        return int
+    with Import, Convention => C, External_Name => "PQlibVersion";
+  function PQconnectdbParams   (Keywords, Values : System.Address; Expand_Dbname : int)                return Handle
+    with Import, Convention => C, External_Name => "PQconnectdbParams";
+  function PQstatus            (Connection : Handle)                                                   return int
+    with Import, Convention => C, External_Name => "PQstatus";
+  function PQerrorMessage      (Connection : Handle)                                                   return System.Address
+    with Import, Convention => C, External_Name => "PQerrorMessage";
+  function PQprepare           (Connection : Handle; Name, Query : System.Address; Count : int; Types : System.Address)
+                               return Handle
+    with Import, Convention => C, External_Name => "PQprepare";
+  function PQexec              (Connection : Handle; Query : System.Address)                           return Handle
+    with Import, Convention => C, External_Name => "PQexec";
+  function PQenterPipelineMode (Connection : Handle)                                                   return int
+    with Import, Convention => C, External_Name => "PQenterPipelineMode";
+  function PQexitPipelineMode  (Connection : Handle)                                                   return int
+    with Import, Convention => C, External_Name => "PQexitPipelineMode";
+  function PQsendQueryPrepared (Connection                       : Handle;
+                                Name                             : System.Address;
+                                Count                            : int;
+                                Values, Lengths, Formats         : System.Address;
+                                Result_Format                    : int) return int
+    with Import, Convention => C, External_Name => "PQsendQueryPrepared";
+  function PQpipelineSync      (Connection : Handle)                                                   return int
+    with Import, Convention => C, External_Name => "PQpipelineSync";
+  function PQflush             (Connection : Handle)                                                   return int
+    with Import, Convention => C, External_Name => "PQflush";
+  function PQgetResult         (Connection : Handle)                                                   return Handle
+    with Import, Convention => C, External_Name => "PQgetResult";
+  function PQresultStatus      (Result : Handle)                                                       return int
+    with Import, Convention => C, External_Name => "PQresultStatus";
+  function PQresultErrorField  (Result : Handle; Code : int)                                           return System.Address
+    with Import, Convention => C, External_Name => "PQresultErrorField";
+  function PQntuples           (Result : Handle)                                                       return int
+    with Import, Convention => C, External_Name => "PQntuples";
+  function PQnfields           (Result : Handle)                                                       return int
+    with Import, Convention => C, External_Name => "PQnfields";
+  function PQfname             (Result : Handle; Column : int)                                         return System.Address
+    with Import, Convention => C, External_Name => "PQfname";
+  function PQdescribePrepared  (Connection : Handle; Name : System.Address)                            return Handle
+    with Import, Convention => C, External_Name => "PQdescribePrepared";
+  function PQnparams           (Result : Handle)                                                       return int
+    with Import, Convention => C, External_Name => "PQnparams";
+  function PQftype             (Result : Handle; Column : int)                                         return unsigned
+    with Import, Convention => C, External_Name => "PQftype";
+  function PQparamtype         (Result : Handle; Index : int)                                          return unsigned
+    with Import, Convention => C, External_Name => "PQparamtype";
+  function PQgetisnull         (Result : Handle; Row, Column : int)                                    return int
+    with Import, Convention => C, External_Name => "PQgetisnull";
+  function PQgetlength         (Result : Handle; Row, Column : int)                                    return int
+    with Import, Convention => C, External_Name => "PQgetlength";
+  function PQgetvalue          (Result : Handle; Row, Column : int)                                    return System.Address
+    with Import, Convention => C, External_Name => "PQgetvalue";
+  function PQcmdTuples         (Result : Handle)                                                       return System.Address
+    with Import, Convention => C, External_Name => "PQcmdTuples";
+  function PQconninfoParse     (Text : System.Address; Error : access System.Address)                  return Option_Array_Access
+    with Import, Convention => C, External_Name => "PQconninfoParse";
+
+  procedure PQfinish       (Connection : Handle)          with Import, Convention => C, External_Name => "PQfinish";
+  procedure PQclear        (Result : Handle)              with Import, Convention => C, External_Name => "PQclear";
+  procedure PQconninfoFree (Options : Option_Array_Access) with Import, Convention => C, External_Name => "PQconninfoFree";
+  procedure PQfreemem      (Item : System.Address)        with Import, Convention => C, External_Name => "PQfreemem";
+
+  --------------
+  -- Failures --
+  --------------
+
+  function Has_Nul (Text : Str) return Boolean is (for some Symbol of Text => Symbol = NUL);
+
+  function Clip (Text : Str) return Str is
+    (if Text'Length <= REASON_CAPACITY then Text else "..." & Text (Text'Last - (REASON_CAPACITY - 4)..Text'Last));
+
+  function Trimmed (Text : Str) return Str is
+    Last : Natural := Text'Last;
+    begin
+      while Last >= Text'First and then Text (Last) in LF | CR | ' ' loop Last := Last - 1; end loop;
+      return Text (Text'First..Last);
+    end;
+
+  procedure Remember (This : in out Connection; Message : Str) is
+    KEPT : constant Str := Clip (Trimmed (Message));
+    begin
+      This.Reason (1..KEPT'Length) := KEPT;
+      This.Reason_Length           := KEPT'Length;
+    end;
+
+  procedure Fail (This : in out Connection; Message : Str) is
+    begin
+      Remember (This, Message);
+      raise Connection_Error with To_String (Clip (Trimmed (Message)));
+    end;
+
+  procedure Fail_From_Library (This : in out Connection; What : Str) is
+    begin
+      Fail (This, What & ": " & Trimmed (From_C (PQerrorMessage (This.Handle))));
+    end;
+
+  procedure Require_Connection (This : in out Connection) is
+    begin
+      if This.Handle = System.Null_Address then Fail (This, "not connected"); end if;
+    end;
+
+  function Last_Failure (This : Connection) return Str is (This.Reason (1..This.Reason_Length));
+
+  ----------------
+  -- Connection --
+  ----------------
+
+  function Wants_System_Roots (Url : Str) return Boolean is
+    Error   : aliased System.Address := System.Null_Address;
+    OPTIONS : constant Option_Array_Access := PQconninfoParse (Url'Address, Error'Access);
+    Mode    : Boolean := False;
+    Roots   : Boolean := False;
+    Index   : Natural := 0;
+    begin
+      if Error /= System.Null_Address then PQfreemem (Error); end if;
+      if OPTIONS = null then return False; end if;
+      while OPTIONS (Index).Keyword /= System.Null_Address loop
+        declare
+          KEYWORD : constant Str := From_C (OPTIONS (Index).Keyword);
+          GIVEN   : constant Str := From_C (OPTIONS (Index).Value);
+        begin
+          Mode  := Mode or else (KEYWORD = "sslmode" and then GIVEN = "verify-full");
+          Roots := Roots or else (KEYWORD = "sslrootcert" and then GIVEN /= "");
+        end;
+        Index := Index + 1;
       end loop;
-      PQconninfoFree (Options);
+      PQconninfoFree (OPTIONS);
       return Mode and then not Roots;
-   end Wants_System_Roots;
+    end;
 
-   procedure Connect (This : in out Connection; Url : Str) is
-      Url_Text : aliased constant Str := Url & Sparrow.NUL;
-      --  In order: defaults the URL may override, the URL, then what it may not.
-      Name     : aliased constant Str := "application_name" & Sparrow.NUL;
-      Name_Of  : aliased constant Str := "sparrow" & Sparrow.NUL;
-      Auth     : aliased constant Str := "require_auth" & Sparrow.NUL;
-      Auth_Of  : aliased constant Str := "!password,!md5" & Sparrow.NUL;
-      Roots    : aliased constant Str := "sslrootcert" & Sparrow.NUL;
-      Roots_Of : aliased constant Str := "system" & Sparrow.NUL;
-      Database : aliased constant Str := "dbname" & Sparrow.NUL;
-      Encoding : aliased constant Str := "client_encoding" & Sparrow.NUL;
-      Utf8     : aliased constant Str := "UTF8" & Sparrow.NUL;
-      Keywords : aliased Address_Array :=
-        (Name'Address, Auth'Address, Database'Address, Encoding'Address, System.Null_Address, System.Null_Address);
-      Values   : aliased Address_Array :=
-        (Name_Of'Address, Auth_Of'Address, Url_Text'Address, Utf8'Address, System.Null_Address, System.Null_Address);
-   begin
+  procedure Connect (This : in out Connection; Url : Str) is
+    URL_TEXT       : aliased constant Str := Url & NUL;
+    NAME_KEY       : aliased constant Str := "application_name" & NUL;
+    NAME_VALUE     : aliased constant Str := "sparrow" & NUL;
+    AUTH_KEY       : aliased constant Str := "require_auth" & NUL;
+    AUTH_VALUE     : aliased constant Str := "!password,!md5" & NUL;
+    ROOTS_KEY      : aliased constant Str := "sslrootcert" & NUL;
+    ROOTS_VALUE    : aliased constant Str := "system" & NUL;
+    DATABASE_KEY   : aliased constant Str := "dbname" & NUL;
+    ENCODING_KEY   : aliased constant Str := "client_encoding" & NUL;
+    ENCODING_VALUE : aliased constant Str := "UTF8" & NUL;
+    Keywords       : aliased Address_Array :=
+      (NAME_KEY'Address, AUTH_KEY'Address, DATABASE_KEY'Address, ENCODING_KEY'Address,
+       System.Null_Address, System.Null_Address);
+    Values         : aliased Address_Array :=
+      (NAME_VALUE'Address, AUTH_VALUE'Address, URL_TEXT'Address, ENCODING_VALUE'Address,
+       System.Null_Address, System.Null_Address);
+    begin
       Disconnect (This);
-      if Has_Nul (Url) then
-         Fail (This, "the connection URL holds a NUL");
-      end if;
-      if Wants_System_Roots (Url_Text) then   --  after the URL: it named none
-         Keywords (5) := Roots'Address;
-         Values (5)   := Roots_Of'Address;
+      if Has_Nul (Url) then Fail (This, "the connection URL holds a NUL"); end if;
+      if Wants_System_Roots (URL_TEXT) then
+        Keywords (5) := ROOTS_KEY'Address;
+        Values (5)   := ROOTS_VALUE'Address;
       end if;
       This.Handle := PQconnectdbParams (Keywords'Address, Values'Address, Expand_Dbname => 1);
       if This.Handle = System.Null_Address then
-         Fail (This, "libpq could not allocate a connection");
+        Fail (This, "libpq could not allocate a connection");
       elsif PQstatus (This.Handle) /= CONNECTION_OK then
-         declare
-            Reason : constant Str := Trimmed (To_Ada (PQerrorMessage (This.Handle)));
-         begin
-            PQfinish (This.Handle);
-            This.Handle := System.Null_Address;
-            Fail (This, Reason);
-         end;
+        declare
+          REASON : constant Str := Trimmed (From_C (PQerrorMessage (This.Handle)));
+        begin
+          PQfinish (This.Handle);
+          This.Handle := System.Null_Address;
+          Fail (This, REASON);
+        end;
       end if;
-   end Connect;
+    end;
 
-   procedure Disconnect (This : in out Connection) is begin
+  procedure Disconnect (This : in out Connection) is
+    begin
       if This.Handle /= System.Null_Address then
-         PQfinish (This.Handle);
-         This.Handle := System.Null_Address;
+        PQfinish (This.Handle);
+        This.Handle := System.Null_Address;
       end if;
       Clear (This.Outgoing);
       This.Outgoing.Overflowed := False;
@@ -235,752 +234,610 @@ package body Sparrow.Postgres is
       This.Bound_Count        := 0;
       This.Parameters_Missing := 0;
       This.Elements_Missing   := 0;
-   end Disconnect;
+    end;
 
-   procedure Require_Connection (This : in out Connection) is begin
-      if This.Handle = System.Null_Address then
-         Fail (This, "not connected");
-      end if;
-   end Require_Connection;
+  function Affected (Result : Handle) return Natural is
+    Value : Long;
+    Valid : Boolean;
+    begin
+      Encoding.Parse_Decimal (From_C (PQcmdTuples (Result)), Value, Valid);
+      return (if not Valid or else Value < 0 then 0 elsif Value > Long (Natural'Last) then Natural'Last else Natural (Value));
+    end;
 
-   --  The row count of a command ("5" for INSERT 0 5); 0 when it has none.
-   function Affected (Result : Handle) return Natural is
-      Text  : constant Str := To_Ada (PQcmdTuples (Result));
-      Value : Long;
-      Valid : Boolean;
-   begin
-      Encoding.Parse_Decimal (Text, Value, Valid);
-      return (if not Valid or else Value < 0 then 0
-              elsif Value > Long (Natural'Last) then Natural'Last
-              else Natural (Value));
-   end Affected;
-
-   --  What a finished result says, rows aside; the server's message is remembered when it failed.
-   procedure Describe (This : in out Connection; Result : Handle; Into : in out Statement_Result) is
-      Status : constant int := PQresultStatus (Result);
-   begin
-      Into.Succeeded := Status in PGRES_EMPTY_QUERY | PGRES_COMMAND_OK | PGRES_TUPLES_OK;
+  procedure Describe (This : in out Connection; Result : Handle; Into : in out Statement_Result) is
+    STATUS : constant int := PQresultStatus (Result);
+    begin
+      Into.Succeeded := STATUS in PGRES_EMPTY_QUERY | PGRES_COMMAND_OK | PGRES_TUPLES_OK;
       if Into.Succeeded then
-         Into.Affected_Rows := Affected (Result);
-      else
-         declare
-            State : constant Str := To_Ada (PQresultErrorField (Result, PG_DIAG_SQLSTATE));
-         begin
-            if State'Length = Sql_State'Length then
-               Into.State := State;
-            end if;
-         end;
-         if Status = PGRES_FATAL_ERROR then
-            Remember (This, To_Ada (PQresultErrorField (Result, PG_DIAG_MESSAGE)));
-         end if;
+        Into.Affected_Rows := Affected (Result);
+        return;
       end if;
-   end Describe;
+      declare
+        STATE : constant Str := From_C (PQresultErrorField (Result, PG_DIAG_SQLSTATE));
+      begin
+        if STATE'Length = Sql_State'Length then Into.State := STATE; end if;
+      end;
+      if STATUS = PGRES_FATAL_ERROR then Remember (This, From_C (PQresultErrorField (Result, PG_DIAG_MESSAGE))); end if;
+    end;
 
-   --  Run one blocking libpq call's result: Fail when there is none (the connection broke).
-   procedure Check_Prepared (This : in out Connection; Result : Handle; Name : Str) is
-      Outcome : Statement_Result;
-   begin
-      if Result = System.Null_Address then
-         Fail_From_Library (This, "prepare " & Name);
-      end if;
+  procedure Check_Prepared (This : in out Connection; Result : Handle; Name : Str) is
+    Outcome : Statement_Result;
+    begin
+      if Result = System.Null_Address then Fail_From_Library (This, "prepare " & Name); end if;
       Describe (This, Result, Outcome);
       PQclear (Result);
-      if not Outcome.Succeeded then
-         Fail (This, "prepare " & Name & ": " & Last_Failure (This));
-      end if;
-   end Check_Prepared;
+      if not Outcome.Succeeded then Fail (This, "prepare " & Name & ": " & Last_Failure (This)); end if;
+    end;
 
-   procedure Prepare (This : in out Connection; Query : Statement) is
-      Name  : aliased constant Str := Query.Name & Sparrow.NUL;
-      Text  : aliased constant Str := Query.Text & Sparrow.NUL;
-      Types : aliased Oid_Array (1 .. Natural'Max (1, Query.Parameter_Count)) := (others => 0);
-   begin
+  procedure Learn_Types (This : in out Connection; Name : Str; C_Name : System.Address) is
+    ANSWER : constant Handle := PQdescribePrepared (This.Handle, C_Name);
+    Count  : Natural;
+    begin
+      if ANSWER = System.Null_Address then Fail_From_Library (This, "describe " & Name); end if;
+      Count := Natural (PQnparams (ANSWER));
+      if Count > Parameter_Total'Last then
+        PQclear (ANSWER);
+        Fail (This, "statement " & Clip (Name) & " has too many parameters");
+      end if;
+      Append (This.Described, Name);
+      Append (This.Described, NUL);
+      Append_Big_Endian (This.Described, Unsigned_16 (Count));
+      for I in 0..Count - 1 loop Append_Big_Endian (This.Described, Unsigned_32 (PQparamtype (ANSWER, int (I)))); end loop;
+      PQclear (ANSWER);
+      if This.Described.Overflowed then Fail (This, "too many statements prepared"); end if;
+    end;
+
+  procedure Prepare (This : in out Connection; Query : Statement) is
+    NAME  : aliased constant Str := Query.Name & NUL;
+    TEXT  : aliased constant Str := Query.Text & NUL;
+    Types : aliased Oid_Array (1..Natural'Max (1, Query.Parameter_Count)) := (others => 0);
+    begin
       Require_Connection (This);
       if Has_Nul (Query.Name) or else Has_Nul (Query.Text) then
-         Fail (This, "statement " & Clip (Query.Name) & " holds a NUL");
+        Fail (This, "statement " & Clip (Query.Name) & " holds a NUL");
       end if;
-      for Index in 1 .. Query.Parameter_Count loop
-         Types (Index) := unsigned (Query.Parameter_Types (Index));
-      end loop;
-      Check_Prepared (This, PQprepare (This.Handle, Name'Address, Text'Address, int (Query.Parameter_Count),
-                                       Types'Address),
+      for I in 1..Query.Parameter_Count loop Types (I) := unsigned (Query.Parameter_Types (I)); end loop;
+      Check_Prepared (This,
+                      PQprepare (This.Handle, NAME'Address, TEXT'Address, int (Query.Parameter_Count), Types'Address),
                       Query.Name);
+      if Query.Parameter_Count = 0 then Learn_Types (This, Query.Name, NAME'Address); end if;
+    end;
 
-      if Query.Parameter_Count = 0 then
-         --  Learn the types the server inferred, kept as: the name, a NUL, the count (2 bytes), each type
-         --  (4 bytes).
-         declare
-            Answer : constant Handle := PQdescribePrepared (This.Handle, Name'Address);
-            Count  : Natural;
-         begin
-            if Answer = System.Null_Address then
-               Fail_From_Library (This, "describe " & Query.Name);
-            end if;
-            Count := Natural (PQnparams (Answer));
-            if Count > Parameter_Total'Last then
-               PQclear (Answer);
-               Fail (This, "statement " & Clip (Query.Name) & " has too many parameters");
-            end if;
-            Append (This.Described, Query.Name);
-            Append (This.Described, Sparrow.NUL);
-            Append_Big_Endian (This.Described, Unsigned_16 (Count));
-            for Index in 0 .. Count - 1 loop
-               Append_Big_Endian (This.Described, Unsigned_32 (PQparamtype (Answer, int (Index))));
-            end loop;
-            PQclear (Answer);
-            if This.Described.Overflowed then
-               Fail (This, "too many statements prepared");
-            end if;
-         end;
-      end if;
-   end Prepare;
-
-   --  The parameter types Prepare learnt for the statement called Name; empty when there are none.
-   function Described_Types (This : Connection; Name : Str) return Type_Oid_Array is
-      Data     : constant Str := Content (This.Described);
-      Position : Positive := 1;
-
-      function Word (At_Position, Size : Positive) return Unsigned_32 is
-         Result : Unsigned_32 := 0;
-      begin
-         for Index in At_Position .. At_Position + Size - 1 loop
-            Result := Result * 256 + Char'Pos (Data (Index));
-         end loop;
-         return Result;
-      end Word;
-   begin
-      while Position <= Data'Last loop
-         declare
-            Name_End : Natural := Position;
-            Count    : Natural;
-         begin
-            while Data (Name_End) /= Sparrow.NUL loop
-               Name_End := Name_End + 1;
-            end loop;
-            Count := Natural (Word (Name_End + 1, 2));
-            if Data (Position .. Name_End - 1) = Name then
-               return Result : Type_Oid_Array (1 .. Count) do
-                  for Index in Result'Range loop
-                     Result (Index) := Type_Oid (Word (Name_End + 3 + (Index - 1) * 4, 4));
-                  end loop;
-               end return;
-            end if;
-            Position := Name_End + 3 + Count * 4;
-         end;
-      end loop;
-      return No_Parameters;
-   end Described_Types;
-
-   procedure Prepare (This : in out Connection; Queries : Statement_List) is begin
+  procedure Prepare (This : in out Connection; Queries : Statement_List) is
+    begin
       for Query of Queries loop
-         if Query /= null then
-            Prepare (This, Query.all);
-         end if;
+        if Query /= null then Prepare (This, Query.all); end if;
       end loop;
-   end Prepare;
+    end;
 
-   procedure Take_Rows (This : in out Connection; Source : Handle; Result : in out Statement_Result);
+  function Described_Types (This : Connection; Name : Str) return Type_Oid_Array is
+    DATA     : constant Str := Content (This.Described);
+    Position : Positive     := 1;
+    function Word (At_Position, Size : Positive) return Unsigned_32 is
+      Result : Unsigned_32 := 0;
+      begin
+        for I in At_Position..At_Position + Size - 1 loop Result := Result * 256 + Char'Pos (DATA (I)); end loop;
+        return Result;
+      end;
+    begin
+      while Position <= DATA'Last loop
+        declare
+          Name_End : Natural := Position;
+          Count    : Natural;
+        begin
+          while DATA (Name_End) /= NUL loop Name_End := Name_End + 1; end loop;
+          Count := Natural (Word (Name_End + 1, 2));
+          if DATA (Position..Name_End - 1) = Name then
+            return Result : Type_Oid_Array (1..Count) do
+              for I in Result'Range loop Result (I) := Type_Oid (Word (Name_End + 3 + (I - 1) * 4, 4)); end loop;
+            end return;
+          end if;
+          Position := Name_End + 3 + Count * 4;
+        end;
+      end loop;
+      return NO_PARAMETERS;
+    end;
 
-   procedure Run_Script (This : in out Connection; Sql : Str; Result : in out Statement_Result) is
-      Text   : aliased constant Str := Sql & Sparrow.NUL;
-      Answer : Handle;
-   begin
+  procedure Take_Rows (This : in out Connection; Source : Handle; Result : in out Statement_Result);
+
+  procedure Run_Script (This : in out Connection; Sql : Str; Result : in out Statement_Result) is
+    TEXT   : aliased constant Str := Sql & NUL;
+    Answer : Handle;
+    begin
       Result := (others => <>);
       Require_Connection (This);
-      if Has_Nul (Sql) then
-         Fail (This, "the script holds a NUL");
-      end if;
-      Answer := PQexec (This.Handle, Text'Address);   --  the last statement's result
-      if Answer = System.Null_Address then
-         Fail_From_Library (This, "run script");
-      end if;
+      if Has_Nul (Sql) then Fail (This, "the script holds a NUL"); end if;
+      Answer := PQexec (This.Handle, TEXT'Address);
+      if Answer = System.Null_Address then Fail_From_Library (This, "run script"); end if;
       Clear (This.Incoming);
       This.Field_Count := 0;
       Describe (This, Answer, Result);
-      if PQresultStatus (Answer) = PGRES_TUPLES_OK then
-         Take_Rows (This, Answer, Result);
-      end if;
+      if PQresultStatus (Answer) = PGRES_TUPLES_OK then Take_Rows (This, Answer, Result); end if;
       Result.As_Text := True;
       PQclear (Answer);
-   end Run_Script;
+    end;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  pipelines: building the command stream
+  --------------
+  -- Building --
+  --------------
 
-   procedure Unsendable (This : in out Connection) is begin
+  procedure Unsendable (This : in out Connection) is
+    begin
       This.Outgoing.Overflowed := True;
-   end Unsendable;
+    end;
 
-   procedure Bind (This : in out Connection; Query : Statement) is begin
+  procedure Bind (This : in out Connection; Query : Statement) is
+    TYPES : constant Type_Oid_Array :=
+      (if Query.Parameter_Count = 0 then Described_Types (This, Query.Name) else Query.Parameter_Types);
+    begin
       if This.Parameters_Missing /= 0 or else This.Elements_Missing /= 0 or else Has_Nul (Query.Name) then
-         Unsendable (This);   --  the previous statement is missing parameters, or this name cannot be sent
+        Unsendable (This);
       end if;
+      if This.Bound_Types = null or else This.Bound_Types'Length < TYPES'Length then
+        Free (This.Bound_Types);
+        This.Bound_Types := new Type_Oid_Array (1..Natural'Max (FIRST_BOUND_TYPES, TYPES'Length));
+      end if;
+      This.Bound_Types (1..TYPES'Length) := TYPES;
+      This.Bound_Count                   := TYPES'Length;
+      Append (This.Outgoing, EXECUTE_COMMAND);
+      Append (This.Outgoing, Query.Name);
+      Append (This.Outgoing, NUL);
+      Append_Big_Endian (This.Outgoing, Unsigned_16 (TYPES'Length));
+      This.Parameters_Missing := TYPES'Length;
+    end;
 
-      declare
-         Types : constant Type_Oid_Array :=
-           (if Query.Parameter_Count = 0 then Described_Types (This, Query.Name) else Query.Parameter_Types);
-      begin
-         if This.Bound_Types = null or else This.Bound_Types'Length < Types'Length then
-            Free (This.Bound_Types);
-            This.Bound_Types := new Type_Oid_Array (1 .. Natural'Max (16, Types'Length));
-         end if;
-         This.Bound_Types (1 .. Types'Length) := Types;
-         This.Bound_Count := Types'Length;
+  function Next_Type (This : Connection) return Type_Oid is
+    (if This.Parameters_Missing = 0 or else This.Parameters_Missing > This.Bound_Count then 0
+     else This.Bound_Types (This.Bound_Count - This.Parameters_Missing + 1));
 
-         Append (This.Outgoing, Execute_Command);
-         Append (This.Outgoing, Query.Name);
-         Append (This.Outgoing, Sparrow.NUL);
-         Append_Big_Endian (This.Outgoing, Unsigned_16 (Types'Length));
-         This.Parameters_Missing := Types'Length;
-      end;
-   end Bind;
-
-   --  The declared type of the parameter about to be added; 0 when there is none left.
-   function Next_Type (This : Connection) return Type_Oid is
-     (if This.Parameters_Missing = 0 or else This.Parameters_Missing > This.Bound_Count then 0
-      else This.Bound_Types (This.Bound_Count - This.Parameters_Missing + 1));
-
-   --  One parameter more; more than the statement takes makes the pipeline unsendable.
-   procedure Added (This : in out Connection) is begin
+  procedure Added (This : in out Connection) is
+    begin
       if This.Parameters_Missing = 0 or else This.Elements_Missing /= 0 then
-         Unsendable (This);
+        Unsendable (This);
       else
-         This.Parameters_Missing := This.Parameters_Missing - 1;
+        This.Parameters_Missing := This.Parameters_Missing - 1;
       end if;
-   end Added;
+    end;
 
-   --  An integer in the width of Kind: int2, int4, or int8 for anything else.
-   procedure Append_Integer_Value (This : in out Connection; Kind : Type_Oid; Value : Long) is begin
+  procedure Element_Added (This : in out Connection) is
+    begin
+      if This.Elements_Missing = 0 then
+        Unsendable (This);
+      else
+        This.Elements_Missing := This.Elements_Missing - 1;
+      end if;
+    end;
+
+  procedure Append_Length (This : in out Connection; Length : Unsigned_32) is
+    begin
+      Append_Big_Endian (This.Outgoing, Length);
+    end;
+
+  procedure Append_Integer_Value (This : in out Connection; Kind : Type_Oid; Value : Long) is
+    begin
       case Kind is
-         when Int2_Oid =>
-            if Value not in -2 ** 15 .. 2 ** 15 - 1 then
-               Unsendable (This);
-            end if;
-            Append_Big_Endian (This.Outgoing, Unsigned_32'(2));
-            Append_Big_Endian (This.Outgoing, Unsigned_16'Mod (Value));
-         when Int4_Oid =>
-            if Value not in -2 ** 31 .. 2 ** 31 - 1 then
-               Unsendable (This);
-            end if;
-            Append_Big_Endian (This.Outgoing, Unsigned_32'(4));
-            Append_Big_Endian (This.Outgoing, Unsigned_32'Mod (Value));
-         when others =>
-            Append_Big_Endian (This.Outgoing, Unsigned_32'(8));
-            Append_Big_Endian (This.Outgoing, Unsigned_64'Mod (Value));
+        when INT2_OID =>
+          if Value not in -2 ** 15..2 ** 15 - 1 then Unsendable (This); end if;
+          Append_Length (This, 2);
+          Append_Big_Endian (This.Outgoing, Unsigned_16'Mod (Value));
+        when INT4_OID =>
+          if Value not in -2 ** 31..2 ** 31 - 1 then Unsendable (This); end if;
+          Append_Length (This, 4);
+          Append_Big_Endian (This.Outgoing, Unsigned_32'Mod (Value));
+        when others =>
+          Append_Length (This, 8);
+          Append_Big_Endian (This.Outgoing, Unsigned_64'Mod (Value));
       end case;
-   end Append_Integer_Value;
+    end;
 
-   procedure Add_Parameter (This : in out Connection; Value : Str_UTF8) is begin
-      Append_Big_Endian (This.Outgoing, Unsigned_32 (Value'Length));
+  procedure Append_Text_Value (This : in out Connection; Value : Str_UTF8) is
+    begin
+      Append_Length (This, Unsigned_32 (Value'Length));
       Append_Text (This.Outgoing, Value);
-      Added (This);
-   end Add_Parameter;
+    end;
 
-   procedure Add_Bytes (This : in out Connection; Value : Str) is begin
-      Append_Big_Endian (This.Outgoing, Unsigned_32 (Value'Length));
+  procedure Add_Parameter (This : in out Connection; Value : Str_UTF8) is
+    begin
+      Append_Text_Value (This, Value);
+      Added (This);
+    end;
+
+  procedure Add_Bytes (This : in out Connection; Value : Str) is
+    begin
+      Append_Length (This, Unsigned_32 (Value'Length));
       Append (This.Outgoing, Value);
       Added (This);
-   end Add_Bytes;
+    end;
 
-   procedure Add_Parameter (This : in out Connection; Value : Long) is begin
+  procedure Add_Parameter (This : in out Connection; Value : Long) is
+    begin
       Append_Integer_Value (This, Next_Type (This), Value);
       Added (This);
-   end Add_Parameter;
+    end;
 
-   procedure Add_Parameter (This : in out Connection; Value : Boolean) is begin
-      Append_Big_Endian (This.Outgoing, Unsigned_32'(1));
-      Append (This.Outgoing, (if Value then SOH else Sparrow.NUL));
+  procedure Add_Parameter (This : in out Connection; Value : Boolean) is
+    begin
+      Append_Length (This, 1);
+      Append (This.Outgoing, (if Value then SOH else NUL));
       Added (This);
-   end Add_Parameter;
+    end;
 
-   procedure Add_Parameter (This : in out Connection; Value : Long_Float) is
-      function To_Bits is new Unchecked_Conversion (Long_Float, Unsigned_64);
-      function To_Bits is new Unchecked_Conversion (Float, Unsigned_32);
-   begin
+  procedure Add_Parameter (This : in out Connection; Value : Long_Float) is
+    function To_Bits is new Unchecked_Conversion (Long_Float, Unsigned_64);
+    function To_Bits is new Unchecked_Conversion (Float, Unsigned_32);
+    LARGEST : constant Long_Float := Long_Float (Float'Last);
+    begin
       if not Value'Valid then
-         Unsendable (This);
-      elsif Next_Type (This) = Float4_Oid then
-         if abs Value > Long_Float (Float'Last) then
-            Unsendable (This);
-         end if;
-         Append_Big_Endian (This.Outgoing, Unsigned_32'(4));
-         Append_Big_Endian (This.Outgoing, To_Bits (Float (Long_Float'Max (-Long_Float (Float'Last),
-                                                         Long_Float'Min (Long_Float (Float'Last), Value)))));
+        Unsendable (This);
+      elsif Next_Type (This) = FLOAT4_OID then
+        if abs Value > LARGEST then Unsendable (This); end if;
+        Append_Length (This, 4);
+        Append_Big_Endian (This.Outgoing, To_Bits (Float (Long_Float'Max (-LARGEST, Long_Float'Min (LARGEST, Value)))));
       else
-         Append_Big_Endian (This.Outgoing, Unsigned_32'(8));
-         Append_Big_Endian (This.Outgoing, To_Bits (Value));
+        Append_Length (This, 8);
+        Append_Big_Endian (This.Outgoing, To_Bits (Value));
       end if;
       Added (This);
-   end Add_Parameter;
+    end;
 
-   procedure Add_Timestamp (This : in out Connection; Value : Unix_Microseconds) is begin
-      Append_Big_Endian (This.Outgoing, Unsigned_32'(8));
-      if Long (Value) < Long'First + Postgres_Epoch then
-         Unsendable (This);
-         Append_Big_Endian (This.Outgoing, Unsigned_64'(0));
+  procedure Add_Timestamp (This : in out Connection; Value : Unix_Microseconds) is
+    begin
+      Append_Length (This, 8);
+      if Long (Value) < Long'First + POSTGRES_EPOCH then
+        Unsendable (This);
+        Append_Big_Endian (This.Outgoing, Unsigned_64'(0));
       else
-         Append_Big_Endian (This.Outgoing, Unsigned_64'Mod (Long (Value) - Postgres_Epoch));
+        Append_Big_Endian (This.Outgoing, Unsigned_64'Mod (Long (Value) - POSTGRES_EPOCH));
       end if;
       Added (This);
-   end Add_Timestamp;
+    end;
 
-   procedure Add_Null (This : in out Connection) is begin
-      Append_Big_Endian (This.Outgoing, Unsigned_32'(16#FFFF_FFFF#));   --  length -1: NULL
+  procedure Add_Null (This : in out Connection) is
+    begin
+      Append_Length (This, NULL_LENGTH);
       Added (This);
-   end Add_Null;
+    end;
 
-   procedure Begin_Array (This : in out Connection; Element_Type : Type_Oid; Count : Natural) is begin
-      if This.Elements_Missing /= 0 then
-         Unsendable (This);
-      end if;
+  procedure Begin_Array (This : in out Connection; Element_Type : Type_Oid; Count : Natural) is
+    begin
+      if This.Elements_Missing /= 0 then Unsendable (This); end if;
       This.Array_Start      := This.Outgoing.Length + 1;
       This.Element_Type     := Element_Type;
       This.Elements_Missing := Count;
-      Append_Big_Endian (This.Outgoing, Unsigned_32'(0));   --  the length, set by End_Array
-      Append_Big_Endian (This.Outgoing, Unsigned_32'(if Count = 0 then 0 else 1));   --  dimensions
-      Append_Big_Endian (This.Outgoing, Unsigned_32'(0));   --  no NULL elements
+      Append_Length (This, 0);
+      Append_Big_Endian (This.Outgoing, Unsigned_32'(if Count = 0 then 0 else 1));
+      Append_Big_Endian (This.Outgoing, Unsigned_32'(0));
       Append_Big_Endian (This.Outgoing, Unsigned_32 (Element_Type));
       if Count > 0 then
-         Append_Big_Endian (This.Outgoing, Unsigned_32 (Count));
-         Append_Big_Endian (This.Outgoing, Unsigned_32'(1));   --  lower bound
+        Append_Big_Endian (This.Outgoing, Unsigned_32 (Count));
+        Append_Big_Endian (This.Outgoing, Unsigned_32'(1));
       end if;
-   end Begin_Array;
+    end;
 
-   procedure Element_Added (This : in out Connection) is begin
-      if This.Elements_Missing = 0 then
-         Unsendable (This);
-      else
-         This.Elements_Missing := This.Elements_Missing - 1;
-      end if;
-   end Element_Added;
-
-   procedure Add_Element (This : in out Connection; Value : Str_UTF8) is begin
-      Append_Big_Endian (This.Outgoing, Unsigned_32 (Value'Length));
-      Append_Text (This.Outgoing, Value);
+  procedure Add_Element (This : in out Connection; Value : Str_UTF8) is
+    begin
+      Append_Text_Value (This, Value);
       Element_Added (This);
-   end Add_Element;
+    end;
 
-   procedure Add_Element (This : in out Connection; Value : Long) is begin
+  procedure Add_Element (This : in out Connection; Value : Long) is
+    begin
       Append_Integer_Value (This, This.Element_Type, Value);
       Element_Added (This);
-   end Add_Element;
+    end;
 
-   procedure End_Array (This : in out Connection) is begin
+  procedure End_Array (This : in out Connection) is
+    begin
       if This.Elements_Missing /= 0 then
-         Unsendable (This);
-         This.Elements_Missing := 0;
+        Unsendable (This);
+        This.Elements_Missing := 0;
       end if;
       if This.Outgoing.Length >= 3 and then This.Array_Start <= This.Outgoing.Length - 3 then
-         Overwrite_Big_Endian (This.Outgoing, This.Array_Start,
-                               Unsigned_32 (This.Outgoing.Length - This.Array_Start - 3));
+        Overwrite_Big_Endian (This.Outgoing, This.Array_Start, Unsigned_32 (This.Outgoing.Length - This.Array_Start - 3));
       else
-         Unsendable (This);
+        Unsendable (This);
       end if;
       Added (This);
-   end End_Array;
+    end;
 
-   procedure Execute (This : in out Connection) is begin
-      if This.Parameters_Missing /= 0 or else This.Elements_Missing /= 0 then
-         Unsendable (This);
-      end if;
-   end Execute;
+  procedure Execute (This : in out Connection) is
+    begin
+      if This.Parameters_Missing /= 0 or else This.Elements_Missing /= 0 then Unsendable (This); end if;
+    end;
 
-   procedure Sync (This : in out Connection) is begin
-      Append (This.Outgoing, Sync_Command);
-   end Sync;
+  procedure Sync (This : in out Connection) is
+    begin
+      Append (This.Outgoing, SYNC_COMMAND);
+    end;
 
-   procedure Discard_Unsent (This : in out Connection) is begin
+  procedure Discard_Unsent (This : in out Connection) is
+    begin
       Clear (This.Outgoing);
       This.Outgoing.Overflowed := False;
       This.Parameters_Missing  := 0;
       This.Elements_Missing    := 0;
-   end Discard_Unsent;
+    end;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  pipelines: sending
+  -------------
+  -- Sending --
+  -------------
 
-   --  Hand the Execute command at Next of Stream to libpq, and move Next past it. False when it is malformed.
-   procedure Send_Execute (This : in out Connection; Stream : Str; Next : in out Positive; Sent : in out Boolean) is
-      Name_First : constant Positive := Next;
-      Count      : Natural;
-   begin
+  procedure Send_Execute (This : in out Connection; Stream : Str; Next : in out Positive; Sent : in out Boolean) is
+    NAME_FIRST : constant Positive := Next;
+    Count      : Natural;
+    begin
       Sent := False;
-      while Next <= Stream'Last and then Stream (Next) /= Sparrow.NUL loop
-         Next := Next + 1;
-      end loop;
-      if Next > Stream'Last - 2 then
-         return;
-      end if;
+      while Next <= Stream'Last and then Stream (Next) /= NUL loop Next := Next + 1; end loop;
+      if Next > Stream'Last - 2 then return; end if;
       Count := Postgres_Wire.Short (Stream, Next + 1);
       Next  := Next + 3;
       declare
-         Values  : aliased Address_Array (1 .. Natural'Max (1, Count)) := (others => System.Null_Address);
-         Lengths : aliased Int_Array (1 .. Natural'Max (1, Count)) := (others => 0);
-         Formats : aliased constant Int_Array (1 .. Natural'Max (1, Count)) := (others => Binary_Format);
+        Values  : aliased Address_Array (1..Natural'Max (1, Count))  := (others => System.Null_Address);
+        Lengths : aliased Int_Array (1..Natural'Max (1, Count))      := (others => 0);
+        FORMATS : aliased constant Int_Array (1..Natural'Max (1, Count)) := (others => BINARY_FORMAT);
       begin
-         for Index in 1 .. Count loop
-            if Next > Stream'Last - 3 then
-               return;
+        for I in 1..Count loop
+          if Next > Stream'Last - 3 then return; end if;
+          declare
+            LENGTH : constant Unsigned_32 := Postgres_Wire.Word (Stream, Next);
+          begin
+            Next := Next + 4;
+            if LENGTH /= NULL_LENGTH then
+              if LENGTH > Unsigned_32 (Stream'Last - Next + 1) then return; end if;
+              Lengths (I) := int (LENGTH);
+              Values (I)  := (if Next <= Stream'Last then Stream (Next)'Address else Stream'Address);
+              Next        := Next + Natural (LENGTH);
             end if;
-            declare
-               Length : constant Unsigned_32 := Postgres_Wire.Word (Stream, Next);
-            begin
-               Next := Next + 4;
-               if Length /= 16#FFFF_FFFF# then   --  otherwise NULL: a null pointer
-                  if Length > Unsigned_32 (Stream'Last - Next + 1) then
-                     return;
-                  end if;
-                  Lengths (Index) := int (Length);
-                  Values (Index)  := (if Next <= Stream'Last then Stream (Next)'Address else Stream'Address);
-                  Next            := Next + Natural (Length);
-               end if;
-            end;
-         end loop;
-         Sent := PQsendQueryPrepared (This.Handle, Stream (Name_First)'Address, int (Count), Values'Address,
-                                      Lengths'Address, Formats'Address, Binary_Format) = 1;
-         if not Sent then
-            Fail_From_Library (This, "send");
-         end if;
+          end;
+        end loop;
+        Sent := PQsendQueryPrepared (This.Handle, Stream (NAME_FIRST)'Address, int (Count), Values'Address,
+                                     Lengths'Address, FORMATS'Address, BINARY_FORMAT) = 1;
+        if not Sent then Fail_From_Library (This, "send"); end if;
       end;
-   end Send_Execute;
+    end;
 
-   procedure Flush (This : in out Connection) is
-      Next : Positive := 1;
-      Sent : Boolean;
-   begin
+  procedure Flush (This : in out Connection) is
+    Next : Positive := 1;
+    Sent : Boolean;
+    begin
       Require_Connection (This);
       if This.Outgoing.Overflowed or else This.Parameters_Missing /= 0 or else This.Elements_Missing /= 0 then
-         Discard_Unsent (This);
-         Fail (This, "a statement in the pipeline could not be built (parameters not matching it, or too large)");
+        Discard_Unsent (This);
+        Fail (This, "a statement in the pipeline could not be built (parameters not matching it, or too large)");
       end if;
-      if This.Outgoing.Length = 0 then
-         return;
-      end if;
-      if PQenterPipelineMode (This.Handle) /= 1 then
-         Fail_From_Library (This, "pipeline mode");
-      end if;
-
+      if This.Outgoing.Length = 0 then return; end if;
+      if PQenterPipelineMode (This.Handle) /= 1 then Fail_From_Library (This, "pipeline mode"); end if;
       declare
-         Stream : Str renames This.Outgoing.Data (1 .. This.Outgoing.Length);
+        STREAM : Str renames This.Outgoing.Data (1..This.Outgoing.Length);
       begin
-         while Next <= Stream'Last loop
-            case Stream (Next) is
-               when Execute_Command =>
-                  Next := Next + 1;
-                  Send_Execute (This, Stream, Next, Sent);
-                  if not Sent then
-                     Discard_Unsent (This);
-                     Fail (This, "malformed pipeline");
-                  end if;
-               when Sync_Command =>
-                  Next := Next + 1;
-                  if PQpipelineSync (This.Handle) /= 1 then
-                     Fail_From_Library (This, "sync");
-                  end if;
-               when others =>
-                  Discard_Unsent (This);
-                  Fail (This, "malformed pipeline");
-            end case;
-         end loop;
+        while Next <= STREAM'Last loop
+          case STREAM (Next) is
+            when EXECUTE_COMMAND =>
+              Next := Next + 1;
+              Send_Execute (This, STREAM, Next, Sent);
+              if not Sent then
+                Discard_Unsent (This);
+                Fail (This, "malformed pipeline");
+              end if;
+            when SYNC_COMMAND =>
+              Next := Next + 1;
+              if PQpipelineSync (This.Handle) /= 1 then Fail_From_Library (This, "sync"); end if;
+            when others =>
+              Discard_Unsent (This);
+              Fail (This, "malformed pipeline");
+          end case;
+        end loop;
       end;
       Clear (This.Outgoing);
-      if PQflush (This.Handle) /= 0 then
-         Fail_From_Library (This, "send");
+      if PQflush (This.Handle) /= 0 then Fail_From_Library (This, "send"); end if;
+    end;
+
+  procedure Try_Flush (This : in out Connection; Sent : in out Boolean) is
+    begin
+      Flush (This);
+      Sent := True;
+    exception
+      when Connection_Error =>
+        Sent := False;
+    end;
+
+  ---------------
+  -- Receiving --
+  ---------------
+
+  procedure Add_Field (This : in out Connection; Item : Field) is
+    begin
+      if This.Fields = null or else This.Field_Count = This.Fields'Last then
+        if This.Field_Count >= MAX_FIELDS then Fail (This, "too many fields in the results"); end if;
+        declare
+          LARGER : constant Field_Array_Access :=
+            new Field_Array'(1..(if This.Fields = null then FIRST_FIELDS else 2 * This.Field_Count + 1) => <>);
+        begin
+          if This.Fields /= null then
+            LARGER (1..This.Field_Count) := This.Fields (1..This.Field_Count);
+            Free (This.Fields);
+          end if;
+          This.Fields := LARGER;
+        end;
       end if;
-   end Flush;
+      This.Field_Count               := This.Field_Count + 1;
+      This.Fields (This.Field_Count) := Item;
+    end;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  pipelines: receiving
+  procedure Keep (This : in out Connection; Bytes : Str) is
+    START : constant Positive := This.Incoming.Length + 1;
+    begin
+      Append (This.Incoming, Bytes);
+      if This.Incoming.Overflowed then Fail (This, "the results do not fit in memory"); end if;
+      Add_Field (This, (Position => START, Length => Bytes'Length));
+    end;
 
-   --  Append Item to the field table, growing it; Added is False when the table is full.
-   procedure Add_Field (Fields : in out Field_Array_Access; Count : in out Natural; Item : Field; Added : in out Boolean)
-   is begin
-      Added := False;
-      if Fields = null or else Count = Fields'Last then
-         if Count >= Max_Fields then
-            return;
-         end if;
-         declare
-            Larger : constant Field_Array_Access :=
-              new Field_Array'(1 .. (if Fields = null then 4096 else 2 * Count + 1) => <>);
-         begin
-            if Fields /= null then
-               Larger (1 .. Count) := Fields (1 .. Count);
-               Free (Fields);
-            end if;
-            Fields := Larger;
-         end;
-      end if;
-      Count          := Count + 1;
-      Fields (Count) := Item;
-      Added          := True;
-   end Add_Field;
+  function Big_Endian (Value : Unsigned_32) return Str is
+    (for I in 1..4 => Char'Val (Shift_Right (Value, 8 * (4 - I)) and 16#FF#));
 
-   --  Every row of Source into the field table, its bytes into Incoming.
-   procedure Take_Rows (This : in out Connection; Source : Handle; Result : in out Statement_Result) is
-      Rows    : constant int := PQntuples (Source);
-      Columns : constant int := PQnfields (Source);
-      Added   : Boolean;
-   begin
-      --  The column names first, as fields, so that columns can be found by name.
+  procedure Take_Rows (This : in out Connection; Source : Handle; Result : in out Statement_Result) is
+    ROWS    : constant int := PQntuples (Source);
+    COLUMNS : constant int := PQnfields (Source);
+    begin
       Result.First_Name := This.Field_Count + 1;
-      for Column in 0 .. Columns - 1 loop
-         declare
-            Name  : constant Str := To_Ada (PQfname (Source, Column));
-            Start : constant Positive := This.Incoming.Length + 1;
-         begin
-            Append (This.Incoming, Name);
-            if This.Incoming.Overflowed then
-               Fail (This, "the results do not fit in memory");
-            end if;
-            Add_Field (This.Fields, This.Field_Count, (Position => Start, Length => Name'Length), Added);
-            if not Added then
-               Fail (This, "too many fields in the results");
-            end if;
-         end;
-      end loop;
-      for Column in 0 .. Columns - 1 loop   --  then their types, 4 bytes each
-         declare
-            Start : constant Positive := This.Incoming.Length + 1;
-         begin
-            Append_Big_Endian (This.Incoming, Unsigned_32 (PQftype (Source, Column)));
-            if This.Incoming.Overflowed then
-               Fail (This, "the results do not fit in memory");
-            end if;
-            Add_Field (This.Fields, This.Field_Count, (Position => Start, Length => 4), Added);
-            if not Added then
-               Fail (This, "too many fields in the results");
-            end if;
-         end;
-      end loop;
-
+      for Column in 0..COLUMNS - 1 loop Keep (This, From_C (PQfname (Source, Column))); end loop;
+      for Column in 0..COLUMNS - 1 loop Keep (This, Big_Endian (Unsigned_32 (PQftype (Source, Column)))); end loop;
       Result.First_Field  := This.Field_Count + 1;
-      Result.Column_Count := Natural (Columns);
-      for Row in 0 .. Rows - 1 loop
-         for Column in 0 .. Columns - 1 loop
-            if PQgetisnull (Source, Row, Column) = 1 then
-               Add_Field (This.Fields, This.Field_Count, Field (Postgres_Wire.NULL_FIELD), Added);
-            else
-               declare
-                  Length : constant Natural := Natural (PQgetlength (Source, Row, Column));
-                  Bytes  : constant Str := From_C (PQgetvalue (Source, Row, Column), Length);
-                  Start  : constant Positive := This.Incoming.Length + 1;
-               begin
-                  Append (This.Incoming, Bytes);
-                  if This.Incoming.Overflowed then
-                     Fail (This, "the results do not fit in memory");
-                  end if;
-                  Add_Field (This.Fields, This.Field_Count, (Position => Start, Length => Length), Added);
-               end;
-            end if;
-            if not Added then
-               Fail (This, "too many fields in the results");
-            end if;
-         end loop;
-         Result.Row_Count := Result.Row_Count + 1;
+      Result.Column_Count := Natural (COLUMNS);
+      for Row in 0..ROWS - 1 loop
+        for Column in 0..COLUMNS - 1 loop
+          if PQgetisnull (Source, Row, Column) = 1 then
+            Add_Field (This, Field (Postgres_Wire.NULL_FIELD));
+          else
+            Keep (This, From_C (PQgetvalue (Source, Row, Column), Natural (PQgetlength (Source, Row, Column))));
+          end if;
+        end loop;
+        Result.Row_Count := Result.Row_Count + 1;
       end loop;
-   end Take_Rows;
+    end;
 
-   procedure Read_Results (This : in out Connection; Results : in out Result_Array; Keep_Earlier : Boolean := False) is
-      Done   : Natural := 0;        --  statements whose results are complete
-      Seen   : Boolean := False;    --  whether the current statement has given a result yet
-      Answer : Handle;
-   begin
+  procedure Read_Results (This : in out Connection; Results : in out Result_Array; Keep_Earlier : Boolean := False) is
+    Done   : Natural := 0;
+    Seen   : Boolean := False;
+    Answer : Handle;
+    begin
       Results := (others => <>);
       Require_Connection (This);
       if not Keep_Earlier then
-         Clear (This.Incoming);
-         This.Field_Count := 0;
+        Clear (This.Incoming);
+        This.Field_Count := 0;
       end if;
-
       loop
-         Answer := PQgetResult (This.Handle);
-         if Answer = System.Null_Address then
-            --  the end of one statement's results; two in a row means nothing is coming
-            if not Seen then
-               Fail_From_Library (This, "no results pending (Flush a group closed by Sync first)");
-            end if;
-            Seen := False;
-            Done := Done + 1;
-         elsif PQresultStatus (Answer) = PGRES_PIPELINE_SYNC then
-            PQclear (Answer);
-            exit;
-         else
-            Seen := True;
-            if Done < Results'Length then
-               declare
-                  Result : Statement_Result renames Results (Results'First + Done);
-               begin
-                  Describe (This, Answer, Result);
-                  if PQresultStatus (Answer) = PGRES_TUPLES_OK then
-                     Take_Rows (This, Answer, Result);
-                  end if;
-               end;
-            end if;
-            PQclear (Answer);
-         end if;
+        Answer := PQgetResult (This.Handle);
+        if Answer = System.Null_Address then
+          if not Seen then Fail_From_Library (This, "no results pending (Flush a group closed by Sync first)"); end if;
+          Seen := False;
+          Done := Done + 1;
+        elsif PQresultStatus (Answer) = PGRES_PIPELINE_SYNC then
+          PQclear (Answer);
+          exit;
+        else
+          Seen := True;
+          if Done < Results'Length then
+            Describe (This, Answer, Results (Results'First + Done));
+            if PQresultStatus (Answer) = PGRES_TUPLES_OK then Take_Rows (This, Answer, Results (Results'First + Done)); end if;
+          end if;
+          PQclear (Answer);
+        end if;
       end loop;
+      if PQexitPipelineMode (This.Handle) /= 1 then null; end if;
+    end;
 
-      --  Back to ordinary mode when nothing else is pending, so Prepare and Run_Script work; it stays in
-      --  pipeline mode (and this does nothing) while later groups are unread.
-      if PQexitPipelineMode (This.Handle) /= 1 then
-         null;
-      end if;
-   end Read_Results;
-
-   procedure Fetch (This : in out Connection; Result : in out Statement_Result) is
-      Results : Result_Array (1 .. 1);
-   begin
+  procedure Fetch (This : in out Connection; Result : in out Statement_Result) is
+    Results : Result_Array (1..1);
+    begin
       Sync (This);
       Flush (This);
       Read_Results (This, Results);
       Result := Results (1);
-   end Fetch;
+    end;
 
-   procedure Try_Flush (This : in out Connection; Sent : in out Boolean) is begin
-      Flush (This);
-      Sent := True;
-   exception
-      when Connection_Error =>
-         Sent := False;
-   end Try_Flush;
-
-   procedure Try_Read_Results
-     (This : in out Connection; Results : in out Result_Array; Received : in out Boolean; Keep_Earlier : Boolean := False)
-   is
-      Got : Result_Array (Results'Range);
-   begin
+  procedure Try_Read_Results (This         : in out Connection;
+                              Results      : in out Result_Array;
+                              Received     : in out Boolean;
+                              Keep_Earlier : Boolean := False) is
+    Got : Result_Array (Results'Range);
+    begin
       Read_Results (This, Got, Keep_Earlier);
       Results  := Got;
       Received := True;
-   exception
+    exception
       when Connection_Error =>
-         Results  := (others => <>);
-         Received := False;
-   end Try_Read_Results;
+        Results  := (others => <>);
+        Received := False;
+    end;
 
-   function Last_Failure (This : Connection) return Str is (This.Reason (1 .. This.Reason_Length));
+  ------------
+  -- Values --
+  ------------
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  values
+  function Data (This : Connection) return Str is
+    (if This.Incoming.Data = null then "" else Str'(This.Incoming.Data (1..This.Incoming.Length)));
 
-   function Data (This : Connection) return Str is
-     (if This.Incoming.Data = null then "" else Str'(This.Incoming.Data (1 .. This.Incoming.Length)));
+  function Wire (Item : Field) return Postgres_Wire.Field is (Postgres_Wire.Field (Item));
 
-   function Wire (Item : Field) return Postgres_Wire.Field is (Postgres_Wire.Field (Item));
+  function Has_Column (This : Connection; Result : Statement_Result; Column : Natural; Skip : Natural := 0) return Boolean is
+    (Result.First_Name /= 0
+       and then This.Fields /= null
+       and then Column in 1..Result.Column_Count
+       and then Result.First_Name + Skip + Column - 1 <= This.Field_Count);
 
-   function Column_Of (This : Connection; Result : Statement_Result; Name : Str) return Natural is
-   begin
-      if Result.First_Name = 0 or else This.Fields = null then
-         return 0;
-      end if;
-      for Column in 1 .. Result.Column_Count loop
-         declare
-            Index : constant Natural := Result.First_Name + Column - 1;
-         begin
-            exit when Index > This.Field_Count;
-            if Bytes (This, This.Fields (Index)) = Name then
-               return Column;
-            end if;
-         end;
+  function Column_Name (This : Connection; Result : Statement_Result; Column : Positive) return Str is
+    (if Has_Column (This, Result, Column) then Bytes (This, This.Fields (Result.First_Name + Column - 1)) else "");
+
+  function Column_Of (This : Connection; Result : Statement_Result; Name : Str) return Natural is
+    begin
+      for Column in 1..Result.Column_Count loop
+        exit when not Has_Column (This, Result, Column);
+        if Column_Name (This, Result, Column) = Name then return Column; end if;
       end loop;
       return 0;
-   end Column_Of;
+    end;
 
-   function Column_Name (This : Connection; Result : Statement_Result; Column : Positive) return Str is
-   begin
-      if Result.First_Name = 0 or else This.Fields = null or else Column > Result.Column_Count
-        or else Result.First_Name + Column - 1 > This.Field_Count
+  function Column_Type (This : Connection; Result : Statement_Result; Column : Positive) return Type_Oid is
+    Result_Type : Type_Oid := 0;
+    begin
+      if not Has_Column (This, Result, Column, Skip => Result.Column_Count) then return 0; end if;
+      for Symbol of Bytes (This, This.Fields (Result.First_Name + Result.Column_Count + Column - 1)) loop
+        Result_Type := Result_Type * 256 + Char'Pos (Symbol);
+      end loop;
+      return Result_Type;
+    end;
+
+  function Field_At (This : Connection; Result : Statement_Result; Row : Positive; Column : Str) return Field is
+    (Field_At (This, Result, Row, Positive'Max (1, Column_Of (This, Result, Column))));
+
+  function Field_At (This : Connection; Result : Statement_Result; Row, Column : Positive) return Field is
+    INDEX : constant Long := Long (Result.First_Field) + Long (Row - 1) * Long (Result.Column_Count) + Long (Column - 1);
+    begin
+      if This.Fields = null
+        or else Row > Result.Row_Count
+        or else Column > Result.Column_Count
+        or else INDEX > Long (This.Field_Count)
       then
-         return "";
+        return Field (Postgres_Wire.NULL_FIELD);
       end if;
-      return Bytes (This, This.Fields (Result.First_Name + Column - 1));
-   end Column_Name;
+      return This.Fields (Positive (INDEX));
+    end;
 
-   function Column_Type (This : Connection; Result : Statement_Result; Column : Positive) return Type_Oid is
-   begin
-      if Result.First_Name = 0 or else This.Fields = null or else Column > Result.Column_Count
-        or else Result.First_Name + Result.Column_Count + Column - 1 > This.Field_Count
-      then
-         return 0;
-      end if;
-      declare
-         Word   : constant Str := Bytes (This, This.Fields (Result.First_Name + Result.Column_Count + Column - 1));
-         Result_Type : Type_Oid := 0;
-      begin
-         for Symbol of Word loop
-            Result_Type := Result_Type * 256 + Char'Pos (Symbol);
-         end loop;
-         return Result_Type;
-      end;
-   end Column_Type;
+  function Text (This : Connection; Item : Field) return Str_UTF8 is (Str_UTF8 (Postgres_Wire.Text (Data (This), Wire (Item))));
 
-   function Field_At (This : Connection; Result : Statement_Result; Row : Positive; Column : Str) return Field is
-     (Field_At (This, Result, Row, Positive'Max (1, Column_Of (This, Result, Column))));
+  function Bytes (This : Connection; Item : Field) return Str is (Postgres_Wire.Text (Data (This), Wire (Item)));
 
-   function Field_At (This : Connection; Result : Statement_Result; Row, Column : Positive) return Field is
-      Index : constant Long :=
-        Long (Result.First_Field) + Long (Row - 1) * Long (Result.Column_Count)
-        + Long (Column - 1);
-   begin
-      if This.Fields = null or else Row > Result.Row_Count or else Column > Result.Column_Count
-        or else Index > Long (This.Field_Count)
-      then
-         return Field (Postgres_Wire.NULL_FIELD);   --  outside the result: reads as NULL
-      end if;
-      return This.Fields (Positive (Index));
-   end Field_At;
+  function Integer_Value (This : Connection; Item : Field) return Long is
+    (Postgres_Wire.Integer_Value (Data (This), Wire (Item)));
 
-   --  The session's client_encoding is UTF8 (set at Connect), so the server sends text as UTF-8.
-   function Text (This : Connection; Item : Field) return Str_UTF8 is
-     (Str_UTF8 (Postgres_Wire.Text (Data (This), Wire (Item))));
+  function Boolean_Value (This : Connection; Item : Field) return Boolean is
+    (Postgres_Wire.Boolean_Value (Data (This), Wire (Item)));
 
-   function Bytes (This : Connection; Item : Field) return Str is (Postgres_Wire.Text (Data (This), Wire (Item)));
+  function Float_Value (This : Connection; Item : Field) return Long_Float is
+    (Postgres_Wire.Float_Value (Data (This), Wire (Item)));
 
-   function Integer_Value (This : Connection; Item : Field) return Long is
-     (Postgres_Wire.Integer_Value (Data (This), Wire (Item)));
+  function Element_Count (This : Connection; Item : Field) return Natural is
+    (Postgres_Wire.Element_Count (Data (This), Wire (Item)));
 
-   function Boolean_Value (This : Connection; Item : Field) return Boolean is
-     (Postgres_Wire.Boolean_Value (Data (This), Wire (Item)));
+  function Element (This : Connection; Item : Field; Index : Positive) return Field is
+    (Field (Postgres_Wire.Element (Data (This), Wire (Item), Index)));
 
-   function Float_Value (This : Connection; Item : Field) return Long_Float is
-     (Postgres_Wire.Float_Value (Data (This), Wire (Item)));
+  function Timestamp_Value (This : Connection; Item : Field) return Unix_Microseconds is
+    VALUE : constant Long := Integer_Value (This, Item);
+    begin
+      if Is_Null (Item) then return 0; end if;
+      return Unix_Microseconds (if VALUE > Long'Last - POSTGRES_EPOCH then Long'Last else VALUE + POSTGRES_EPOCH);
+    end;
 
-   function Timestamp_Value (This : Connection; Item : Field) return Unix_Microseconds is
-      Value : constant Long := Integer_Value (This, Item);
-   begin
-      if Is_Null (Item) then
-         return 0;
-      end if;
-      return Unix_Microseconds (if Value > Long'Last - Postgres_Epoch then Long'Last
-                                else Value + Postgres_Epoch);   --  'infinity' is int8'Last
-   end Timestamp_Value;
-
-   function Element_Count (This : Connection; Item : Field) return Natural is
-     (Postgres_Wire.Element_Count (Data (This), Wire (Item)));
-
-   function Element (This : Connection; Item : Field; Index : Positive) return Field is
-     (Field (Postgres_Wire.Element (Data (This), Wire (Item), Index)));
-
-   --  libpq 16 is the oldest with require_auth (and 14 the oldest with pipeline mode): refuse to start on an
-   --  older one, before any connection is attempted, rather than fail on every Connect.
-   Minimum_Libpq : constant := 16_00_00;
-
-   --  180006 as "18.6"
-   function Version_Image (Version : int) return Str is
-     (Encoding.Decimal_Image (Long (Version / 10_000)) & "."
-      & Encoding.Decimal_Image (Long (Version mod 10_000)));
+  function Version_Image (Version : int) return Str is
+    (Encoding.Decimal_Image (Long (Version / 10_000)) & "." & Encoding.Decimal_Image (Long (Version mod 10_000)));
 
 begin
-   if PQlibVersion < Minimum_Libpq then
-      declare
-         Line    : constant Str :=
-           "sparrow: Sparrow needs libpq 16 or later, and this program loaded libpq " & Version_Image (PQlibVersion)
-           & ". Install or update the system's PostgreSQL client library (libpq), then start it again."
-           & LF;
-      begin
-         OS.Write_Error (Line);
-         OS.Quit (1);
-      end;
-   end if;
-end Sparrow.Postgres;
+  if PQlibVersion < MINIMUM_LIBPQ then
+    OS.Write_Error ("sparrow: Sparrow needs libpq 16 or later, and this program loaded libpq " & Version_Image (PQlibVersion)
+                    & ". Install or update the system's PostgreSQL client library (libpq), then start it again." & LF);
+    OS.Quit (1);
+  end if;
+end;

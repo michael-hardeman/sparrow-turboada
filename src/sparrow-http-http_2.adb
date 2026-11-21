@@ -1,1226 +1,1168 @@
 with Interfaces; use Interfaces;
-
 with Sparrow.Strings; use Sparrow.Strings;
+
 package body Sparrow.Http.Http_2 is
 
+  use type Hpack.Outcome;
 
-   use type Hpack.Outcome;
+  CRLF : constant Str := CR & LF;
 
-   CRLF : constant Str := CR & LF;
+  DATA_FRAME          : constant := 0;
+  HEADERS_FRAME       : constant := 1;
+  PRIORITY_FRAME      : constant := 2;
+  RESET_FRAME         : constant := 3;
+  SETTINGS_FRAME      : constant := 4;
+  PUSH_PROMISE_FRAME  : constant := 5;
+  PING_FRAME          : constant := 6;
+  GOAWAY_FRAME        : constant := 7;
+  WINDOW_UPDATE_FRAME : constant := 8;
+  CONTINUATION_FRAME  : constant := 9;
 
-   --  Frame types (RFC 9113 6).
-   Data_Frame          : constant := 0;
-   Headers_Frame       : constant := 1;
-   Priority_Frame      : constant := 2;
-   Reset_Frame         : constant := 3;
-   Settings_Frame      : constant := 4;
-   Push_Promise_Frame  : constant := 5;
-   Ping_Frame          : constant := 6;
-   Goaway_Frame        : constant := 7;
-   Window_Update_Frame : constant := 8;
-   Continuation_Frame  : constant := 9;
+  END_STREAM_FLAG  : constant := 16#01#;
+  ACK_FLAG         : constant := 16#01#;
+  END_HEADERS_FLAG : constant := 16#04#;
+  PADDED_FLAG      : constant := 16#08#;
+  PRIORITY_FLAG    : constant := 16#20#;
 
-   --  Flags.
-   End_Stream_Flag  : constant := 16#01#;
-   Ack_Flag         : constant := 16#01#;
-   End_Headers_Flag : constant := 16#04#;
-   Padded_Flag      : constant := 16#08#;
-   Priority_Flag    : constant := 16#20#;
+  type Error_Code is new Unsigned_32;
+  NO_ERROR            : constant Error_Code := 16#0#;
+  PROTOCOL_ERROR      : constant Error_Code := 16#1#;
+  FLOW_CONTROL_ERROR  : constant Error_Code := 16#3#;
+  STREAM_CLOSED       : constant Error_Code := 16#5#;
+  FRAME_SIZE_ERROR    : constant Error_Code := 16#6#;
+  REFUSED_STREAM      : constant Error_Code := 16#7#;
+  COMPRESSION_ERROR   : constant Error_Code := 16#9#;
+  ENHANCE_YOUR_CALM   : constant Error_Code := 16#B#;
 
-   --  Error codes (RFC 9113 7).
-   type Error_Code is new Unsigned_32;
-   NO_ERROR            : constant Error_Code := 16#0#;
-   Protocol_Error      : constant Error_Code := 16#1#;
-   Flow_Control_Error  : constant Error_Code := 16#3#;
-   Stream_Closed       : constant Error_Code := 16#5#;
-   Frame_Size_Error    : constant Error_Code := 16#6#;
-   Refused_Stream      : constant Error_Code := 16#7#;
-   Compression_Error   : constant Error_Code := 16#9#;
-   Enhance_Your_Calm   : constant Error_Code := 16#B#;
+  SETTINGS_ENABLE_PUSH            : constant := 2;
+  SETTINGS_MAX_CONCURRENT_STREAMS : constant := 3;
+  SETTINGS_INITIAL_WINDOW_SIZE    : constant := 4;
+  SETTINGS_MAX_FRAME_SIZE         : constant := 5;
+  SETTINGS_MAX_HEADER_LIST_SIZE   : constant := 6;
 
-   Stream_Window  : constant := 262_144;   --  SETTINGS_INITIAL_WINDOW_SIZE as the server announces it
-   Default_Window : constant := 65_535;
+  STREAM_WINDOW  : constant := 262_144;
+  DEFAULT_WINDOW : constant := 65_535;
 
-   Max_Resets_Per_Second : constant := 200;
+  MAX_RESETS_PER_SECOND : constant := 200;
 
-   type Byte is mod 256;
+  type Byte is mod 256;
 
-   function Byte_At (Text : Str; Position : Positive) return Byte is (Char'Pos (Text (Position)));
+  function Byte_At (Text : Str; Position : Positive) return Byte is (Char'Pos (Text (Position)));
 
-   --  The 31-bit number at Text (Position .. Position + 3), the reserved bit dropped.
-   function Number_At (Text : Str; Position : Positive) return Unsigned_32 is
-     (Shift_Left (Unsigned_32 (Byte_At (Text, Position)) and 16#7F#, 24)
-      or Shift_Left (Unsigned_32 (Byte_At (Text, Position + 1)), 16)
-      or Shift_Left (Unsigned_32 (Byte_At (Text, Position + 2)), 8)
-      or Unsigned_32 (Byte_At (Text, Position + 3)));
+  function Number_At (Text : Str; Position : Positive) return Unsigned_32 is
+    (Shift_Left (Unsigned_32 (Byte_At (Text, Position)) and 16#7F#, 24)
+       or Shift_Left (Unsigned_32 (Byte_At (Text, Position + 1)), 16)
+       or Shift_Left (Unsigned_32 (Byte_At (Text, Position + 2)), 8)
+       or Unsigned_32 (Byte_At (Text, Position + 3)));
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  writing frames
+  --------------------
+  -- Writing Frames --
+  --------------------
 
-   procedure Append_Frame_Head
-     (Output : in out Buffer; Length : Natural; Kind : Byte; Flags : Byte; Stream : Stream_Id)
-   is
-   begin
+  procedure Append_Frame_Head (Output : in out Buffer; Length : Natural; Kind : Byte; Flags : Byte; Stream : Stream_Id) is
+    begin
       Append (Output, Char'Val (Length / 2 ** 16));
       Append (Output, Char'Val (Length / 2 ** 8 mod 256));
       Append (Output, Char'Val (Length mod 256));
       Append (Output, Char'Val (Kind));
       Append (Output, Char'Val (Flags));
       Append_Big_Endian (Output, Unsigned_32 (Stream));
-   end Append_Frame_Head;
+    end;
 
-   procedure Append_Reset (Output : in out Buffer; Stream : Stream_Id; Code : Error_Code)
-   is
-   begin
-      Append_Frame_Head (Output, 4, Reset_Frame, 0, Stream);
+  procedure Append_Reset (Output : in out Buffer; Stream : Stream_Id; Code : Error_Code) is
+    begin
+      Append_Frame_Head (Output, 4, RESET_FRAME, 0, Stream);
       Append_Big_Endian (Output, Unsigned_32 (Code));
-   end Append_Reset;
+    end;
 
-   procedure Append_Window_Update (Output : in out Buffer; Stream : Stream_Id; Increment : Positive)
-   is
-   begin
-      Append_Frame_Head (Output, 4, Window_Update_Frame, 0, Stream);
+  procedure Append_Window_Update (Output : in out Buffer; Stream : Stream_Id; Increment : Positive) is
+    begin
+      Append_Frame_Head (Output, 4, WINDOW_UPDATE_FRAME, 0, Stream);
       Append_Big_Endian (Output, Unsigned_32 (Increment));
-   end Append_Window_Update;
+    end;
 
-   procedure Append_Goaway (Output : in out Buffer; Last_Stream : Stream_Id; Code : Error_Code)
-   is
-   begin
-      Append_Frame_Head (Output, 8, Goaway_Frame, 0, 0);
+  procedure Append_Goaway (Output : in out Buffer; Last_Stream : Stream_Id; Code : Error_Code) is
+    begin
+      Append_Frame_Head (Output, 8, GOAWAY_FRAME, 0, 0);
       Append_Big_Endian (Output, Unsigned_32 (Last_Stream));
       Append_Big_Endian (Output, Unsigned_32 (Code));
-   end Append_Goaway;
+    end;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  lanes and events
+  ----------------------
+  -- Lanes And Events --
+  ----------------------
 
-   procedure Push_Event (This : in out Session; Item : Event; Output : in out Buffer);
+  procedure Push_Event (This : in out Session; Item : Event; Output : in out Buffer);
 
-   --  A connection error (RFC 9113 5.4.1).
-   procedure Fail (This : in out Session; Code : Error_Code; Output : in out Buffer)
-   is
-   begin
+  procedure Fail (This : in out Session; Code : Error_Code; Output : in out Buffer) is
+    begin
       if not This.Failed then
-         Append_Goaway (Output, This.Last_Client_Stream, Code);
+        Append_Goaway (Output, This.Last_Client_Stream, Code);
       end if;
       This.Failed := True;
-   end Fail;
+    end;
 
-   procedure Push_Event (This : in out Session; Item : Event; Output : in out Buffer) is
-   begin
-      if This.Event_Count = Max_Events then
-         Fail (This, Enhance_Your_Calm, Output);   --  only a client churning through streams fills it
-         return;
+  procedure Push_Event (This : in out Session; Item : Event; Output : in out Buffer) is
+    begin
+      if This.Event_Count = MAX_EVENTS then
+        Fail (This, ENHANCE_YOUR_CALM, Output);
+        return;
       end if;
       This.Events (This.First_Event + Event_Position'Mod (This.Event_Count)) := Item;
       This.Event_Count := This.Event_Count + 1;
-   end Push_Event;
+    end;
 
-   function Find (This : Session; Stream : Stream_Id) return Natural
-   is
-   begin
+  procedure Report (This : in out Session; Kind : Event_Kind; Place : Lane; Output : in out Buffer) is
+    begin
+      Push_Event (This, (Kind => Kind, Place => Place, Stream => This.Streams (Place).Id, Status => OK), Output);
+    end;
+
+  function Find (This : Session; Stream : Stream_Id) return Natural is
+    begin
       if Stream = 0 then
-         return 0;
+        return 0;
       end if;
       for Place in Lane loop
-         if This.Streams (Place).Id = Stream then
-            return Place;
-         end if;
+        if This.Streams (Place).Id = Stream then
+          return Place;
+        end if;
       end loop;
       return 0;
-   end Find;
+    end;
 
-   function Place_Of (This : Session; Stream : Stream_Id) return Natural is (Find (This, Stream));
+  function Place_Of (This : Session; Stream : Stream_Id) return Natural is (Find (This, Stream));
 
-   function Holds (This : Session; Place : Lane; Stream : Stream_Id) return Boolean is
-     (Stream /= 0 and then This.Streams (Place).Id = Stream);
+  function Holds (This : Session; Place : Lane; Stream : Stream_Id) return Boolean is
+    (Stream /= 0 and then This.Streams (Place).Id = Stream);
 
-   --  Free the lane; the server hears of it when it knew of the stream and Notify.
-   procedure Close_Lane (This : in out Session; Place : Lane; Notify : Boolean; Output : in out Buffer)
-   is
-      Item : Stream_Record renames This.Streams (Place);
-   begin
+  procedure Close_Lane (This : in out Session; Place : Lane; Notify : Boolean; Output : in out Buffer) is
+    Item : Stream_Record renames This.Streams (Place);
+    begin
       if Item.Id = 0 then
-         return;
+        return;
       end if;
       if Notify and then Item.Reported then
-         Push_Event (This, (Kind => Stream_Reset, Place => Place, Stream => Item.Id, Status => OK), Output);
+        Report (This, Stream_Reset, Place, Output);
       end if;
       Free (Item.Head);
       Free (Item.Content);
       Free (Item.Output);
       Item := (others => <>);
       if This.Open_Count > 0 then
-         This.Open_Count := This.Open_Count - 1;
+        This.Open_Count := This.Open_Count - 1;
       end if;
-   end Close_Lane;
+    end;
 
-   --  A stream error (RFC 9113 5.4.2).
-   procedure Reset_Stream (This : in out Session; Stream : Stream_Id; Code : Error_Code; Output : in out Buffer)
-   is
-      Place : constant Natural := Find (This, Stream);
-   begin
+  procedure Reset_Stream (This : in out Session; Stream : Stream_Id; Code : Error_Code; Output : in out Buffer) is
+    PLACE : constant Natural := Find (This, Stream);
+    begin
       Append_Reset (Output, Stream, Code);
-      if Place /= 0 then
-         Close_Lane (This, Place, Notify => True, Output => Output);
+      if PLACE /= 0 then
+        Close_Lane (This, PLACE, Notify => True, Output => Output);
       end if;
-   end Reset_Stream;
+    end;
 
-   --  The response has ended: the stream closes, at once if the request had ended too.
-   procedure Response_Done (This : in out Session; Place : Lane; Output : in out Buffer)
-   is
-   begin
+  procedure Response_Done (This : in out Session; Place : Lane; Output : in out Buffer) is
+    begin
       This.Streams (Place).Sending := False;
       if This.Streams (Place).Receiving then
-         --  Answered before the whole request came (RFC 9113 8.1): ask the client to stop sending.
-         Append_Reset (Output, This.Streams (Place).Id, NO_ERROR);
+        Append_Reset (Output, This.Streams (Place).Id, NO_ERROR);
       end if;
       Close_Lane (This, Place, Notify => False, Output => Output);
-   end Response_Done;
+    end;
 
-   --  Answer the request with Status without a handler; its body, if more comes, is thrown away.
-   procedure Refuse (This : in out Session; Place : Lane; Status : Status_Code; Output : in out Buffer)
-   is
-      Item : Stream_Record renames This.Streams (Place);
-   begin
+  procedure Refuse (This : in out Session; Place : Lane; Status : Status_Code; Output : in out Buffer) is
+    Item : Stream_Record renames This.Streams (Place);
+    begin
       Item.Discarding := True;
       Item.Reported   := True;
       Free (Item.Content);
       Push_Event (This, (Kind => Refused, Place => Place, Stream => Item.Id, Status => Status), Output);
-   end Refuse;
+    end;
 
-   --  Give the client back Count bytes of the stream's window.
-   procedure Credit_Stream (This : in out Session; Place : Lane; Count : Natural; Output : in out Buffer)
-   is
-      Item : Stream_Record renames This.Streams (Place);
-   begin
+  procedure Credit_Stream (This : in out Session; Place : Lane; Count : Natural; Output : in out Buffer) is
+    Item : Stream_Record renames This.Streams (Place);
+    begin
       if Count > 0 and then Item.Receiving
-        and then Item.Receive_Window <= Largest_Window - Long (Count)
+        and then Item.Receive_Window <= LARGEST_WINDOW - Long (Count)
       then
-         Item.Receive_Window := Item.Receive_Window + Long (Count);
-         Append_Window_Update (Output, Item.Id, Count);
+        Item.Receive_Window := Item.Receive_Window + Long (Count);
+        Append_Window_Update (Output, Item.Id, Count);
       end if;
-   end Credit_Stream;
+    end;
 
-   --  The client has sent the whole request.
-   procedure End_Request (This : in out Session; Place : Lane; Output : in out Buffer)
-   is
-      Item : Stream_Record renames This.Streams (Place);
-   begin
+  procedure End_Request (This : in out Session; Place : Lane; Output : in out Buffer) is
+    Item : Stream_Record renames This.Streams (Place);
+    begin
       Item.Receiving := False;
       if Item.Declared_Length >= 0 and then Item.Declared_Length /= Item.Received_Total then
-         Reset_Stream (This, Item.Id, Protocol_Error, Output);   --  content-length disagrees (RFC 9113 8.1.1)
-         return;
+        Reset_Stream (This, Item.Id, PROTOCOL_ERROR, Output);
+        return;
       end if;
       if Item.Discarding then
-         if not Item.Sending then
-            Close_Lane (This, Place, Notify => False, Output => Output);
-         end if;
-         return;
+        if not Item.Sending then
+          Close_Lane (This, Place, Notify => False, Output => Output);
+        end if;
+        return;
       end if;
       case Item.Handling is
-         when Buffered =>
-            Push_Event (This, (Kind => Request_Ready, Place => Place, Stream => Item.Id, Status => OK), Output);
-         when Streamed =>
-            Push_Event (This, (Kind => Body_Ready, Place => Place, Stream => Item.Id, Status => OK), Output);
-         when Undecided =>
-            null;   --  Buffer_Body or Stream_Body will say
+        when Buffered  => Report (This, Request_Ready, Place, Output);
+        when Streamed  => Report (This, Body_Ready, Place, Output);
+        when Undecided => null;
       end case;
-   end End_Request;
+    end;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  request heads
+  -------------------
+  -- Request Heads --
+  -------------------
 
-   function Is_Name_Character (Item : Char) return Boolean is
-     (Item in 'a' .. 'z' | '0' .. '9' | '!' | '#' | '$' | '%' | '&' | ''' | '*' | '+' | '-' | '.' | '^' | '_'
-            | '`' | '|' | '~');
+  function Is_Name_Character (Item : Char) return Boolean is
+    (Item in 'a'..'z' | '0'..'9' | '!' | '#' | '$' | '%' | '&' | ''' | '*' | '+' | '-' | '.' | '^' | '_' | '`' | '|' | '~');
 
-   function Is_Connection_Specific (Name : Str) return Boolean is
-     (Name = "connection" or else Name = "keep-alive" or else Name = "proxy-connection"
-      or else Name = "transfer-encoding" or else Name = "upgrade");
+  function Is_Connection_Specific (Name : Str) return Boolean is
+    (Name = "connection"
+       or else Name = "keep-alive"
+       or else Name = "proxy-connection"
+       or else Name = "transfer-encoding"
+       or else Name = "upgrade");
 
-   --  RFC 9113 8.2.1: no line breaks or NUL, and no white space at either end.
-   function Is_Clean_Value (Value : Str) return Boolean is
-     ((for all Item of Value => Item not in NUL | CR | LF)
-      and then (Value'Length = 0
-                or else (Value (Value'First) not in ' ' | HT and then Value (Value'Last) not in ' ' | HT)));
+  function Is_Clean_Value (Value : Str) return Boolean is
+    ((for all Item of Value => Item not in NUL | CR | LF)
+       and then (Value'Length = 0 or else (Value (Value'First) not in ' ' | HT and then Value (Value'Last) not in ' ' | HT)));
 
-   --  Build the stream's request head from its decoded fields: Valid is False for a malformed request
-   --  (RFC 9113 8.1.1). Too_Large: it passes the head limit.
-   procedure Build_Head
-     (This      : in out Session;
-      Place     : Lane;
-      Text      : Str;
-      Fields    : Hpack.Field_Array;
-      Count     : Natural;
-      Valid     : in out Boolean;
-      Too_Large : in out Boolean)
-   is
-      Item          : Stream_Record renames This.Streams (Place);
-      Method_First  : Positive := 1;
-      Method_Last   : Natural := 0;
-      Path_First    : Positive := 1;
-      Path_Last     : Natural := 0;
-      Host_First    : Positive := 1;
-      Host_Last     : Natural := 0;
-      Has_Method    : Boolean := False;
-      Has_Scheme    : Boolean := False;
-      Has_Path      : Boolean := False;
-      Has_Authority : Boolean := False;
-      Has_Host      : Boolean := False;
-      Regular_Seen  : Boolean := False;
-      Lines         : Held_Buffer;   --  the regular header lines
-      Cookies       : Held_Buffer;   --  cookie fields, joined (RFC 9113 8.2.3)
-      Line_Count    : Natural := 0;
-   begin
+  procedure Build_Head (This      : in out Session;
+                        Place     : Lane;
+                        Text      : Str;
+                        Fields    : Hpack.Field_Array;
+                        Count     : Natural;
+                        Valid     : in out Boolean;
+                        Too_Large : in out Boolean) is
+    Item          : Stream_Record renames This.Streams (Place);
+    Method_First  : Positive := 1;
+    Method_Last   : Natural := 0;
+    Path_First    : Positive := 1;
+    Path_Last     : Natural := 0;
+    Host_First    : Positive := 1;
+    Host_Last     : Natural := 0;
+    Has_Method    : Boolean := False;
+    Has_Scheme    : Boolean := False;
+    Has_Path      : Boolean := False;
+    Has_Authority : Boolean := False;
+    Has_Host      : Boolean := False;
+    Regular_Seen  : Boolean := False;
+    Lines         : Held_Buffer;
+    Cookies       : Held_Buffer;
+    Line_Count    : Natural := 0;
+    Rejected      : Boolean := False;
+    begin
       Valid     := False;
       Too_Large := False;
-      for Index in 1 .. Count loop
-         declare
-            Name  : constant Str := Text (Fields (Index).Name_First .. Fields (Index).Name_Last);
-            Value : constant Str := Text (Fields (Index).Value_First .. Fields (Index).Value_Last);
-         begin
-            if Name'Length = 0 or else not Is_Clean_Value (Value) then
-               Free (Lines);
-               Free (Cookies);
-               return;
+      for Index in 1..Count loop
+        declare
+          NAME  : constant Str := Text (Fields (Index).Name_First..Fields (Index).Name_Last);
+          VALUE : constant Str := Text (Fields (Index).Value_First..Fields (Index).Value_Last);
+        begin
+          if NAME'Length = 0 or else not Is_Clean_Value (VALUE) then
+            Rejected := True;
+            exit;
+          end if;
+          if NAME (NAME'First) = ':' then
+            if Regular_Seen then
+              Rejected := True;
+              exit;
             end if;
-            if Name (Name'First) = ':' then
-               --  Pseudo-header fields: before every other field, each once, only the request's.
-               if Regular_Seen then
-                  Free (Lines);
-                  Free (Cookies);
-                  return;
-               end if;
-               if Name = ":method" and then not Has_Method and then Value'Length > 0 then
-                  Has_Method   := True;
-                  Method_First := Fields (Index).Value_First;
-                  Method_Last  := Fields (Index).Value_Last;
-               elsif Name = ":scheme" and then not Has_Scheme then
-                  Has_Scheme := True;
-               elsif Name = ":path" and then not Has_Path and then Value'Length > 0 then
-                  Has_Path   := True;
-                  Path_First := Fields (Index).Value_First;
-                  Path_Last  := Fields (Index).Value_Last;
-               elsif Name = ":authority" and then not Has_Authority then
-                  Has_Authority := True;
-                  Host_First    := Fields (Index).Value_First;
-                  Host_Last     := Fields (Index).Value_Last;
-               else
-                  Free (Lines);
-                  Free (Cookies);
-                  return;
-               end if;
+            if NAME = ":method" and then not Has_Method and then VALUE'Length > 0 then
+              Has_Method   := True;
+              Method_First := Fields (Index).Value_First;
+              Method_Last  := Fields (Index).Value_Last;
+            elsif NAME = ":scheme" and then not Has_Scheme then
+              Has_Scheme := True;
+            elsif NAME = ":path" and then not Has_Path and then VALUE'Length > 0 then
+              Has_Path   := True;
+              Path_First := Fields (Index).Value_First;
+              Path_Last  := Fields (Index).Value_Last;
+            elsif NAME = ":authority" and then not Has_Authority then
+              Has_Authority := True;
+              Host_First    := Fields (Index).Value_First;
+              Host_Last     := Fields (Index).Value_Last;
             else
-               Regular_Seen := True;
-               if not (for all Symbol of Name => Is_Name_Character (Symbol))
-                 or else Is_Connection_Specific (Name)
-                 or else (Name = "te" and then Value /= "trailers")
-               then
-                  Free (Lines);
-                  Free (Cookies);
-                  return;
-               end if;
-               if Name = "host" then
-                  if Has_Host or else (Has_Authority and then Value /= Text (Host_First .. Host_Last)) then
-                     Free (Lines);
-                     Free (Cookies);
-                     return;
-                  end if;
-                  Has_Host := True;
-                  if not Has_Authority then
-                     Host_First := Fields (Index).Value_First;
-                     Host_Last  := Fields (Index).Value_Last;
-                  end if;
-               elsif Name = "cookie" then
-                  if Cookies.Length > 0 then
-                     Append (Cookies, "; ");
-                  end if;
-                  Append (Cookies, Value);
-               elsif Name = "content-length" then
-                  declare
-                     Length : Long := 0;
-                  begin
-                     if Value'Length = 0 or else Value'Length > 18
-                       or else not (for all Symbol of Value => Symbol in '0' .. '9')
-                       or else Item.Declared_Length >= 0
-                     then
-                        Free (Lines);
-                        Free (Cookies);
-                        return;
-                     end if;
-                     for Symbol of Value loop
-                        Length := Length * 10 + Long (Char'Pos (Symbol) - Char'Pos ('0'));
-                        exit when Length >= 10 ** 17;
-                     end loop;
-                     Item.Declared_Length := Length;
-                  end;
-                  Line_Count := Line_Count + 1;
-                  Append (Lines, Name & ": " & Value & CRLF);
-               else
-                  Line_Count := Line_Count + 1;
-                  Append (Lines, Name & ": " & Value & CRLF);
-               end if;
+              Rejected := True;
+              exit;
             end if;
-         end;
+          else
+            Regular_Seen := True;
+            if not (for all Symbol of Name => Is_Name_Character (Symbol))
+              or else Is_Connection_Specific (NAME)
+              or else (NAME = "te" and then VALUE /= "trailers")
+            then
+              Rejected := True;
+              exit;
+            end if;
+            if NAME = "host" then
+              if Has_Host or else (Has_Authority and then VALUE /= Text (Host_First..Host_Last)) then
+                Rejected := True;
+                exit;
+              end if;
+              Has_Host := True;
+              if not Has_Authority then
+                Host_First := Fields (Index).Value_First;
+                Host_Last  := Fields (Index).Value_Last;
+              end if;
+            elsif NAME = "cookie" then
+              if Cookies.Length > 0 then
+                Append (Cookies, "; ");
+              end if;
+              Append (Cookies, VALUE);
+            elsif NAME = "content-length" then
+              declare
+                Length : Long := 0;
+              begin
+                if VALUE'Length = 0 or else VALUE'Length > 18
+                  or else not (for all Symbol of Value => Symbol in '0'..'9')
+                  or else Item.Declared_Length >= 0
+                then
+                  Rejected := True;
+                  exit;
+                end if;
+                for Symbol of VALUE loop
+                  Length := Length * 10 + Long (Char'Pos (Symbol) - Char'Pos ('0'));
+                  exit when Length >= 10 ** 17;
+                end loop;
+                Item.Declared_Length := Length;
+              end;
+              Line_Count := Line_Count + 1;
+              Append (Lines, NAME & ": " & VALUE & CRLF);
+            else
+              Line_Count := Line_Count + 1;
+              Append (Lines, NAME & ": " & VALUE & CRLF);
+            end if;
+          end if;
+        end;
       end loop;
 
-      if not (Has_Method and then Has_Scheme and then Has_Path) then
-         Free (Lines);
-         Free (Cookies);
-         return;
+      if Rejected or else not (Has_Method and then Has_Scheme and then Has_Path) then
+        Free (Lines);
+        Free (Cookies);
+        return;
       end if;
       Valid := True;
 
       Clear (Item.Head);
-      Append (Item.Head, Text (Method_First .. Method_Last));
+      Append (Item.Head, Text (Method_First..Method_Last));
       Append (Item.Head, ' ');
-      Append (Item.Head, Text (Path_First .. Path_Last));
+      Append (Item.Head, Text (Path_First..Path_Last));
       Append (Item.Head, " HTTP/1.1" & CRLF);
       if Host_Last >= Host_First then
-         Append (Item.Head, "Host: ");
-         Append (Item.Head, Text (Host_First .. Host_Last));
-         Append (Item.Head, CRLF);
+        Append (Item.Head, "Host: ");
+        Append (Item.Head, Text (Host_First..Host_Last));
+        Append (Item.Head, CRLF);
       end if;
       Append (Item.Head, Content (Lines));
       if Cookies.Length > 0 then
-         Line_Count := Line_Count + 1;
-         Append (Item.Head, "Cookie: ");
-         Append (Item.Head, Content (Cookies));
-         Append (Item.Head, CRLF);
+        Line_Count := Line_Count + 1;
+        Append (Item.Head, "Cookie: ");
+        Append (Item.Head, Content (Cookies));
+        Append (Item.Head, CRLF);
       end if;
       Free (Lines);
       Free (Cookies);
-      Too_Large := Item.Head.Overflowed or else Item.Head.Length > This.Limits.Max_Head_Length
+      Too_Large := Item.Head.Overflowed
+                   or else Item.Head.Length > This.Limits.Max_Head_Length
                    or else Line_Count >= Parser.MAX_HEADERS;
-   end Build_Head;
+    end;
 
-   --  A whole header block has arrived for Block_Stream: decode it, then act on it.
-   procedure Finish_Block (This : in out Session; Output : in out Buffer)
-   is
-      Stream  : constant Stream_Id := This.Block_Stream;
-      Place   : constant Natural := Find (This, Stream);
-      Room    : constant Positive := 2 * Positive'Min (This.Limits.Max_Head_Length, 2 ** 24);
-      Text    : Str (1 .. Room);
-      Fields  : Hpack.Field_Array (1 .. 256);
-      Count   : Natural;
-      Last    : Natural;
-      Result  : Hpack.Outcome;
-      Ignored : Boolean := False;
-   begin
+  procedure Finish_Block (This : in out Session; Output : in out Buffer) is
+    STREAM  : constant Stream_Id := This.Block_Stream;
+    PLACE   : constant Natural := Find (This, STREAM);
+    ROOM    : constant Positive := 2 * Positive'Min (This.Limits.Max_Head_Length, 2 ** 24);
+    Text    : Str (1..ROOM);
+    Fields  : Hpack.Field_Array (1..256);
+    Count   : Natural;
+    Last    : Natural;
+    Result  : Hpack.Outcome;
+    Ignored : Boolean := False;
+    begin
       This.Block_Stream := 0;
       if This.Block_Ignored then
-         Ignored := True;
-         This.Block_Ignored := False;
+        Ignored := True;
+        This.Block_Ignored := False;
       end if;
       declare
-         Length : constant Natural := This.Block.Length;
-         Block  : constant Str (1 .. Length) := Content (This.Block);
+        LENGTH : constant Natural := This.Block.Length;
+        BLOCK  : constant Str (1..LENGTH) := Content (This.Block);
       begin
-         Hpack.Decode (This.Decoder, Block, Text, Last, Fields, Count, Result);
+        Hpack.Decode (This.Decoder, BLOCK, Text, Last, Fields, Count, Result);
       end;
       if Capacity (This.Block) > 65_536 then
-         Free (This.Block);
+        Free (This.Block);
       else
-         Clear (This.Block);
+        Clear (This.Block);
       end if;
       if Result /= Hpack.Decoded then
-         --  The compression state is lost (Too_Large: a block past the limit we announced).
-         Fail (This, (if Result = Hpack.Malformed then Compression_Error else Enhance_Your_Calm), Output);
-         return;
+        Fail (This, (if Result = Hpack.Malformed then COMPRESSION_ERROR else ENHANCE_YOUR_CALM), Output);
+        return;
       end if;
 
-      if Place = 0 or else Ignored then
-         --  A block decoded only to keep the table in step: its stream was refused or reset.
-         return;
+      if PLACE = 0 or else Ignored then
+        return;
       end if;
 
       if This.Block_Is_Trailer then
-         --  Trailers carry no pseudo-header fields (RFC 9113 8.1); they are not passed on.
-         for Index in 1 .. Count loop
-            if Fields (Index).Name_Last >= Fields (Index).Name_First
-              and then Text (Fields (Index).Name_First) = ':'
-            then
-               Reset_Stream (This, Stream, Protocol_Error, Output);
-               return;
-            end if;
-         end loop;
-         End_Request (This, Place, Output);
-         return;
+        for Index in 1..Count loop
+          if Fields (Index).Name_Last >= Fields (Index).Name_First
+            and then Text (Fields (Index).Name_First) = ':'
+          then
+            Reset_Stream (This, STREAM, PROTOCOL_ERROR, Output);
+            return;
+          end if;
+        end loop;
+        End_Request (This, PLACE, Output);
+        return;
       end if;
 
       declare
-         Valid, Too_Large : Boolean;
+        Valid, Too_Large : Boolean;
       begin
-         Build_Head (This, Place, Text (1 .. Last), Fields, Count, Valid, Too_Large);
-         if not Valid then
-            Reset_Stream (This, Stream, Protocol_Error, Output);
-            return;
-         end if;
-         if This.Block_Ends_Stream then
-            This.Streams (Place).Handling := Buffered;
-         end if;
-         if Too_Large then
-            Refuse (This, Place, HEADER_FIELDS_TOO_LARGE, Output);
-            if This.Block_Ends_Stream then
-               This.Streams (Place).Receiving := False;
-            end if;
-            return;
-         end if;
-         This.Streams (Place).Reported := True;
-         if This.Block_Ends_Stream then
-            End_Request (This, Place, Output);
-         else
-            Push_Event (This, (Kind => Head_Ready, Place => Place, Stream => Stream, Status => OK), Output);
-         end if;
+        Build_Head (This, PLACE, Text (1..Last), Fields, Count, Valid, Too_Large);
+        if not Valid then
+          Reset_Stream (This, STREAM, PROTOCOL_ERROR, Output);
+          return;
+        end if;
+        if This.Block_Ends_Stream then
+          This.Streams (PLACE).Handling := Buffered;
+        end if;
+        if Too_Large then
+          Refuse (This, PLACE, HEADER_FIELDS_TOO_LARGE, Output);
+          if This.Block_Ends_Stream then
+            This.Streams (PLACE).Receiving := False;
+          end if;
+          return;
+        end if;
+        This.Streams (PLACE).Reported := True;
+        if This.Block_Ends_Stream then
+          End_Request (This, PLACE, Output);
+        else
+          Report (This, Head_Ready, PLACE, Output);
+        end if;
       end;
-   end Finish_Block;
+    end;
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  frames
+  ------------
+  -- Frames --
+  ------------
 
-   procedure Add_To_Block (This : in out Session; Fragment : Str; Output : in out Buffer)
-   is
-   begin
-      if Long (Fragment'Length)
-        > 2 * Long (This.Limits.Max_Head_Length) - Long (This.Block.Length)
-      then
-         Fail (This, Enhance_Your_Calm, Output);   --  a header block past every limit (CVE-2024-27316)
-         return;
+  procedure Add_To_Block (This : in out Session; Fragment : Str; Output : in out Buffer) is
+    begin
+      if Long (Fragment'Length) > 2 * Long (This.Limits.Max_Head_Length) - Long (This.Block.Length) then
+        Fail (This, ENHANCE_YOUR_CALM, Output);
+        return;
       end if;
       Append (This.Block, Fragment);
-   end Add_To_Block;
+    end;
 
-   procedure On_Headers
-     (This : in out Session; Stream : Stream_Id; Flags : Byte; Payload : Str; Output : in out Buffer)
-   is
-      First   : Natural := Payload'First;
-      Last    : Natural := Payload'Last;
-      Place   : Natural;
-      Refusal : Error_Code := NO_ERROR;   --  decode the block, then reset the stream with this
-   begin
+  procedure On_Headers (This : in out Session; Stream : Stream_Id; Flags : Byte; Payload : Str; Output : in out Buffer) is
+    First   : Natural := Payload'First;
+    Last    : Natural := Payload'Last;
+    Place   : Natural;
+    Refusal : Error_Code := NO_ERROR;
+    begin
       if Stream = 0 then
-         Fail (This, Protocol_Error, Output);
-         return;
+        Fail (This, PROTOCOL_ERROR, Output);
+        return;
       end if;
-      if (Flags and Padded_Flag) /= 0 then
-         if Payload'Length = 0 or else Natural (Byte_At (Payload, First)) >= Payload'Length then
-            Fail (This, Protocol_Error, Output);
-            return;
-         end if;
-         Last  := Last - Natural (Byte_At (Payload, First));
-         First := First + 1;
+      if (Flags and PADDED_FLAG) /= 0 then
+        if Payload'Length = 0 or else Natural (Byte_At (Payload, First)) >= Payload'Length then
+          Fail (This, PROTOCOL_ERROR, Output);
+          return;
+        end if;
+        Last  := Last - Natural (Byte_At (Payload, First));
+        First := First + 1;
       end if;
-      if (Flags and Priority_Flag) /= 0 then
-         if Last - First + 1 < 5 then
-            Fail (This, Protocol_Error, Output);
-            return;
-         end if;
-         if Stream_Id (Number_At (Payload, First)) = Stream then
-            Refusal := Protocol_Error;   --  a stream that depends on itself (RFC 9113 5.3.1)
-         end if;
-         First := First + 5;
+      if (Flags and PRIORITY_FLAG) /= 0 then
+        if Last - First + 1 < 5 then
+          Fail (This, PROTOCOL_ERROR, Output);
+          return;
+        end if;
+        if Stream_Id (Number_At (Payload, First)) = Stream then
+          Refusal := PROTOCOL_ERROR;
+        end if;
+        First := First + 5;
       end if;
 
       Place := Find (This, Stream);
       This.Block_Is_Trailer := False;
       if Place /= 0 then
-         if not This.Streams (Place).Receiving then
-            Refusal := Stream_Closed;   --  the client already ended its side
-         elsif (Flags and End_Stream_Flag) = 0 then
-            Refusal := Protocol_Error;   --  trailers must end the stream
-         else
-            This.Block_Is_Trailer := True;
-         end if;
+        if not This.Streams (Place).Receiving then
+          Refusal := STREAM_CLOSED;
+        elsif (Flags and END_STREAM_FLAG) = 0 then
+          Refusal := PROTOCOL_ERROR;
+        else
+          This.Block_Is_Trailer := True;
+        end if;
       elsif Stream mod 2 = 0 then
-         Fail (This, Protocol_Error, Output);   --  clients open odd streams
-         return;
+        Fail (This, PROTOCOL_ERROR, Output);
+        return;
       elsif Stream <= This.Last_Client_Stream then
-         Fail (This, Stream_Closed, Output);
-         return;
+        Fail (This, STREAM_CLOSED, Output);
+        return;
       else
-         This.Last_Client_Stream := Stream;
-         if This.Going_Away or else This.Open_Count = Max_Streams then
-            Refusal := Refused_Stream;
-         elsif Refusal = NO_ERROR then
-            for Free_Place in Lane loop
-               if This.Streams (Free_Place).Id = 0 then
-                  --  A free lane holds a stream record's defaults (Close_Lane leaves it so).
-                  This.Streams (Free_Place).Id             := Stream;
-                  This.Streams (Free_Place).Receiving      := (Flags and End_Stream_Flag) = 0;
-                  This.Streams (Free_Place).Sending        := True;
-                  This.Streams (Free_Place).Receive_Window := Stream_Window;
-                  This.Streams (Free_Place).Send_Window    := This.Peer_Initial;
-                  This.Open_Count := This.Open_Count + 1;
-                  exit;
-               end if;
-            end loop;
-         end if;
+        This.Last_Client_Stream := Stream;
+        if This.Going_Away or else This.Open_Count = MAX_STREAMS then
+          Refusal := REFUSED_STREAM;
+        elsif Refusal = NO_ERROR then
+          for Free_Place in Lane loop
+            if This.Streams (Free_Place).Id = 0 then
+              This.Streams (Free_Place).Id             := Stream;
+              This.Streams (Free_Place).Receiving      := (Flags and END_STREAM_FLAG) = 0;
+              This.Streams (Free_Place).Sending        := True;
+              This.Streams (Free_Place).Receive_Window := STREAM_WINDOW;
+              This.Streams (Free_Place).Send_Window    := This.Peer_Initial;
+              This.Open_Count := This.Open_Count + 1;
+              exit;
+            end if;
+          end loop;
+        end if;
       end if;
 
       This.Block_Stream      := Stream;
-      This.Block_Ends_Stream := (Flags and End_Stream_Flag) /= 0;
+      This.Block_Ends_Stream := (Flags and END_STREAM_FLAG) /= 0;
       This.Block_Ignored     := Refusal /= NO_ERROR;
       if First <= Last then
-         Add_To_Block (This, Payload (First .. Last), Output);
+        Add_To_Block (This, Payload (First..Last), Output);
       end if;
       if This.Failed then
-         return;
+        return;
       end if;
       if Refusal /= NO_ERROR then
-         --  The block is still decoded, to keep the table in step, but for no stream.
-         Reset_Stream (This, Stream, Refusal, Output);
+        Reset_Stream (This, Stream, Refusal, Output);
       end if;
-      if (Flags and End_Headers_Flag) /= 0 then
-         Finish_Block (This, Output);
+      if (Flags and END_HEADERS_FLAG) /= 0 then
+        Finish_Block (This, Output);
       end if;
-   end On_Headers;
+    end;
 
-   procedure On_Data
-     (This : in out Session; Stream : Stream_Id; Flags : Byte; Payload : Str; Output : in out Buffer)
-   is
-      First : Natural := Payload'First;
-      Last  : Natural := Payload'Last;
-      Place : Natural;
-   begin
+  procedure On_Data (This : in out Session; Stream : Stream_Id; Flags : Byte; Payload : Str; Output : in out Buffer) is
+    First : Natural := Payload'First;
+    Last  : Natural := Payload'Last;
+    Place : Natural;
+    begin
       if Stream = 0 then
-         Fail (This, Protocol_Error, Output);
-         return;
+        Fail (This, PROTOCOL_ERROR, Output);
+        return;
       end if;
 
-      --  The whole payload counts against the connection's window, whatever becomes of the stream.
       if Payload'Length > This.Receive_Window then
-         Fail (This, Flow_Control_Error, Output);
-         return;
+        Fail (This, FLOW_CONTROL_ERROR, Output);
+        return;
       end if;
       This.Receive_Window := This.Receive_Window - Payload'Length;
       declare
-         Credit : constant Long := This.Receive_Credit + Payload'Length;
+        CREDIT : constant Long := This.Receive_Credit + Payload'Length;
       begin
-         if Credit >= Connection_Window / 2 then
-            Append_Window_Update (Output, 0, Positive (Credit));
-            This.Receive_Window := Long'Min (Largest_Window, This.Receive_Window + Credit);
-            This.Receive_Credit := 0;
-         else
-            This.Receive_Credit := Credit;
-         end if;
+        if CREDIT >= CONNECTION_WINDOW / 2 then
+          Append_Window_Update (Output, 0, Positive (CREDIT));
+          This.Receive_Window := Long'Min (LARGEST_WINDOW, This.Receive_Window + CREDIT);
+          This.Receive_Credit := 0;
+        else
+          This.Receive_Credit := CREDIT;
+        end if;
       end;
 
-      if (Flags and Padded_Flag) /= 0 then
-         if Payload'Length = 0 or else Natural (Byte_At (Payload, First)) >= Payload'Length then
-            Fail (This, Protocol_Error, Output);
-            return;
-         end if;
-         Last  := Last - Natural (Byte_At (Payload, First));
-         First := First + 1;
+      if (Flags and PADDED_FLAG) /= 0 then
+        if Payload'Length = 0 or else Natural (Byte_At (Payload, First)) >= Payload'Length then
+          Fail (This, PROTOCOL_ERROR, Output);
+          return;
+        end if;
+        Last  := Last - Natural (Byte_At (Payload, First));
+        First := First + 1;
       end if;
 
       Place := Find (This, Stream);
       if Place = 0 then
-         if Stream > This.Last_Client_Stream then
-            Fail (This, Protocol_Error, Output);   --  an idle stream
-         else
-            Append_Reset (Output, Stream, Stream_Closed);
-         end if;
-         return;
+        if Stream > This.Last_Client_Stream then
+          Fail (This, PROTOCOL_ERROR, Output);
+        else
+          Append_Reset (Output, Stream, STREAM_CLOSED);
+        end if;
+        return;
       end if;
 
       declare
-         Found : constant Lane := Place;
-         Item  : Stream_Record renames This.Streams (Found);
+        FOUND : constant Lane := Place;
+        Item  : Stream_Record renames This.Streams (FOUND);
       begin
-         if not Item.Receiving then
-            Reset_Stream (This, Stream, Stream_Closed, Output);
-            return;
-         end if;
-         if Payload'Length > Item.Receive_Window then
-            Reset_Stream (This, Stream, Flow_Control_Error, Output);
-            return;
-         end if;
-         Item.Receive_Window := Item.Receive_Window - Payload'Length;
-         if Item.Received_Total > Body_Total'Last - Frame_Size then
-            Reset_Stream (This, Stream, Protocol_Error, Output);   --  2 ** 62 bytes: never, but bounded
-            return;
-         end if;
-         Item.Received_Total := Item.Received_Total + Long (Last - First + 1);
-         if Item.Declared_Length >= 0 and then Item.Received_Total > Item.Declared_Length then
-            Reset_Stream (This, Stream, Protocol_Error, Output);
-            return;
-         end if;
+        if not Item.Receiving then
+          Reset_Stream (This, Stream, STREAM_CLOSED, Output);
+          return;
+        end if;
+        if Payload'Length > Item.Receive_Window then
+          Reset_Stream (This, Stream, FLOW_CONTROL_ERROR, Output);
+          return;
+        end if;
+        Item.Receive_Window := Item.Receive_Window - Payload'Length;
+        if Item.Received_Total > Body_Total'Last - FRAME_SIZE then
+          Reset_Stream (This, Stream, PROTOCOL_ERROR, Output);
+          return;
+        end if;
+        Item.Received_Total := Item.Received_Total + Long (Last - First + 1);
+        if Item.Declared_Length >= 0 and then Item.Received_Total > Item.Declared_Length then
+          Reset_Stream (This, Stream, PROTOCOL_ERROR, Output);
+          return;
+        end if;
 
-         if not Item.Discarding then
-            case Item.Handling is
-               when Buffered =>
-                  if Item.Received_Total > Long (This.Limits.Max_Body_Length) then
-                     Refuse (This, Place, PAYLOAD_TOO_LARGE, Output);
-                  else
-                     Append (Item.Content, Payload (First .. Last));
-                     if (Flags and End_Stream_Flag) = 0 then
-                        Credit_Stream (This, Place, Payload'Length, Output);
-                     end if;
-                  end if;
-               when Undecided =>
-                  Append (Item.Content, Payload (First .. Last));
-               when Streamed =>
-                  if Item.Received_Total <= This.Limits.Max_Streamed_Length then
-                     Append (Item.Content, Payload (First .. Last));
-                  end if;
-                  Push_Event (This, (Kind => Body_Ready, Place => Place, Stream => Stream, Status => OK), Output);
-            end case;
-         end if;
+        if not Item.Discarding then
+          case Item.Handling is
+            when Buffered =>
+              if Item.Received_Total > Long (This.Limits.Max_Body_Length) then
+                Refuse (This, Place, PAYLOAD_TOO_LARGE, Output);
+              else
+                Append (Item.Content, Payload (First..Last));
+                if (Flags and END_STREAM_FLAG) = 0 then
+                  Credit_Stream (This, Place, Payload'Length, Output);
+                end if;
+              end if;
+            when Undecided =>
+              Append (Item.Content, Payload (First..Last));
+            when Streamed =>
+              if Item.Received_Total <= This.Limits.Max_Streamed_Length then
+                Append (Item.Content, Payload (First..Last));
+              end if;
+              Report (This, Body_Ready, Place, Output);
+          end case;
+        end if;
       end;
-      if (Flags and End_Stream_Flag) /= 0 and then Find (This, Stream) = Place then
-         End_Request (This, Place, Output);
+      if (Flags and END_STREAM_FLAG) /= 0 and then Find (This, Stream) = Place then
+        End_Request (This, Place, Output);
       end if;
-   end On_Data;
+    end;
 
-   procedure On_Settings (This : in out Session; Flags : Byte; Payload : Str; Output : in out Buffer)
-   is
-   begin
-      if (Flags and Ack_Flag) /= 0 then
-         if Payload'Length /= 0 then
-            Fail (This, Frame_Size_Error, Output);
-         end if;
-         return;
+  procedure On_Settings (This : in out Session; Flags : Byte; Payload : Str; Output : in out Buffer) is
+    begin
+      if (Flags and ACK_FLAG) /= 0 then
+        if Payload'Length /= 0 then
+          Fail (This, FRAME_SIZE_ERROR, Output);
+        end if;
+        return;
       end if;
       if Payload'Length mod 6 /= 0 then
-         Fail (This, Frame_Size_Error, Output);
-         return;
+        Fail (This, FRAME_SIZE_ERROR, Output);
+        return;
       end if;
-      for Entry_Index in 0 .. Payload'Length / 6 - 1 loop
-         declare
-            Position   : constant Positive := Payload'First + 6 * Entry_Index;
-            Identifier : constant Natural :=
-              Natural (Byte_At (Payload, Position)) * 256 + Natural (Byte_At (Payload, Position + 1));
-            Value      : constant Unsigned_32 :=
-              Shift_Left (Unsigned_32 (Byte_At (Payload, Position + 2)), 24)
-              or Shift_Left (Unsigned_32 (Byte_At (Payload, Position + 3)), 16)
-              or Shift_Left (Unsigned_32 (Byte_At (Payload, Position + 4)), 8)
-              or Unsigned_32 (Byte_At (Payload, Position + 5));
-         begin
-            case Identifier is
-               when 2 =>   --  SETTINGS_ENABLE_PUSH
-                  if Value > 1 then
-                     Fail (This, Protocol_Error, Output);
-                     return;
+      for Entry_Index in 0..Payload'Length / 6 - 1 loop
+        declare
+          POSITION   : constant Positive := Payload'First + 6 * Entry_Index;
+          IDENTIFIER : constant Natural :=
+            Natural (Byte_At (Payload, POSITION)) * 256 + Natural (Byte_At (Payload, POSITION + 1));
+          VALUE      : constant Unsigned_32 :=
+            Shift_Left (Unsigned_32 (Byte_At (Payload, POSITION + 2)), 24)
+              or Shift_Left (Unsigned_32 (Byte_At (Payload, POSITION + 3)), 16)
+              or Shift_Left (Unsigned_32 (Byte_At (Payload, POSITION + 4)), 8)
+              or Unsigned_32 (Byte_At (Payload, POSITION + 5));
+        begin
+          case IDENTIFIER is
+            when SETTINGS_ENABLE_PUSH =>
+              if VALUE > 1 then
+                Fail (This, PROTOCOL_ERROR, Output);
+                return;
+              end if;
+            when SETTINGS_INITIAL_WINDOW_SIZE =>
+              if VALUE > LARGEST_WINDOW then
+                Fail (This, FLOW_CONTROL_ERROR, Output);
+                return;
+              end if;
+              declare
+                DIFFERENCE : constant Long := Long (VALUE) - This.Peer_Initial;
+              begin
+                for Place in Lane loop
+                  if This.Streams (Place).Id /= 0 then
+                    if This.Streams (Place).Send_Window + DIFFERENCE not in Window_Size then
+                      Fail (This, FLOW_CONTROL_ERROR, Output);
+                      return;
+                    end if;
+                    This.Streams (Place).Send_Window := This.Streams (Place).Send_Window + DIFFERENCE;
                   end if;
-               when 4 =>   --  SETTINGS_INITIAL_WINDOW_SIZE: every stream's window moves by the difference
-                  if Value > Largest_Window then
-                     Fail (This, Flow_Control_Error, Output);
-                     return;
-                  end if;
-                  declare
-                     Difference : constant Long := Long (Value) - This.Peer_Initial;
-                  begin
-                     for Place in Lane loop
-                        if This.Streams (Place).Id /= 0 then
-                           if This.Streams (Place).Send_Window + Difference not in Window_Size then
-                              Fail (This, Flow_Control_Error, Output);
-                              return;
-                           end if;
-                           This.Streams (Place).Send_Window := This.Streams (Place).Send_Window + Difference;
-                        end if;
-                     end loop;
-                     This.Peer_Initial := Long (Value);
-                  end;
-               when 5 =>   --  SETTINGS_MAX_FRAME_SIZE: the server keeps to the smallest anyway
-                  if Value < 2 ** 14 or else Value > 2 ** 24 - 1 then
-                     Fail (This, Protocol_Error, Output);
-                     return;
-                  end if;
-               when others =>   --  header table size (the encoder uses no table), the rest, and unknown ones
-                  null;
-            end case;
-         end;
+                end loop;
+                This.Peer_Initial := Long (VALUE);
+              end;
+            when SETTINGS_MAX_FRAME_SIZE =>
+              if VALUE < 2 ** 14 or else VALUE > 2 ** 24 - 1 then
+                Fail (This, PROTOCOL_ERROR, Output);
+                return;
+              end if;
+            when others =>
+              null;
+          end case;
+        end;
       end loop;
       This.Settings_Seen := True;
-      Append_Frame_Head (Output, 0, Settings_Frame, Ack_Flag, 0);
-   end On_Settings;
+      Append_Frame_Head (Output, 0, SETTINGS_FRAME, ACK_FLAG, 0);
+    end;
 
-   procedure On_Window_Update (This : in out Session; Stream : Stream_Id; Payload : Str; Output : in out Buffer)
-   is
-      Increment : constant Long := Long (Number_At (Payload, Payload'First));
-      Place     : Natural;
-   begin
+  procedure On_Window_Update (This : in out Session; Stream : Stream_Id; Payload : Str; Output : in out Buffer) is
+    INCREMENT : constant Long := Long (Number_At (Payload, Payload'First));
+    Place     : Natural;
+    begin
       if Stream = 0 then
-         if Increment = 0 then
-            Fail (This, Protocol_Error, Output);
-         elsif This.Send_Window + Increment > Largest_Window then
-            Fail (This, Flow_Control_Error, Output);
-         else
-            This.Send_Window := This.Send_Window + Increment;
-         end if;
-         return;
+        if INCREMENT = 0 then
+          Fail (This, PROTOCOL_ERROR, Output);
+        elsif This.Send_Window + INCREMENT > LARGEST_WINDOW then
+          Fail (This, FLOW_CONTROL_ERROR, Output);
+        else
+          This.Send_Window := This.Send_Window + INCREMENT;
+        end if;
+        return;
       end if;
       Place := Find (This, Stream);
       if Place = 0 then
-         if Stream > This.Last_Client_Stream then
-            Fail (This, Protocol_Error, Output);   --  an idle stream
-         end if;
-         return;   --  a closed one: frames in flight are expected
+        if Stream > This.Last_Client_Stream then
+          Fail (This, PROTOCOL_ERROR, Output);
+        end if;
+        return;
       end if;
-      if Increment = 0 then
-         Reset_Stream (This, Stream, Protocol_Error, Output);
-      elsif This.Streams (Place).Send_Window + Increment > Largest_Window then
-         Reset_Stream (This, Stream, Flow_Control_Error, Output);
+      if INCREMENT = 0 then
+        Reset_Stream (This, Stream, PROTOCOL_ERROR, Output);
+      elsif This.Streams (Place).Send_Window + INCREMENT > LARGEST_WINDOW then
+        Reset_Stream (This, Stream, FLOW_CONTROL_ERROR, Output);
       else
-         This.Streams (Place).Send_Window := This.Streams (Place).Send_Window + Increment;
+        This.Streams (Place).Send_Window := This.Streams (Place).Send_Window + INCREMENT;
       end if;
-   end On_Window_Update;
+    end;
 
-   procedure On_Reset
-     (This : in out Session; Stream : Stream_Id; Now : Times.Milliseconds; Output : in out Buffer)
-   is
-      use type Times.Milliseconds;
-      Place : constant Natural := Find (This, Stream);
-   begin
-      if Stream = 0 or else (Place = 0 and then Stream > This.Last_Client_Stream) then
-         Fail (This, Protocol_Error, Output);   --  stream 0, or an idle stream
-         return;
+  procedure On_Reset (This : in out Session; Stream : Stream_Id; Now : Times.Milliseconds; Output : in out Buffer) is
+    use type Times.Milliseconds;
+    PLACE : constant Natural := Find (This, Stream);
+    begin
+      if Stream = 0 or else (PLACE = 0 and then Stream > This.Last_Client_Stream) then
+        Fail (This, PROTOCOL_ERROR, Output);
+        return;
       end if;
-      if Place = 0 then
-         return;
+      if PLACE = 0 then
+        return;
       end if;
-      --  Opening streams and resetting them at once makes the server start work it then throws away: past a
-      --  rate, end the connection.
       if Now < This.Reset_Window_Start or else Now / 2 - This.Reset_Window_Start / 2 >= 500 then
-         This.Reset_Window_Start := Now;
-         This.Resets_In_Window   := 0;
+        This.Reset_Window_Start := Now;
+        This.Resets_In_Window   := 0;
       end if;
-      This.Resets_In_Window := Natural'Min (This.Resets_In_Window + 1, Max_Resets_Per_Second + 1);
-      Close_Lane (This, Place, Notify => True, Output => Output);
-      if This.Resets_In_Window > Max_Resets_Per_Second then
-         Fail (This, Enhance_Your_Calm, Output);
+      This.Resets_In_Window := Natural'Min (This.Resets_In_Window + 1, MAX_RESETS_PER_SECOND + 1);
+      Close_Lane (This, PLACE, Notify => True, Output => Output);
+      if This.Resets_In_Window > MAX_RESETS_PER_SECOND then
+        Fail (This, ENHANCE_YOUR_CALM, Output);
       end if;
-   end On_Reset;
+    end;
 
-   ---------------------------------------------------------------------------------------------------------------
+  procedure Append_Setting (Output : in out Buffer; Identifier : Natural; Value : Unsigned_32) is
+    begin
+      Append (Output, Char'Val (Identifier / 256));
+      Append (Output, Char'Val (Identifier mod 256));
+      Append_Big_Endian (Output, Value);
+    end;
 
-   procedure Start (This : in out Session; Limits : Parser.Limits; Output : in out Buffer) is
-   begin
+  procedure Start (This : in out Session; Limits : Parser.Limits; Output : in out Buffer) is
+    begin
       Free (This);
-      This.Limits := Limits;
+      This.Limits  := Limits;
       This.Decoder := Hpack.New_Decoder;
-      --  SETTINGS: no push, at most Max_Streams streams, the stream window, the header list limit.
-      Append_Frame_Head (Output, 24, Settings_Frame, 0, 0);
-      Append (Output, Char'Val (0));
-      Append (Output, Char'Val (2));
-      Append_Big_Endian (Output, Unsigned_32'(0));
-      Append (Output, Char'Val (0));
-      Append (Output, Char'Val (3));
-      Append_Big_Endian (Output, Unsigned_32'(Max_Streams));
-      Append (Output, Char'Val (0));
-      Append (Output, Char'Val (4));
-      Append_Big_Endian (Output, Unsigned_32'(Stream_Window));
-      Append (Output, Char'Val (0));
-      Append (Output, Char'Val (6));
-      Append_Big_Endian (Output, Unsigned_32 (Limits.Max_Head_Length));
-      Append_Window_Update (Output, 0, Connection_Window - Default_Window);
-      This.Receive_Window := Connection_Window;
-   end Start;
+      Append_Frame_Head (Output, 24, SETTINGS_FRAME, 0, 0);
+      Append_Setting (Output, SETTINGS_ENABLE_PUSH, 0);
+      Append_Setting (Output, SETTINGS_MAX_CONCURRENT_STREAMS, MAX_STREAMS);
+      Append_Setting (Output, SETTINGS_INITIAL_WINDOW_SIZE, STREAM_WINDOW);
+      Append_Setting (Output, SETTINGS_MAX_HEADER_LIST_SIZE, Unsigned_32 (Limits.Max_Head_Length));
+      Append_Window_Update (Output, 0, CONNECTION_WINDOW - DEFAULT_WINDOW);
+      This.Receive_Window := CONNECTION_WINDOW;
+    end;
 
-   procedure Receive
-     (This   : in out Session;
-      Input  : Str;
-      Now    : Times.Milliseconds;
-      Used   : in out Natural;
-      Output : in out Buffer)
-   is
-      Position : Natural := Input'First;
-   begin
+  procedure Receive (This   : in out Session;
+                     Input  : Str;
+                     Now    : Times.Milliseconds;
+                     Used   : in out Natural;
+                     Output : in out Buffer) is
+    Position : Natural := Input'First;
+    begin
       Used := 0;
       if This.Failed then
-         return;
+        return;
       end if;
       if not This.Preface_Seen then
-         if Input'Length < Preface'Length then
-            if Input /= Preface (Preface'First .. Preface'First + Input'Length - 1) then
-               Fail (This, Protocol_Error, Output);
-            end if;
-            return;
-         elsif Input (Input'First .. Input'First + Preface'Length - 1) /= Preface then
-            Fail (This, Protocol_Error, Output);
-            return;
-         end if;
-         This.Preface_Seen := True;
-         Position := Position + Preface'Length;
+        if Input'Length < PREFACE'Length then
+          if Input /= PREFACE (PREFACE'First..PREFACE'First + Input'Length - 1) then
+            Fail (This, PROTOCOL_ERROR, Output);
+          end if;
+          return;
+        elsif Input (Input'First..Input'First + PREFACE'Length - 1) /= PREFACE then
+          Fail (This, PROTOCOL_ERROR, Output);
+          return;
+        end if;
+        This.Preface_Seen := True;
+        Position := Position + PREFACE'Length;
       end if;
 
       while not This.Failed and then Input'Last - Position + 1 >= 9 loop
-         declare
-            Length : constant Natural :=
-              Natural (Byte_At (Input, Position)) * 2 ** 16 + Natural (Byte_At (Input, Position + 1)) * 2 ** 8
+        declare
+          LENGTH : constant Natural :=
+            Natural (Byte_At (Input, Position)) * 2 ** 16
+              + Natural (Byte_At (Input, Position + 1)) * 2 ** 8
               + Natural (Byte_At (Input, Position + 2));
-            Kind   : constant Byte := Byte_At (Input, Position + 3);
-            Flags  : constant Byte := Byte_At (Input, Position + 4);
-            Stream : constant Stream_Id := Stream_Id (Number_At (Input, Position + 5));
-         begin
-            if Length > Frame_Size then
-               Fail (This, Frame_Size_Error, Output);
-               exit;
+          KIND   : constant Byte := Byte_At (Input, Position + 3);
+          FLAGS  : constant Byte := Byte_At (Input, Position + 4);
+          STREAM : constant Stream_Id := Stream_Id (Number_At (Input, Position + 5));
+        begin
+          if LENGTH > FRAME_SIZE then
+            Fail (This, FRAME_SIZE_ERROR, Output);
+            exit;
+          end if;
+          exit when Input'Last - Position + 1 - 9 < LENGTH;
+          declare
+            FIRST   : constant Positive := Position + 9;
+            LAST    : constant Natural := Position + 8 + LENGTH;
+            Payload : Str renames Input (FIRST..LAST);
+          begin
+            if This.Block_Stream /= 0 and then (KIND /= CONTINUATION_FRAME or else STREAM /= This.Block_Stream) then
+              Fail (This, PROTOCOL_ERROR, Output);
+            elsif not This.Settings_Seen and then KIND /= SETTINGS_FRAME then
+              Fail (This, PROTOCOL_ERROR, Output);
+            else
+              case KIND is
+                when DATA_FRAME =>
+                  On_Data (This, STREAM, FLAGS, Payload, Output);
+                when HEADERS_FRAME =>
+                  On_Headers (This, STREAM, FLAGS, Payload, Output);
+                when PRIORITY_FRAME =>
+                  if STREAM = 0 then
+                    Fail (This, PROTOCOL_ERROR, Output);
+                  elsif LENGTH /= 5 then
+                    Reset_Stream (This, STREAM, FRAME_SIZE_ERROR, Output);
+                  elsif Stream_Id (Number_At (Payload, Payload'First)) = STREAM then
+                    Reset_Stream (This, STREAM, PROTOCOL_ERROR, Output);
+                  end if;
+                when RESET_FRAME =>
+                  if LENGTH /= 4 then
+                    Fail (This, FRAME_SIZE_ERROR, Output);
+                  else
+                    On_Reset (This, STREAM, Now, Output);
+                  end if;
+                when SETTINGS_FRAME =>
+                  if STREAM /= 0 then
+                    Fail (This, PROTOCOL_ERROR, Output);
+                  else
+                    On_Settings (This, FLAGS, Payload, Output);
+                  end if;
+                when PUSH_PROMISE_FRAME =>
+                  Fail (This, PROTOCOL_ERROR, Output);
+                when PING_FRAME =>
+                  if LENGTH /= 8 then
+                    Fail (This, FRAME_SIZE_ERROR, Output);
+                  elsif STREAM /= 0 then
+                    Fail (This, PROTOCOL_ERROR, Output);
+                  elsif (FLAGS and ACK_FLAG) = 0 then
+                    Append_Frame_Head (Output, 8, PING_FRAME, ACK_FLAG, 0);
+                    Append (Output, Payload);
+                  end if;
+                when GOAWAY_FRAME =>
+                  if STREAM /= 0 then
+                    Fail (This, PROTOCOL_ERROR, Output);
+                  elsif LENGTH < 8 then
+                    Fail (This, FRAME_SIZE_ERROR, Output);
+                  else
+                    This.Going_Away := True;
+                  end if;
+                when WINDOW_UPDATE_FRAME =>
+                  if LENGTH /= 4 then
+                    Fail (This, FRAME_SIZE_ERROR, Output);
+                  else
+                    On_Window_Update (This, STREAM, Payload, Output);
+                  end if;
+                when CONTINUATION_FRAME =>
+                  if This.Block_Stream = 0 then
+                    Fail (This, PROTOCOL_ERROR, Output);
+                  else
+                    Add_To_Block (This, Payload, Output);
+                    if not This.Failed and then (FLAGS and END_HEADERS_FLAG) /= 0 then
+                      Finish_Block (This, Output);
+                    end if;
+                  end if;
+                when others =>
+                  null;
+              end case;
             end if;
-            exit when Input'Last - Position + 1 - 9 < Length;
-            declare
-               First   : constant Positive := Position + 9;
-               Last    : constant Natural := Position + 8 + Length;
-               Payload : Str renames Input (First .. Last);
-            begin
-               if This.Block_Stream /= 0 and then (Kind /= Continuation_Frame or else Stream /= This.Block_Stream) then
-                  Fail (This, Protocol_Error, Output);   --  a header block must not be interrupted
-               elsif not This.Settings_Seen and then Kind /= Settings_Frame then
-                  Fail (This, Protocol_Error, Output);   --  the client's preface ends with SETTINGS
-               else
-                  case Kind is
-                     when Data_Frame =>
-                        On_Data (This, Stream, Flags, Payload, Output);
-                     when Headers_Frame =>
-                        On_Headers (This, Stream, Flags, Payload, Output);
-                     when Priority_Frame =>
-                        if Stream = 0 then
-                           Fail (This, Protocol_Error, Output);
-                        elsif Length /= 5 then
-                           Reset_Stream (This, Stream, Frame_Size_Error, Output);
-                        elsif Stream_Id (Number_At (Payload, Payload'First)) = Stream then
-                           Reset_Stream (This, Stream, Protocol_Error, Output);
-                        end if;   --  otherwise advice the server does not take
-                     when Reset_Frame =>
-                        if Length /= 4 then
-                           Fail (This, Frame_Size_Error, Output);
-                        else
-                           On_Reset (This, Stream, Now, Output);
-                        end if;
-                     when Settings_Frame =>
-                        if Stream /= 0 then
-                           Fail (This, Protocol_Error, Output);
-                        else
-                           On_Settings (This, Flags, Payload, Output);
-                        end if;
-                     when Push_Promise_Frame =>
-                        Fail (This, Protocol_Error, Output);   --  clients do not push
-                     when Ping_Frame =>
-                        if Length /= 8 then
-                           Fail (This, Frame_Size_Error, Output);
-                        elsif Stream /= 0 then
-                           Fail (This, Protocol_Error, Output);
-                        elsif (Flags and Ack_Flag) = 0 then
-                           Append_Frame_Head (Output, 8, Ping_Frame, Ack_Flag, 0);
-                           Append (Output, Payload);
-                        end if;
-                     when Goaway_Frame =>
-                        if Stream /= 0 then
-                           Fail (This, Protocol_Error, Output);
-                        elsif Length < 8 then
-                           Fail (This, Frame_Size_Error, Output);
-                        else
-                           This.Going_Away := True;
-                        end if;
-                     when Window_Update_Frame =>
-                        if Length /= 4 then
-                           Fail (This, Frame_Size_Error, Output);
-                        else
-                           On_Window_Update (This, Stream, Payload, Output);
-                        end if;
-                     when Continuation_Frame =>
-                        if This.Block_Stream = 0 then
-                           Fail (This, Protocol_Error, Output);
-                        else
-                           Add_To_Block (This, Payload, Output);
-                           if not This.Failed and then (Flags and End_Headers_Flag) /= 0 then
-                              Finish_Block (This, Output);
-                           end if;
-                        end if;
-                     when others =>
-                        null;   --  unknown frame types are ignored (RFC 9113 4.1)
-                  end case;
-               end if;
-            end;
-            Position := Position + 9 + Length;
-         end;
+          end;
+          Position := Position + 9 + LENGTH;
+        end;
       end loop;
       Used := Position - Input'First;
-   end Receive;
+    end;
 
-   function Failed (This : Session) return Boolean is (This.Failed);
-   function Going_Away (This : Session) return Boolean is (This.Going_Away);
-   function Open_Streams (This : Session) return Natural is (This.Open_Count);
+  function Failed       (This : Session) return Boolean is (This.Failed);
+  function Going_Away   (This : Session) return Boolean is (This.Going_Away);
+  function Open_Streams (This : Session) return Natural is (This.Open_Count);
 
-   procedure Next_Event (This : in out Session; Item : in out Event) is
-   begin
+  procedure Next_Event (This : in out Session; Item : in out Event) is
+    begin
       if This.Event_Count = 0 then
-         Item := (others => <>);
-         return;
+        Item := (others => <>);
+        return;
       end if;
       Item := This.Events (This.First_Event);
       This.First_Event := This.First_Event + 1;
       This.Event_Count := This.Event_Count - 1;
-   end Next_Event;
+    end;
 
-   function Head (This : Session; Place : Lane) return Str is (Content (This.Streams (Place).Head));
+  function Head (This : Session; Place : Lane) return Str is (Content (This.Streams (Place).Head));
 
-   procedure Buffer_Body (This : in out Session; Place : Lane; Output : in out Buffer) is
-      Item : Stream_Record renames This.Streams (Place);
-   begin
+  procedure Buffer_Body (This : in out Session; Place : Lane; Output : in out Buffer) is
+    Item : Stream_Record renames This.Streams (Place);
+    begin
       Item.Handling := Buffered;
       if Item.Declared_Length > Long (This.Limits.Max_Body_Length)
         or else Item.Received_Total > Long (This.Limits.Max_Body_Length)
       then
-         Refuse (This, Place, PAYLOAD_TOO_LARGE, Output);
-         if not Item.Receiving and then not Item.Sending then
-            Close_Lane (This, Place, Notify => False, Output => Output);
-         end if;
-         return;
+        Refuse (This, Place, PAYLOAD_TOO_LARGE, Output);
+        if not Item.Receiving and then not Item.Sending then
+          Close_Lane (This, Place, Notify => False, Output => Output);
+        end if;
+        return;
       end if;
       if Item.Receiving then
-         Credit_Stream (This, Place, Item.Content.Length, Output);
+        Credit_Stream (This, Place, Item.Content.Length, Output);
       else
-         Push_Event (This, (Kind => Request_Ready, Place => Place, Stream => Item.Id, Status => OK), Output);
+        Report (This, Request_Ready, Place, Output);
       end if;
-   end Buffer_Body;
+    end;
 
-   procedure Stream_Body (This : in out Session; Place : Lane) is
-   begin
+  procedure Stream_Body (This : in out Session; Place : Lane) is
+    begin
       This.Streams (Place).Handling := Streamed;
-   end Stream_Body;
+    end;
 
-   procedure Take_Request (This : in out Session; Place : Lane; Into : in out Buffer) is
-      Item : Stream_Record renames This.Streams (Place);
-   begin
+  procedure Take_Request (This : in out Session; Place : Lane; Into : in out Buffer) is
+    Item : Stream_Record renames This.Streams (Place);
+    begin
       Clear (Into);
-      Reserve (Into, Natural (Long'Min (MAX_CAPACITY, Long (Item.Head.Length) + 40
-                                                                 + Long (Item.Content.Length))));
+      Reserve (Into, Natural (Long'Min (MAX_CAPACITY, Long (Item.Head.Length) + 40 + Long (Item.Content.Length))));
       Append (Into, Content (Item.Head));
       if Item.Content.Length > 0 or else Item.Declared_Length >= 0 then
-         Append (Into, "Content-Length: ");
-         Append_Integer (Into, Long (Item.Content.Length));
-         Append (Into, CRLF);
+        Append (Into, "Content-Length: ");
+        Append_Integer (Into, Long (Item.Content.Length));
+        Append (Into, CRLF);
       end if;
       Append (Into, CRLF);
       Append (Into, Content (Item.Content));
       Free (Item.Content);
       Free (Item.Head);
-   end Take_Request;
+    end;
 
-   function Received (This : Session; Place : Lane) return Str is (Content (This.Streams (Place).Content));
+  function Received (This : Session; Place : Lane) return Str is (Content (This.Streams (Place).Content));
 
-   procedure Take_Body (This : in out Session; Place : Lane; Count : Natural; Output : in out Buffer) is
-   begin
+  procedure Take_Body (This : in out Session; Place : Lane; Count : Natural; Output : in out Buffer) is
+    begin
       Consume (This.Streams (Place).Content, Count);
       Credit_Stream (This, Place, Count, Output);
-   end Take_Body;
+    end;
 
-   function Body_Ended (This : Session; Place : Lane) return Boolean is
-     (not This.Streams (Place).Receiving and then This.Streams (Place).Content.Length = 0);
+  function Body_Ended (This : Session; Place : Lane) return Boolean is
+    (not This.Streams (Place).Receiving and then This.Streams (Place).Content.Length = 0);
 
-   function Body_Too_Long (This : Session; Place : Lane) return Boolean is
-     (This.Streams (Place).Received_Total > This.Limits.Max_Streamed_Length);
+  function Body_Too_Long (This : Session; Place : Lane) return Boolean is
+    (This.Streams (Place).Received_Total > This.Limits.Max_Streamed_Length);
 
-   ---------------------------------------------------------------------------------------------------------------
-   --  answers
+  -------------
+  -- Answers --
+  -------------
 
-   --  Header_Lines as HPACK fields into Into: lower-case names, connection-specific ones left out.
-   procedure Encode_Lines (Into : in out Buffer; Header_Lines : Str)
-   is
-      Line_First : Positive := Header_Lines'First;
-   begin
+  procedure Encode_Lines (Into : in out Buffer; Header_Lines : Str) is
+    Line_First : Positive := Header_Lines'First;
+    begin
       while Line_First <= Header_Lines'Last loop
-         declare
-            Line_Last : Natural := Line_First;
-            Colon     : Natural := 0;
-         begin
-            while Line_Last <= Header_Lines'Last and then Header_Lines (Line_Last) /= CR loop
-               if Colon = 0 and then Header_Lines (Line_Last) = ':' then
-                  Colon := Line_Last;
-               end if;
-               Line_Last := Line_Last + 1;
-            end loop;
-            --  Header_Lines (Line_First .. Line_Last - 1) is one line.
-            if Colon > Line_First then
-               declare
-                  Name_First  : constant Positive := Line_First;
-                  Name_Last   : constant Natural := Colon - 1;
-                  Name        : Str (1 .. Name_Last - Name_First + 1) := Header_Lines (Name_First .. Name_Last);
-                  Value_First : Natural := Colon + 1;
-               begin
-                  for Symbol of Name loop
-                     if Symbol in 'A' .. 'Z' then
-                        Symbol := Char'Val (Char'Pos (Symbol) + 32);
-                     end if;
-                  end loop;
-                  while Value_First < Line_Last and then Header_Lines (Value_First) = ' ' loop
-                     Value_First := Value_First + 1;
-                  end loop;
-                  if not Is_Connection_Specific (Name) and then Name'Length <= 2 ** 20
-                    and then Line_Last - Value_First <= 2 ** 20
-                  then
-                     Hpack.Encode_Field (Into, Name, Header_Lines (Value_First .. Line_Last - 1));
-                  end if;
-               end;
+        declare
+          Line_Last : Natural := Line_First;
+          Colon     : Natural := 0;
+        begin
+          while Line_Last <= Header_Lines'Last and then Header_Lines (Line_Last) /= CR loop
+            if Colon = 0 and then Header_Lines (Line_Last) = ':' then
+              Colon := Line_Last;
             end if;
-            Line_First := Line_Last + 2;   --  past CR LF
-         end;
+            Line_Last := Line_Last + 1;
+          end loop;
+          if Colon > Line_First then
+            declare
+              NAME_FIRST  : constant Positive := Line_First;
+              NAME_LAST   : constant Natural := Colon - 1;
+              Name        : Str (1..NAME_LAST - NAME_FIRST + 1) := Header_Lines (NAME_FIRST..NAME_LAST);
+              Value_First : Natural := Colon + 1;
+            begin
+              for Symbol of Name loop
+                if Symbol in 'A'..'Z' then
+                  Symbol := Char'Val (Char'Pos (Symbol) + 32);
+                end if;
+              end loop;
+              while Value_First < Line_Last and then Header_Lines (Value_First) = ' ' loop
+                Value_First := Value_First + 1;
+              end loop;
+              if not Is_Connection_Specific (Name) and then Name'Length <= 2 ** 20
+                and then Line_Last - Value_First <= 2 ** 20
+              then
+                Hpack.Encode_Field (Into, Name, Header_Lines (Value_First..Line_Last - 1));
+              end if;
+            end;
+          end if;
+          Line_First := Line_Last + 2;
+        end;
       end loop;
-   end Encode_Lines;
+    end;
 
-   procedure Respond
-     (This           : in out Session;
-      Place          : Lane;
-      Status         : Status_Code;
-      Header_Lines   : Str;
-      Content        : in out Buffer;
-      Content_Length : Long;
-      Finished       : Boolean;
-      Output         : in out Buffer)
-   is
-      Item  : Stream_Record renames This.Streams (Place);
-      Block : Held_Buffer;
-      Ends  : constant Boolean := Finished and then Content.Length = 0;
-   begin
+  procedure Respond (This           : in out Session;
+                     Place          : Lane;
+                     Status         : Status_Code;
+                     Header_Lines   : Str;
+                     Content        : in out Buffer;
+                     Content_Length : Long;
+                     Finished       : Boolean;
+                     Output         : in out Buffer) is
+    Item  : Stream_Record renames This.Streams (Place);
+    Block : Held_Buffer;
+    ENDS  : constant Boolean := Finished and then Content.Length = 0;
+    begin
       if Item.Id = 0 or else Item.Responded then
-         Free (Content);
-         return;
+        Free (Content);
+        return;
       end if;
       Item.Responded := True;
       Hpack.Encode_Status (Block, Status);
       Encode_Lines (Block, Header_Lines);
       if Content_Length >= 0 then
-         declare
-            Digits_Of : Held_Buffer;
-         begin
-            Append_Integer (Digits_Of, Content_Length);
-            if Digits_Of.Length <= 20 then
-               Hpack.Encode_Field (Block, "content-length", Sparrow.Buffers.Content (Digits_Of));
-            end if;
-            Free (Digits_Of);
-         end;
+        declare
+          Digits_Of : Held_Buffer;
+        begin
+          Append_Integer (Digits_Of, Content_Length);
+          if Digits_Of.Length <= 20 then
+            Hpack.Encode_Field (Block, "content-length", Sparrow.Buffers.Content (Digits_Of));
+          end if;
+          Free (Digits_Of);
+        end;
       end if;
 
-      --  HEADERS, then CONTINUATION frames for whatever does not fit in one.
       declare
-         Sent : Natural := 0;
-         Size : Natural;
+        Sent : Natural := 0;
+        Size : Natural;
       begin
-         loop
-            Size := Natural'Min (Frame_Size, Block.Length - Sent);
-            Append_Frame_Head
-              (Output, Size, (if Sent = 0 then Headers_Frame else Continuation_Frame),
-               (if Sent + Size = Block.Length then End_Headers_Flag else 0)
-               or (if Sent = 0 and then Ends then End_Stream_Flag else 0),
-               Item.Id);
-            if Size > 0 then
-               Append (Output, Block.Data (Sent + 1 .. Sent + Size));
-            end if;
-            Sent := Sent + Size;
-            exit when Sent >= Block.Length;
-         end loop;
+        loop
+          Size := Natural'Min (FRAME_SIZE, Block.Length - Sent);
+          Append_Frame_Head (Output,
+                             Size,
+                             (if Sent = 0 then HEADERS_FRAME else CONTINUATION_FRAME),
+                             (if Sent + Size = Block.Length then END_HEADERS_FLAG else 0)
+                               or (if Sent = 0 and then ENDS then END_STREAM_FLAG else 0),
+                             Item.Id);
+          if Size > 0 then
+            Append (Output, Block.Data (Sent + 1..Sent + Size));
+          end if;
+          Sent := Sent + Size;
+          exit when Sent >= Block.Length;
+        end loop;
       end;
       Free (Block);
 
-      if Ends then
-         Free (Content);
-         Response_Done (This, Place, Output);
+      if ENDS then
+        Free (Content);
+        Response_Done (This, Place, Output);
       else
-         Free (Item.Output);
-         Item.Output      := Content;
-         Content          := (others => <>);
-         Item.Output_Sent := 0;
-         Item.End_After   := Finished;
+        Free (Item.Output);
+        Item.Output      := Content;
+        Content          := (others => <>);
+        Item.Output_Sent := 0;
+        Item.End_After   := Finished;
       end if;
-   end Respond;
+    end;
 
-   procedure Push (This : in out Session; Place : Lane; Data : Str) is
-      Item : Stream_Record renames This.Streams (Place);
-   begin
+  procedure Push (This : in out Session; Place : Lane; Data : Str) is
+    Item : Stream_Record renames This.Streams (Place);
+    begin
       if Item.Id /= 0 and then Item.Responded and then not Item.End_After then
-         if Item.Output_Sent = Item.Output.Length then
-            Clear (Item.Output);
-            Item.Output_Sent := 0;
-         end if;
-         Append (Item.Output, Data);
+        if Item.Output_Sent = Item.Output.Length then
+          Clear (Item.Output);
+          Item.Output_Sent := 0;
+        end if;
+        Append (Item.Output, Data);
       end if;
-   end Push;
+    end;
 
-   procedure Finish (This : in out Session; Place : Lane) is
-   begin
+  procedure Finish (This : in out Session; Place : Lane) is
+    begin
       if This.Streams (Place).Id /= 0 and then This.Streams (Place).Responded then
-         This.Streams (Place).End_After := True;
+        This.Streams (Place).End_After := True;
       end if;
-   end Finish;
+    end;
 
-   function Pending_Data (This : Session) return Natural is
-      Total : Natural := 0;
-   begin
+  function Pending_Data (This : Session) return Natural is
+    Total : Natural := 0;
+    begin
       for Item of This.Streams loop
-         if Item.Id /= 0 and then Item.Output.Length > Item.Output_Sent then
-            Total := Natural (Long'Min (Long (Total)
-                                                     + Long (Item.Output.Length - Item.Output_Sent),
-                                                     Long (Natural'Last / 2)));
-         end if;
+        if Item.Id /= 0 and then Item.Output.Length > Item.Output_Sent then
+          Total := Natural (Long'Min (Long (Total) + Long (Item.Output.Length - Item.Output_Sent), Long (Natural'Last / 2)));
+        end if;
       end loop;
       return Total;
-   end Pending_Data;
+    end;
 
-   procedure Fill (This : in out Session; Output : in out Buffer; Limit : Natural) is
-      Progress : Boolean := True;
-   begin
+  procedure Fill (This : in out Session; Output : in out Buffer; Limit : Natural) is
+    Progress : Boolean := True;
+    begin
       while Progress and then Output.Length < Limit loop
-         Progress := False;
-         for Turn in 0 .. Max_Streams - 1 loop
-            exit when Output.Length >= Limit;
-            declare
-               Place : constant Lane := (This.Next_Lane - 1 + Turn) mod Max_Streams + 1;
-               Item  : Stream_Record renames This.Streams (Place);
-            begin
-               if Item.Id /= 0 and then Item.Responded and then Item.Sending
-                 and then Item.Output_Sent <= Item.Output.Length
-               then
-                  declare
-                     Waiting : constant Natural := Item.Output.Length - Item.Output_Sent;
-                     Size    : constant Natural :=
-                       Natural (Long'Min
-                                  (Long (Natural'Min (Frame_Size, Waiting)),
-                                   Long'Max
-                                     (0, Long'Min (Item.Send_Window, This.Send_Window))));
-                     Last    : constant Boolean := Item.End_After and then Size = Waiting;
-                  begin
-                     if Size > 0 or else Last then
-                        Append_Frame_Head (Output, Size, Data_Frame, (if Last then End_Stream_Flag else 0), Item.Id);
-                        if Size > 0 then
-                           Append (Output, Item.Output.Data (Item.Output_Sent + 1 .. Item.Output_Sent + Size));
-                        end if;
-                        Item.Output_Sent := Item.Output_Sent + Size;
-                        Item.Send_Window := Item.Send_Window - Long (Size);
-                        This.Send_Window := This.Send_Window - Long (Size);
-                        Progress := True;
-                        if Last then
-                           Response_Done (This, Place, Output);
-                        elsif Item.Output_Sent = Item.Output.Length then
-                           Clear (Item.Output);
-                           Item.Output_Sent := 0;
-                        end if;
-                        This.Next_Lane := Place mod Max_Streams + 1;
-                     end if;
-                  end;
-               end if;
-            end;
-         end loop;
+        Progress := False;
+        for Turn in 0..MAX_STREAMS - 1 loop
+          exit when Output.Length >= Limit;
+          declare
+            PLACE : constant Lane := (This.Next_Lane - 1 + Turn) mod MAX_STREAMS + 1;
+            Item  : Stream_Record renames This.Streams (PLACE);
+          begin
+            if Item.Id /= 0 and then Item.Responded and then Item.Sending
+              and then Item.Output_Sent <= Item.Output.Length
+            then
+              declare
+                WAITING : constant Natural := Item.Output.Length - Item.Output_Sent;
+                SIZE    : constant Natural :=
+                  Natural (Long'Min (Long (Natural'Min (FRAME_SIZE, WAITING)),
+                                     Long'Max (0, Long'Min (Item.Send_Window, This.Send_Window))));
+                LAST    : constant Boolean := Item.End_After and then SIZE = WAITING;
+              begin
+                if SIZE > 0 or else LAST then
+                  Append_Frame_Head (Output, SIZE, DATA_FRAME, (if LAST then END_STREAM_FLAG else 0), Item.Id);
+                  if SIZE > 0 then
+                    Append (Output, Item.Output.Data (Item.Output_Sent + 1..Item.Output_Sent + SIZE));
+                  end if;
+                  Item.Output_Sent := Item.Output_Sent + SIZE;
+                  Item.Send_Window := Item.Send_Window - Long (SIZE);
+                  This.Send_Window := This.Send_Window - Long (SIZE);
+                  Progress := True;
+                  if LAST then
+                    Response_Done (This, PLACE, Output);
+                  elsif Item.Output_Sent = Item.Output.Length then
+                    Clear (Item.Output);
+                    Item.Output_Sent := 0;
+                  end if;
+                  This.Next_Lane := PLACE mod MAX_STREAMS + 1;
+                end if;
+              end;
+            end if;
+          end;
+        end loop;
       end loop;
-   end Fill;
+    end;
 
-   procedure Go_Away (This : in out Session; Output : in out Buffer) is
-   begin
+  procedure Go_Away (This : in out Session; Output : in out Buffer) is
+    begin
       if not This.Going_Away and then not This.Failed then
-         Append_Goaway (Output, This.Last_Client_Stream, NO_ERROR);
+        Append_Goaway (Output, This.Last_Client_Stream, NO_ERROR);
       end if;
       This.Going_Away := True;
-   end Go_Away;
+    end;
 
-   procedure Free (This : in out Session) is
-   begin
+  procedure Free (This : in out Session) is
+    begin
       for Item of This.Streams loop
-         Free (Item.Head);
-         Free (Item.Content);
-         Free (Item.Output);
-         Item := (others => <>);
+        Free (Item.Head);
+        Free (Item.Content);
+        Free (Item.Output);
+        Item := (others => <>);
       end loop;
       Free (This.Block);
       This.Open_Count         := 0;
@@ -1232,13 +1174,13 @@ package body Sparrow.Http.Http_2 is
       This.Going_Away         := False;
       This.Last_Client_Stream := 0;
       This.Block_Stream       := 0;
-      This.Receive_Window     := Default_Window;
+      This.Receive_Window     := DEFAULT_WINDOW;
       This.Receive_Credit     := 0;
-      This.Send_Window        := Default_Window;
-      This.Peer_Initial       := Default_Window;
+      This.Send_Window        := DEFAULT_WINDOW;
+      This.Peer_Initial       := DEFAULT_WINDOW;
       This.Next_Lane          := 1;
       This.Resets_In_Window   := 0;
       This.Reset_Window_Start := 0;
-   end Free;
+    end;
 
-end Sparrow.Http.Http_2;
+end;

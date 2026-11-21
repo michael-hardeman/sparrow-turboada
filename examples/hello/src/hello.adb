@@ -1,15 +1,9 @@
-with Sparrow;              use Sparrow;
 with Hello_Routes;
+with Sparrow;              use Sparrow;
 with Sparrow.Http;         use Sparrow.Http;
 with Sparrow.Http.Health;
 with Sparrow.Http.Routers; use Sparrow.Http.Routers;
 with Sparrow.Http.Servers;
-
--- A server of three routes: plain text, a path parameter, and JSON holding a SHA-256 from OpenSSL. PORT and the
--- rest are read as by every Sparrow server.
---
---   bin/hello
---   curl localhost:8080/hello/ada
 
 -----------
 -- Hello --
