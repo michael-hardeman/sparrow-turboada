@@ -77,8 +77,8 @@ package Sparrow.Postgres is
      (Name_Length     => Name'Length,
       Text_Length     => Text'Length,
       Parameter_Count => Parameter_Types'Length,
-      Name            => Name,
-      Text            => Text,
+      Name            => Slid (Name),
+      Text            => Slid (Text),
       Parameter_Types => Parameter_Types);
 
    type Statement_Access is access constant Statement;
@@ -137,7 +137,7 @@ package Sparrow.Postgres is
    --  results, as text (read them with Text; cast in SQL: count(*)::text). Never build Sql from request data:
    --  that is what prepared statements and their parameters are for.
    --  Not while a flushed group's results are unread.
-   procedure Run_Script (This : in out Connection; Sql : Str; Result : out Statement_Result);
+   procedure Run_Script (This : in out Connection; Sql : Str; Result : in out Statement_Result);
 
    ---------------------------------------------------------------------------------------------------------------
    --  Building a pipeline: Bind, one Add per parameter in order, Execute; Sync closes a group. A group is one
@@ -171,16 +171,16 @@ package Sparrow.Postgres is
    --  Read one group's replies, up to its ReadyForQuery: one result per Execute, in order. A failed
    --  statement makes Postgres skip the rest of its group; those results stay not Succeeded. Rows of earlier
    --  groups stay readable when Keep_Earlier is set; otherwise they are dropped.
-   procedure Read_Results (This : in out Connection; Results : out Result_Array; Keep_Earlier : Boolean := False);
+   procedure Read_Results (This : in out Connection; Results : in out Result_Array; Keep_Earlier : Boolean := False);
 
    --  Sync, Flush and Read_Results for a group of one Execute.
-   procedure Fetch (This : in out Connection; Result : out Statement_Result);
+   procedure Fetch (This : in out Connection; Result : in out Statement_Result);
 
    --  The same without exceptions, for proved callers: Sent and Received are False where those raise
    --  Connection_Error, and Last_Failure says why.
-   procedure Try_Flush (This : in out Connection; Sent : out Boolean);
+   procedure Try_Flush (This : in out Connection; Sent : in out Boolean);
    procedure Try_Read_Results
-     (This : in out Connection; Results : out Result_Array; Received : out Boolean; Keep_Earlier : Boolean := False);
+     (This : in out Connection; Results : in out Result_Array; Received : in out Boolean; Keep_Earlier : Boolean := False);
 
    --  Why the last Connection_Error was raised, or the server's message for the last statement that failed.
    function Last_Failure (This : Connection) return Str;

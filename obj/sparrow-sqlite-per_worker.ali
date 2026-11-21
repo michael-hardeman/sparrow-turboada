@@ -1,0 +1,23 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Sqlite.Per_Worker%b sparrow-sqlite-per_worker.adb C78D0AA4 PK @3:14
+FS 4632
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @1:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Migrations
+EL Sparrow.Times
+EL Sparrow.Sqlite
+EL Sparrow.Sqlite.Migrations
+
+D sparrow-sqlite-per_worker.adb 00000000 C78D0AA4
+D sparrow-strings.ads 00000000 00000000

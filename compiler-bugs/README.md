@@ -1,0 +1,49 @@
+# TurboAda compiler bugs
+
+Found while porting Sparrow to TurboAda 1.6 (`~/dev/ada/TurboAda`, commit 2c2405d). Each numbered folder is a
+minimal program: build it with `ta -w main.adb -o main` inside the folder and run `./main`. The first comment of
+each `main.adb` gives the expected output. The last column names the workaround in Sparrow, which can be taken
+out once the compiler is fixed.
+
+## Wrong code
+
+| # | Bug | Seen as | Workaround in Sparrow |
+|---|-----|---------|-----------------------|
+| 1 | A `Convention => C` import passes an unconstrained array's bounds as an extra argument, shifting the parameters after it (RM B.3 says a pointer to the first element). Happens with and without `pragma Dynamic_Library`. | `sqlite3_open_v2` failed with "out of memory"; `getaddrinfo` would get the bounds as its service name. | The imports take `System.Address`; an Ada wrapper keeps the `Str` profile (`*_Raw` functions in sqlite, tls, crypto-public_keys; `C_Getaddrinfo` in io-sockets). |
+| 2 | In a discriminated record, a discriminant-bounded array that is not the last such component is sized at the discriminant subtype's largest value when the discriminant has a user-defined integer type. | `Sparrow.Json.Document` took 26 MB of stack; STORAGE_ERROR on every JSON request. | `Document.Nodes` is on the heap. |
+| 3 | A `Limited_Controlled` extension with discriminants does not evaluate a component's default expression that uses a discriminant (`Items : Arr_Access := new Arr (1 .. N)`); the component is garbage. | Segfault in `Sparrow.Json.Parse`. | `Initialize` allocates `Document.Nodes`. |
+| 4 | An array component of a record aggregate is not slid to the component's bounds; CONSTRAINT_ERROR when the value does not start at 1. | Multipart uploads failed with CONSTRAINT_ERROR. | `Sparrow.Strings.Slid` at each aggregate (multipart, sessions, postgres `Define`). |
+| 5 | A record with a discriminated protected component, declared in another unit than the protected type, gets too little storage; the next object overwrites the protected object's data. A bare discriminated protected object, or one allocated in its own unit, is fine. | `Sparrow.Http.Streams.Group` in the forum: `Total` read 16#01010101#, CONSTRAINT_ERROR on every post. | `Group` is the protected type itself. |
+| 6 | `Ptr'Access`, where `Ptr` is an aliased object of an access type, raises CONSTRAINT_ERROR when `Ptr` is null, as if the prefix were dereferenced. | Resolving any host name raised CONSTRAINT_ERROR. | `getaddrinfo` takes `Result'Address`. |
+
+## Build
+
+- `ta -P sparrow.gpr` compiles every unit, but the link loses `Sparrow.IO`'s body symbols
+  (`undefined reference to sparrow__io__close_s2769315645`, `message`, `succeeded`); the objects call them as a
+  "SEPARATE-boundary callee". `tools/build.sh` builds each program from source in one compile instead.
+
+## Rejected or miscompiled Ada, worked around while porting
+
+Each of these is either unsupported or a front-end bug; the port avoids the construct.
+
+- A generic subprogram that is its own library unit does not see its formals (`Add_Rows` is nested in `Bindings`).
+- Object renames in a spec, used from another unit, are not emitted (constants instead).
+- A protected type with entries allocated outside its unit lacks its entry table (`New_Pipe`, `New_Mailboxes`
+  allocate inside the unit).
+- A C import declared in a spec and called from another unit is not declared there (`Floor`, `Ceiling`,
+  `Truncation` written in Ada).
+- `16 * 2 ** 30` as a record component default raises CONSTRAINT_ERROR (`2 ** 34` works).
+- An array of tasks with dynamic bounds never activates; the program hangs (each task is allocated).
+- A slice that is a branch of an if or case expression, used as an operand or actual, loses its upper bound (the
+  slice is qualified: `Str'(X (A .. B))`).
+- A `use` clause in a context clause leaks to client units (`use Interfaces.C` made `long` and `Sparrow.Long`
+  ambiguous in clients).
+- A child package named through a `use`-visible parent (`use Sparrow.Http; ... Sessions.X`) is not found when the
+  whole program is compiled at once, though each unit checks alone.
+- A chain of literals joined by `&` sometimes fails to resolve (the first literal is qualified).
+- A local whose name matches a `use`-visible overload (`Index`, `Count`, `Image`) makes calls ambiguous.
+- A protected component with a parameter's name is rejected.
+
+Not supported at all, by design or not yet: tagged types and interfaces, prefixed calls on untagged types,
+`'Unrestricted_Access`, `aliased` parameters, `use all type`, `'Image` of an object, `'Value` of a non-String,
+a raise message of a type other than String, `Ada.Directories`, `Ada.Real_Time`.

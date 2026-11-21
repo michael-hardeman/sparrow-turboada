@@ -9,7 +9,7 @@ with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Multipart_Scanning is
 
    --  The largest index the scanner accepts, leaving room to step past the end.
-   Max_Index : constant := Positive'Last - 8;
+   Max_Index : constant Positive := Positive'Last - 8;
 
    --  Where Pattern first starts in Text, or 0.
    function Find (Text, Pattern : Str) return Natural;

@@ -1,0 +1,38 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Hpack%b sparrow-http-hpack.adb 13CAE493 PK @5:14
+FS 0
+SF sparrow__http__hpack__decode_s2291932449 R2
+SF sparrow__http__hpack__encode_status_s3242111476 R2
+SF sparrow__http__hpack__encode_field_s2995909397 R2
+SF sparrow__http__hpack__encode_integer_s3249665182 R2
+SF sparrow__http__hpack__decode_huffman_s3532080046 R2
+SF sparrow__http__hpack__entry_at_s2773588981 R2
+SF sparrow__http__hpack__evict_oldest_s3457774187 R2
+SF sparrow__http__hpack__make_room_s3077699712 R2
+SF sparrow__http__hpack__insert_s3912082117 R2
+SF sparrow__http__hpack__encode_string_s3228682939 R2
+SF sparrow__http__hpack__static_name_s2539229204 R2
+W Interfaces%s interfaces.ads interfaces.ali @1:6
+W Sparrow.Http.Hpack_Tables%s sparrow-http-hpack_tables.ads sparrow-http-hpack_tables.ali @2:18
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @4:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Hpack_Tables
+EL Sparrow.Http.Hpack
+
+D sparrow-http-hpack.adb 00000000 13CAE493
+D interfaces.ads 00000000 00000000
+D sparrow-http-hpack_tables.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

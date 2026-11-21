@@ -23,7 +23,7 @@ package body Sparrow.S3.Signatures is
             Append (Result, Digits_Of (Char'Pos (Item) mod 16 + 1));
          end if;
       end loop;
-      return To_String (Result);
+      return To_Str (Result);
    end Uri_Encode;
 
    function Amz_Date (Time : Times.Unix_Seconds) return Str is
@@ -41,8 +41,8 @@ package body Sparrow.S3.Signatures is
 
    --  The pieces of Text between Separator.
    function Split (Text : Str; Separator : Char) return Text_Array is
-      Count : constant Natural := Count (Text, (1 => Separator)) + 1;
-      Parts : Text_Array (1 .. Count);
+      Total : constant Natural := Count (Text, (1 => Separator)) + 1;
+      Parts : Text_Array (1 .. Total);
       First : Positive := Text'First;
       Index : Positive := 1;
    begin
@@ -65,7 +65,7 @@ package body Sparrow.S3.Signatures is
    begin
       for Line of Lines loop
          declare
-            Text  : constant Str := To_String (Line);
+            Text  : constant Str := To_Str (Line);
             Colon : constant Natural := Index (Text, ":");
          begin
             if Colon > 0 then
@@ -88,9 +88,9 @@ package body Sparrow.S3.Signatures is
          if Length (Result) > 0 then
             Append (Result, ';');
          end if;
-         Append (Result, Head (Line, Index (Line, ":") - 1));
+         Append (Result, Head (To_Str (Line), Index (Line, ":") - 1));
       end loop;
-      return To_String (Result);
+      return To_Str (Result);
    end Signed_Headers;
 
    function Canonical_Request
@@ -106,9 +106,9 @@ package body Sparrow.S3.Signatures is
          declare
             Pairs : Text_Array := Split (Query, '&');
          begin
-            for Index in Pairs'Range loop   --  "name" alone is "name="
-               if Index (Pairs (Index), "=") = 0 then
-                  Append (Pairs (Index), '=');
+            for Each in Pairs'Range loop   --  "name" alone is "name="
+               if Index (Pairs (Each), "=") = 0 then
+                  Append (Pairs (Each), '=');
                end if;
             end loop;
             Sort (Pairs);
@@ -126,7 +126,7 @@ package body Sparrow.S3.Signatures is
          Append (Result, LF);
       end loop;
       Append (Result, LF & Signed_Headers (Headers) & LF & Payload_Hash);
-      return To_String (Result);
+      return To_Str (Result);
    end Canonical_Request;
 
    function Scope (Stamp : Str; Region : Str; Service : Str) return Str is

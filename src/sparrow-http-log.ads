@@ -20,7 +20,7 @@ with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Log is
 
    subtype Fields is Logs.Fields;
-   No_Fields : Fields renames Logs.No_Fields;
+   No_Fields : constant Fields := Logs.No_Fields;
 
    function "&" (Left, Right : Fields) return Fields renames Logs."&";
    function Field (Name : Str; Value : Str) return Fields renames Logs.Field;

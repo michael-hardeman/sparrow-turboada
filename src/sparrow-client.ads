@@ -52,14 +52,14 @@ package Sparrow.Client is
    --  them.
    procedure Get
      (Url      : Str;
-      Answer   : out Response;
+      Answer   : in out Response;
       Headers  : Str := "";
       Using    : Settings := Default_Settings);
 
    procedure Post
      (Url        : Str;
       Content    : Str;
-      Answer     : out Response;
+      Answer     : in out Response;
       Media_Type : Str := "application/json";
       Headers    : Str := "";
       Using      : Settings := Default_Settings);
@@ -68,7 +68,7 @@ package Sparrow.Client is
    procedure Send
      (Method     : Str;
       Url        : Str;
-      Answer     : out Response;
+      Answer     : in out Response;
       Content    : Str := "";
       Media_Type : Str := "application/json";
       Headers    : Str := "";
@@ -97,6 +97,6 @@ private
       Content : Sparrow.Buffers.Buffer;
    end record;
 
-   overriding procedure Finalize (This : in out Response);
+   procedure Finalize (This : in out Response);
 
 end Sparrow.Client;

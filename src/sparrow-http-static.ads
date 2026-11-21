@@ -44,22 +44,8 @@ package Sparrow.Http.Static is
    --  still served in ranges, up to this many bytes per response.
    Max_File_Size : constant := 64 * 1024 * 1024;
 
-   package Routes is
-      --  A folder as a route's handler: Serve_File with the route's "*" capture as Relative.
-      type Folder_Route is new Routers.Route_Handler with private;
-      overriding procedure Handle
-        (This : Folder_Route; Request : Requests.Request; Response : in out Responses.Response);
-      function Make (Root : Str; Capture : Str; Max_Age : Natural) return Folder_Route;
-   private
-      type Folder_Route is new Routers.Route_Handler with record
-         Root    : Sparrow.Buffers.Ptr_Str;
-         Capture : Sparrow.Buffers.Ptr_Str;
-         Max_Age : Natural := 0;
-      end record;
-   end Routes;
-
-   --  Root: the folder, absolute or relative to the working directory. Capture: the name of the route's "*"
-   --  capture.
-   function Folder (Root : Str; Capture : Str := "file"; Max_Age : Natural := 0) return Routes.Folder_Route;
+   --  A folder as a route's handler: Serve_File with the route's "*" capture as Relative. Root: the folder,
+   --  absolute or relative to the working directory. Capture: the name of the route's "*" capture.
+   function Folder (Root : Str; Capture : Str := "file"; Max_Age : Natural := 0) return Routers.Route_Handler;
 
 end Sparrow.Http.Static;

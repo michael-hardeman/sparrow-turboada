@@ -1,0 +1,74 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Game_Api%b game_api.adb 3224E908 PK @8:14
+FS 16
+SF game_api__players_s3667204338 R2
+SF game_api__on_open_s2197685522 R2
+SF game_api__on_message_s3483960744 R2
+SF game_api__on_close_s3892176962 R2
+SD Arena
+SD Sparrow
+SV Arena arena__join_s3253801521 R2
+SV Arena arena__steer_s2377521312 R2
+SV Arena arena__respawn_s3100738348 R2
+SV Arena arena__leave_s3100738348 R2
+SV Arena arena__start_s3825267641 R2
+SV Arena arena__stop_s3825267641 R2
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Arena%s arena.ads arena.ali @1:6
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @2:13
+W Sparrow.Http.Requests%s sparrow-http-requests.ads sparrow-http-requests.ali @3:18
+W Sparrow.Http.Streams%s sparrow-http-streams.ads sparrow-http-streams.ali @4:18
+W Sparrow%s sparrow.ads sparrow.ali @6:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @7:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Text_IO
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Hashes
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.Json
+EL Sparrow.Json.Writers
+EL Sparrow.Json.Builders
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Route_Patterns
+EL Sparrow.Http.Routers
+EL Arena
+EL Game_Api
+EL Sparrow.IO.Events
+EL Sparrow.Http.Delivery
+EL Sparrow.Http.Streams
+EL Sparrow.Http.Websockets
+
+D game_api.adb 00000000 3224E908
+D arena.ads 00000000 00000000
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-http-requests.ads 00000000 00000000
+D sparrow-http-streams.ads 00000000 00000000
+D sparrow.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

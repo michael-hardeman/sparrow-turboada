@@ -23,8 +23,7 @@ package Sparrow.Http.Health is
    --  briefly; an exception from it counts as no.
    type Readiness_Check is access function (Request : Http_Request) return Boolean;
 
-   type Readiness (Check : Readiness_Check) is new Route_Handler with null record;   --  Check may be null
-   overriding procedure Handle (This : Readiness; Request : Http_Request; Response : in out Http_Response);
+   function Readiness (Check : Readiness_Check) return Route_Handler;   --  Check may be null
 
    --  The three routes, at the paths above. Live and Metrics run on the reactor, and so does readiness when
    --  there is no Check. Takes three of Routes' capacity.

@@ -24,11 +24,11 @@ package Sparrow.IO.Socket_Storage is
    subtype Storage is Byte_Array (1 .. 128);
 
    procedure Encode
-     (Address : IP_Address; Port : Unsigned_16; Using : Layout; Into : out Storage; Length : out Positive);
+     (Address : IP_Address; Port : Unsigned_16; Using : Layout; Into : in out Storage; Length : in out Positive);
 
    --  Known is False for any family but the two.
    procedure Decode
-     (From : Storage; Using : Layout; Address : out IP_Address; Port : out Unsigned_16; Known : out Boolean);
+     (From : Storage; Using : Layout; Address : in out IP_Address; Port : in out Unsigned_16; Known : in out Boolean);
 
    --  The socket family to open for Address.
    function Family_Code (Address : IP_Address; Using : Layout) return Unsigned_8 is

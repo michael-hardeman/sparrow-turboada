@@ -12,11 +12,8 @@
 --  network: run them on workers. When Valkey cannot be reached, loading or saving raises Connection_Error.
 with Sparrow.Stores;
 with Sparrow.Strings; use Sparrow.Strings;
-with Sparrow.Valkey.Pools;
 
 package Sparrow.Valkey.Sessions is
-
-   type Valkey_Table is limited new Stores.Session_Table with private;
 
    --  A table on the server at Url (see Server_At), for Http.Sessions.Table_Store. Prefix starts every key, to
    --  keep applications that share a server apart; Connections is how many calls can run at once.
@@ -26,17 +23,5 @@ package Sparrow.Valkey.Sessions is
       Connections : Positive := 8;
       Trust_File  : Str := "") return Stores.Session_Table_Access;
 
-   overriding function Read (This : Valkey_Table; Id : Str) return Str;
-   overriding procedure Write
-     (This : in out Valkey_Table; Id : Str; User : Str; Data : Str; Expires : Long);
-   overriding procedure Delete (This : in out Valkey_Table; Id : Str);
-   overriding procedure Delete_User (This : in out Valkey_Table; User : Str);
-
-private
-
-   type Valkey_Table is limited new Stores.Session_Table with record
-      Links  : Pools.Pool_Access;
-      Prefix : Str_Unbound;
-   end record;
 
 end Sparrow.Valkey.Sessions;

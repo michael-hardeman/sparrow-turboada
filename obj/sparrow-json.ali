@@ -1,0 +1,60 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Json%b sparrow-json.adb 7BADCFD0 PK @5:14
+FS 16
+SF sparrow__json__parse_s2921517333 R2
+SF sparrow__json__kind_of_s2843593631 R2
+SF sparrow__json__member_s4135874505 R2
+SF sparrow__json__first_child_s3434965801 R2
+SF sparrow__json__next_sibling_s3434965801 R2
+SF sparrow__json__child_count_s2242993069 R2
+SF sparrow__json__name_s3969430348 R2
+SF sparrow__json__value_s3969430348 R2
+SF sparrow__json__boolean_value_s3676453575 R2
+SF sparrow__json__get_integer_s2198352556 R2
+SF sparrow__json__get_float_s3279158819 R2
+SF sparrow__json__find_s2785186249 R2
+SF sparrow__json__element_s3866508850 R2
+SF sparrow__json__text_s4063376488 R2
+SF sparrow__json__integer_value_s3733771962 R2
+SF sparrow__json__float_value_s3842019328 R2
+SF sparrow__json__length_s2492444813 R2
+SF sparrow__json__required_s2395580118 R2
+SF sparrow__json__optional_s2395580118 R2
+SF sparrow__json__problem_s3900233084 R2
+SF sparrow__json__initialize_s3745807643 R2
+SF sparrow__json__finalize_s3745807643 R2
+SF sparrow__json__exists_s3676453575 R2
+SF sparrow__json__text_of_s2728905490 R2
+SF sparrow__json__convert_s3439442562 R2
+SF sparrow__json__step_s4135874505 R2
+SF sparrow__json__make_rule_s3764636875 R2
+SF sparrow__json__shape_name_s2789376225 R2
+SF sparrow__json__fits_s2366767181 R2
+SF sparrow__json__image_s4000210170 R2
+SF sparrow__json__range_problem_s2930843696 R2
+SF sparrow__json__bounds_problem_s2930843696 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @1:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @3:13
+W Unchecked_Deallocation%s unchecked_deallocation.ads unchecked_deallocation.ali @4:6
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Json
+
+D sparrow-json.adb 00000000 7BADCFD0
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000
+D unchecked_deallocation.ads 00000000 00000000

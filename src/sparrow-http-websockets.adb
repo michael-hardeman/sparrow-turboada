@@ -1,3 +1,5 @@
+with Unchecked_Conversion;
+with System;
 with Sparrow.Base64;
 with Sparrow.Crypto.Hashes;
 with Sparrow.Encoding;
@@ -55,36 +57,46 @@ package body Sparrow.Http.Websockets is
    end Origin_Allowed;
 
    --  What the server calls, passed on to the application's endpoint.
-   type Forwarder is new Delivery.Endpoint_Handlers with record
-      Target : Endpoint_Access;
-   end record;
-   overriding procedure On_Message
-     (This : Forwarder; Socket : Connection_Id; Message : Str; Binary : Boolean; Context : Handler_Context);
-   overriding procedure On_Close (This : Forwarder; Socket : Connection_Id);
+   type Ptr_Endpoint is access all Endpoint;
+   function To_Endpoint is new Unchecked_Conversion (System.Address, Ptr_Endpoint);
 
-   overriding procedure On_Message
-     (This : Forwarder; Socket : Connection_Id; Message : Str; Binary : Boolean; Context : Handler_Context)
-   is begin
-      This.Target.On_Message (Socket, Message, Binary, Context);
-   end On_Message;
+   procedure Forward_Message
+     (State : System.Address; Socket : Connection_Id; Message : Str; Binary : Boolean; Context : Handler_Context)
+   is
+      Target : Endpoint renames To_Endpoint (State).all;
+   begin
+      Target.On_Message (Target.State, Socket, Message, Binary, Context);
+   end Forward_Message;
 
-   overriding procedure On_Close (This : Forwarder; Socket : Connection_Id) is begin
-      This.Target.On_Close (Socket);
-   end On_Close;
+   procedure Forward_Close (State : System.Address; Socket : Connection_Id) is
+      Target : Endpoint renames To_Endpoint (State).all;
+   begin
+      if Target.On_Close /= null then
+         Target.On_Close (Target.State, Socket);
+      end if;
+   end Forward_Close;
+
+   procedure Answer (This : Upgrade; Request : Http_Request; Response : in out Http_Response);
+   package Upgrade_Routes is new Object_Routes (Upgrade, Answer);
 
    function Serve
      (Handlers        : not null Endpoint_Access;
       Run             : Placement := On_Worker;
       Max_Message     : Positive := 1_048_576;
-      Allowed_Origins : Str := "") return Upgrade
+      Allowed_Origins : Str := "") return Route_Handler
    is
       Number : constant Positive :=
-        Delivery.Register ((Handlers => new Forwarder'(Target => Handlers), Run => Run, Max_Message => Max_Message));
+        Delivery.Register ((State      => Handlers.all'Address,
+                            On_Message => Forward_Message'Access,
+                            On_Close   => Forward_Close'Access,
+                            Run        => Run,
+                            Max_Message => Max_Message));
    begin
-      return (Handlers => Handlers, Number => Number, Allowed_Origins => new Str'(Allowed_Origins));
+      return Upgrade_Routes.Route ((Handlers => Handlers, Number => Number,
+                                    Allowed_Origins => new Str'(Allowed_Origins)));
    end Serve;
 
-   overriding procedure Handle (This : Upgrade; Request : Http_Request; Response : in out Http_Response) is
+   procedure Answer (This : Upgrade; Request : Http_Request; Response : in out Http_Response) is
       Key : constant Str := Requests.Header (Request, "Sec-WebSocket-Key");
    begin
       if not Has_Token (Requests.Header (Request, "Upgrade"), "websocket")
@@ -111,7 +123,9 @@ package body Sparrow.Http.Websockets is
       Responses.Set_Header (Response, "Upgrade", "websocket");
       Responses.Set_Header (Response, "Connection", "Upgrade");
       Responses.Set_Header (Response, "Sec-WebSocket-Accept", Accept_Key (Key));
-      This.Handlers.On_Open (Requests.Connection (Request), Request);
-   end Handle;
+      if This.Handlers.On_Open /= null then
+         This.Handlers.On_Open (This.Handlers.State, Requests.Connection (Request), Request);
+      end if;
+   end Answer;
 
 end Sparrow.Http.Websockets;

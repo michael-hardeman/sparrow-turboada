@@ -1,21 +1,39 @@
-with Ada.Unchecked_Conversion;
-with Ada.Unchecked_Deallocation;
+with Unchecked_Conversion;
+with Unchecked_Deallocation;
 with Sparrow.Encoding; use Sparrow.Encoding;
 with Sparrow.Http.Route_Patterns;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Routers is
 
-   type Owned_Route is access Route_Handler'Class;   --  what Add allocates, and Free releases
-   procedure Release is new Ada.Unchecked_Deallocation (Route_Handler'Class, Owned_Route);
+   type Owned_Route is access Route_Handler;   --  what Add allocates, and Free releases
+   procedure Release is new Unchecked_Deallocation (Route_Handler, Owned_Route);
 
-   overriding procedure Handle (This : Procedure_Route; Request : Http_Request; Response : in out Http_Response)
-   is begin
-      This.Action (Request, Response);
+   procedure Handle (This : Route_Handler; Request : Http_Request; Response : in out Http_Response) is begin
+      if This.Action /= null then
+         This.Action (Request, Response);
+      else
+         This.Run (This.Context, Request, Response);
+      end if;
    end Handle;
 
-   function Keep (Action : Route_Handler'Class) return Route_Handler_Access is
-      Copy : constant Owned_Route := new Route_Handler'Class'(Action);
+   package body Object_Routes is
+      type Ptr_State is access all State;
+      function To_State is new Unchecked_Conversion (System.Address, Ptr_State);
+
+      function Route (This : State) return Route_Handler is
+         Copy : constant Ptr_State := new State'(This);
+      begin
+         return (Action => null, Run => Run'Access, Context => Copy.all'Address);
+      end Route;
+
+      procedure Run (Context : System.Address; Request : Http_Request; Response : in out Http_Response) is begin
+         Answer (To_State (Context).all, Request, Response);
+      end Run;
+   end Object_Routes;
+
+   function Keep (Action : Route_Handler) return Route_Handler_Access is
+      Copy : constant Owned_Route := new Route_Handler'(Action);
    begin
       return Route_Handler_Access (Copy);
    end Keep;
@@ -48,7 +66,7 @@ package body Sparrow.Http.Routers is
      (This    : in out Router;
       Verb    : Method;
       Pattern : Str;
-      Action    : Route_Handler'Class;
+      Action    : Route_Handler;
       Run       : Placement := On_Worker;
       Body_Mode : Body_Handling := Buffered)
    is begin
@@ -57,7 +75,7 @@ package body Sparrow.Http.Routers is
          raise Program_Error with To_String (Pattern & ": a streamed body is read on a worker, which may wait for it");
       end if;
       if This.Route_Total = This.Capacity then
-         raise Too_Many_Routes with "the router holds" & This.Capacity'Image & " routes";
+         raise Too_Many_Routes with "the router holds" & Positive'Image (This.Capacity) & " routes";
       end if;
       This.Route_Total := This.Route_Total + 1;
       This.Routes (This.Route_Total) :=
@@ -73,17 +91,17 @@ package body Sparrow.Http.Routers is
       Run       : Placement := On_Worker;
       Body_Mode : Body_Handling := Buffered)
    is begin
-      Add (This, Verb, Pattern, Procedure_Route'(Action => Action), Run, Body_Mode);
+      Add (This, Verb, Pattern, Route_Handler'(Action => Action, others => <>), Run, Body_Mode);
    end Add;
 
-   procedure Set_Fallback (This : in out Router; Action : Route_Handler'Class; Run : Placement := On_Reactor) is
+   procedure Set_Fallback (This : in out Router; Action : Route_Handler; Run : Placement := On_Reactor) is
    begin
       This.Fallback     := Keep (Action);
       This.Fallback_Run := Run;
    end Set_Fallback;
 
    procedure Set_Fallback (This : in out Router; Action : not null Handler; Run : Placement := On_Reactor) is begin
-      Set_Fallback (This, Procedure_Route'(Action => Action), Run);
+      Set_Fallback (This, Route_Handler'(Action => Action, others => <>), Run);
    end Set_Fallback;
 
    --  Record in Request what Pattern's captures matched in Path (which matches it). Path is a copy of the
@@ -104,7 +122,7 @@ package body Sparrow.Http.Routers is
    -- Find --
    ----------
 
-   procedure Find (This : Router; Request : in out Requests.Request; Result : out Route_Match) is
+   procedure Find (This : Router; Request : in out Requests.Request; Result : in out Route_Match) is
       Path : constant Str := Requests.Path (Request);
       Verb : constant Method := Requests.Verb (Request);
    begin
@@ -142,7 +160,7 @@ package body Sparrow.Http.Routers is
 
    procedure Free (This : in out Router) is
       --  Every handler object of the router was allocated by Keep, as an Owned_Route.
-      function To_Owned is new Ada.Unchecked_Conversion (Route_Handler_Access, Owned_Route);
+      function To_Owned is new Unchecked_Conversion (Route_Handler_Access, Owned_Route);
       Owned : Owned_Route;
    begin
       for Item of This.Routes (1 .. This.Route_Total) loop

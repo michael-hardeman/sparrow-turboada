@@ -1,10 +1,12 @@
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with Sparrow.Crypto.Hashes;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Crypto.Macs is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
    function C_Hmac
      (Kind : Address; Key : Address; Key_Length : int; Data : Address; Count : size_t; Into : Address;

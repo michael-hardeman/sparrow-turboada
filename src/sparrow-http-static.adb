@@ -1,7 +1,4 @@
-with Ada.Calendar.Formatting;
-with Ada.Directories;
-with Ada.IO_Exceptions;
-with Ada.Streams.Stream_IO;
+with Sparrow.OS;
 with Sparrow.Encoding;
 with Sparrow.Http.Compression;
 with Sparrow.Http.Ranges;
@@ -100,17 +97,13 @@ package body Sparrow.Http.Static is
       Relative : Str;
       Max_Age  : Natural := 0)
    is
-      use Ada.Directories;
-      use type Ada.Calendar.Time;
 
       Wants_Index : constant Boolean := Relative'Length = 0 or else Relative (Relative'Last) = '/';
       Name        : constant Str  := (if Wants_Index then Relative & "index.html" else Relative);
-      Unix_Epoch  : constant Ada.Calendar.Time := Ada.Calendar.Formatting.Time_Of (1970, 1, 1, 0.0, Time_Zone => 0);
 
       --  Count bytes of Path from offset From into Response.Content, replacing what it held.
       procedure Read (Path : Str; From : Long; Count : Natural) is
-         use Ada.Streams;
-         File : Stream_IO.File_Type;
+         Got : Natural;
       begin
          Buffers.Clear (Response.Content);
          if Count = 0 then
@@ -120,23 +113,8 @@ package body Sparrow.Http.Static is
          if Buffers.Capacity (Response.Content) < Count then
             raise Storage_Error with "a file too large for a response";
          end if;
-         declare
-            Target : Stream_Element_Array (1 .. Stream_Element_Offset (Count))
-               with Import, Address => Response.Content.Data (1)'Address;
-            Last   : Stream_Element_Offset;
-         begin
-            Stream_IO.Open (File, Stream_IO.In_File, Path);
-            Stream_IO.Set_Index (File, Stream_IO.Positive_Count (From + 1));
-            Stream_IO.Read (File, Target, Last);
-            Stream_IO.Close (File);
-            Buffers.Extend (Response.Content, Natural (Last));
-         end;
-      exception
-         when others =>
-            if Stream_IO.Is_Open (File) then
-               Stream_IO.Close (File);
-            end if;
-            raise;
+         Got := OS.Read_Part (Path, From, Response.Content.Data (1)'Address, Count);
+         Buffers.Extend (Response.Content, Got);
       end Read;
 
       function Image (Value : Long) return Str renames Encoding.Decimal_Image;
@@ -149,25 +127,24 @@ package body Sparrow.Http.Static is
       declare
          Full : constant Str := (if Root'Length = 0 then Name else Root & "/" & Name);
       begin
-         if not Exists (Full) then
+         if not OS.Exists (Full) then
             Responses.Fail (Response, Not_Found);
             return;
-         elsif Kind (Full) = Directory then
+         elsif OS.Is_Directory (Full) then
             if Wants_Index then
                Responses.Fail (Response, Not_Found);
             else
                Responses.Redirect (Response, Requests.Path (Request) & "/", Moved_Permanently);
             end if;
             return;
-         elsif Kind (Full) /= Ordinary_File then
+         elsif not OS.Is_File (Full) then
             Responses.Fail (Response, Not_Found);
             return;
          end if;
 
          declare
-            Length     : constant Long := Long (Size (Full));
-            Modified   : constant Sparrow.Times.Unix_Seconds :=
-              Sparrow.Times.Unix_Seconds (Long (Modification_Time (Full) - Unix_Epoch));
+            Length     : constant Long := OS.Size (Full);
+            Modified   : constant Sparrow.Times.Unix_Seconds := Sparrow.Times.Unix_Seconds (OS.Modified (Full));
             Tag        : constant Str := '"' & Image (Length) & '-' & Image (Long (Modified)) & '"';
             Date       : constant Str := Sparrow.Times.Http_Date (Modified);
             Matches    : constant Str := Requests.Header (Request, "If-None-Match");
@@ -233,15 +210,14 @@ package body Sparrow.Http.Static is
                when Ranges.Whole =>
                   --  A file.gz beside the file, made ahead of time, saves compressing it for every request.
                   if Shrinks and then Compression.Accepts_Gzip (Requests.Header (Request, "Accept-Encoding"))
-                    and then Exists (Full & ".gz") and then Kind (Full & ".gz") = Ordinary_File
-                    and then Size (Full & ".gz") <= File_Size (Max_File_Size)
+                    and then OS.Is_File (Full & ".gz") and then OS.Size (Full & ".gz") <= Max_File_Size
                   then
                      Response.Status := OK;
                      Responses.Set_Content_Type (Response, Media_Type);
                      Responses.Set_Header (Response, "Content-Encoding", "gzip");
                      Responses.Remove_Header (Response, "ETag");
                      Responses.Set_Header (Response, "ETag", "W/" & Tag);
-                     Read (Full & ".gz", 0, Natural (Size (Full & ".gz")));
+                     Read (Full & ".gz", 0, Natural (OS.Size (Full & ".gz")));
                   elsif Length > Max_File_Size then
                      Responses.Fail (Response, Not_Found);
                   else
@@ -253,7 +229,7 @@ package body Sparrow.Http.Static is
          end;
       end;
    exception
-      when Ada.IO_Exceptions.Name_Error | Ada.IO_Exceptions.Use_Error | Ada.IO_Exceptions.End_Error =>
+      when OS.Use_Error =>
          Responses.Clear (Response);
          Responses.Fail (Response, Not_Found);   --  removed or unreadable between the checks and the read
    end Serve_File;
@@ -262,20 +238,19 @@ package body Sparrow.Http.Static is
    -- Folder --
    ------------
 
-   package body Routes is
+   type Folder_Route is record
+      Root    : Sparrow.Buffers.Ptr_Str;
+      Capture : Sparrow.Buffers.Ptr_Str;
+      Max_Age : Natural := 0;
+   end record;
 
-      overriding procedure Handle
-        (This : Folder_Route; Request : Requests.Request; Response : in out Responses.Response)
-      is begin
-         Serve_File (Request, Response, This.Root.all, Requests.Parameter (Request, This.Capture.all), This.Max_Age);
-      end Handle;
+   procedure Answer (This : Folder_Route; Request : Requests.Request; Response : in out Responses.Response) is begin
+      Serve_File (Request, Response, This.Root.all, Requests.Parameter (Request, This.Capture.all), This.Max_Age);
+   end Answer;
 
-      function Make (Root : Str; Capture : Str; Max_Age : Natural) return Folder_Route is
-        ((Root => new Str'(Root), Capture => new Str'(Capture), Max_Age => Max_Age));
+   package Folder_Routes is new Routers.Object_Routes (Folder_Route, Answer);
 
-   end Routes;
-
-   function Folder (Root : Str; Capture : Str := "file"; Max_Age : Natural := 0) return Routes.Folder_Route
-   is (Routes.Make (Root, Capture, Max_Age));
+   function Folder (Root : Str; Capture : Str := "file"; Max_Age : Natural := 0) return Routers.Route_Handler is
+     (Folder_Routes.Route ((Root => new Str'(Root), Capture => new Str'(Capture), Max_Age => Max_Age)));
 
 end Sparrow.Http.Static;

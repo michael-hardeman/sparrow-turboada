@@ -1,0 +1,78 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Health%b sparrow-http-health.adb 67763A7E PK @8:14
+FS 20
+SF sparrow__http__health__live_s2983952399 R2
+SF sparrow__http__health__metrics_s2983952399 R2
+SF sparrow__http__health__readiness_s3446846232 R2
+SF sparrow__http__health__add_s4207052497 R2
+SF sparrow__http__health__answer_readiness_s3868996537 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Unchecked_Conversion%s unchecked_conversion.ads unchecked_conversion.ali @1:6
+W System%s system.ads system.ali @2:6
+W Sparrow.Http.Responses%s sparrow-http-responses.ads sparrow-http-responses.ali @3:18
+W Sparrow.Http.Servers%s sparrow-http-servers.ads sparrow-http-servers.ali @4:18
+W Sparrow.Metrics%s sparrow-metrics.ads sparrow-metrics.ali @5:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @7:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Random
+EL Sparrow.Deflate
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.Gzip
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.Json
+EL Sparrow.Metrics
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Frames
+EL Sparrow.Http.Hpack_Tables
+EL Sparrow.Http.Hpack
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Http_2
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Compression.Pool
+EL Sparrow.Http.Compression
+EL Sparrow.Http.Route_Patterns
+EL Sparrow.Http.Routers
+EL Sparrow.Http.Spans
+EL Sparrow.Http.Log
+EL Sparrow.IO.Events
+EL Sparrow.Http.Delivery
+EL Sparrow.IO.Process
+EL Sparrow.IO.Sockets
+EL Sparrow.Logs
+EL Sparrow.Tls
+EL Sparrow.Http.Servers
+EL Sparrow.Http.Health
+
+D sparrow-http-health.adb 00000000 67763A7E
+D unchecked_conversion.ads 00000000 00000000
+D system.ads 00000000 00000000
+D sparrow-http-responses.ads 00000000 00000000
+D sparrow-http-servers.ads 00000000 00000000
+D sparrow-metrics.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

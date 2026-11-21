@@ -1,0 +1,38 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Buffers%b sparrow-buffers.adb E3004E4E PK @5:14
+FS 8
+SF sparrow__buffers__free_s2370060905 R2
+SF sparrow__buffers__allocate_s2906297748 R2
+SF sparrow__buffers__clear_s2642611327 R2
+SF sparrow__buffers__reserve_s2906297748 R2
+SF sparrow__buffers__extend_s2906297748 R2
+SF sparrow__buffers__truncate_s2906297748 R2
+SF sparrow__buffers__consume_s2906297748 R2
+SF sparrow__buffers__append_s3228682939 R2
+SF sparrow__buffers__append_text_s3049062459 R2
+SF sparrow__buffers__append_integer_s3022890010 R2
+SF sparrow__buffers__append_big_endian_s4261311799 R2
+SF sparrow__buffers__overwrite_big_endian_s3486034610 R2
+SF sparrow__buffers__grow_s2906297748 R2
+SF sparrow__buffers__byte_s4106174598 R2
+SF sparrow__buffers__append_exactly_s3228682939 R2
+W Unchecked_Deallocation%s unchecked_deallocation.ads unchecked_deallocation.ali @1:6
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @2:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @4:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+
+D sparrow-buffers.adb 00000000 E3004E4E
+D unchecked_deallocation.ads 00000000 00000000
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

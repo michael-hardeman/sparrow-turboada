@@ -15,9 +15,9 @@ package Sparrow.Base64 is
    --  impossible length, or when Data is too short.
    procedure Decode
      (Text  : Str;
-      Data  : out Str;
-      Last  : out Natural;
-      Valid : out Boolean;
+      Data  : in out Str;
+      Last  : in out Natural;
+      Valid : in out Boolean;
       Using : Alphabet := Standard);
 
 end Sparrow.Base64;

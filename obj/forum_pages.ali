@@ -1,0 +1,148 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Forum_Pages%b forum_pages.adb B8C06385 PK @22:14
+FS 4640
+SF forum_pages__load_views_s2428157781 R2
+SF forum_pages__style_folder_s3376723893 R2
+SF forum_pages__open_connection_s2335419486 R2
+SF forum_pages__close_connection_s2335419486 R2
+SF forum_pages__home_s2983952399 R2
+SF forum_pages__show_board_s2983952399 R2
+SF forum_pages__show_thread_s2983952399 R2
+SF forum_pages__members_s2983952399 R2
+SF forum_pages__new_thread_s2983952399 R2
+SF forum_pages__reply_s2983952399 R2
+SF forum_pages__register_form_s2983952399 R2
+SF forum_pages__register_s2983952399 R2
+SF forum_pages__login_form_s2983952399 R2
+SF forum_pages__login_s2983952399 R2
+SF forum_pages__logout_s2983952399 R2
+SF forum_pages__events_s2983952399 R2
+SF forum_pages__worker_database_s3200528529 R2
+SF forum_pages__session_secret_s3376723893 R2
+SF forum_pages__visitor_store_s4046849558 R2
+SF forum_pages__simple_name_s2511072277 R2
+SF forum_pages__rank_of_s2511072277 R2
+SF forum_pages__page_holding_s2511072277 R2
+SF forum_pages__logged_in_s3407082506 R2
+SF forum_pages__user_id_s4071087634 R2
+SF forum_pages__trimmed_s2479921647 R2
+SF forum_pages__query_number_s3669640394 R2
+SF forum_pages__count_of_s2359119987 R2
+SF forum_pages__paged_s2168400018 R2
+SF forum_pages__render_page_s3206373324 R2
+SF forum_pages__redirect_with_s3030765679 R2
+SF forum_pages__form_is_ours_s4213283068 R2
+SF forum_pages__thread_page_s2270447715 R2
+SF forum_pages__account_page_s3605371027 R2
+SF forum_pages__log_in_s3240286260 R2
+SF forum_pages__valid_name_s3206959734 R2
+SF forum_pages__new_hash_s2511072277 R2
+SD Forum_BBCode
+SD Sparrow
+SV Forum_BBCode forum_bbcode__to_html_s2479921647 R2
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Forum_BBCode%s forum_bbcode.ads forum_bbcode.ali @1:6
+W Sparrow.Crypto.Passwords%s sparrow-crypto-passwords.ads sparrow-crypto-passwords.ali @2:20
+W Sparrow.Crypto.Random%s sparrow-crypto-random.ads sparrow-crypto-random.ali @3:20
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @4:13
+W Sparrow.Http.Event_Streams%s sparrow-http-event_streams.ads sparrow-http-event_streams.ali @5:18
+W Sparrow.Http.Log%s sparrow-http-log.ads sparrow-http-log.ali @6:18
+W Sparrow.Http.Requests%s sparrow-http-requests.ads sparrow-http-requests.ali @7:18
+W Sparrow.Http.Responses%s sparrow-http-responses.ads sparrow-http-responses.ali @8:18
+W Sparrow.Http.Sessions%s sparrow-http-sessions.ads sparrow-http-sessions.ali @9:18
+W Sparrow.Http.Streams%s sparrow-http-streams.ads sparrow-http-streams.ali @10:18
+W Sparrow.IO.Process%s sparrow-io-process.ads sparrow-io-process.ali @11:16
+W Sparrow.Logs%s sparrow-logs.ads sparrow-logs.ali @12:13
+W Sparrow.Sqlite%s sparrow-sqlite.ads sparrow-sqlite.ali @13:13
+W Sparrow.Sqlite.Migrations%s sparrow-sqlite-migrations.ads sparrow-sqlite-migrations.ali @14:20
+W Sparrow.Sqlite.Per_Worker%s sparrow-sqlite-per_worker.ads sparrow-sqlite-per_worker.ali @15:20
+W Sparrow.Templates%s sparrow-templates.ads sparrow-templates.ali @16:13
+W Sparrow.Templates.Bindings%s sparrow-templates-bindings.ads sparrow-templates-bindings.ali @17:23
+W Sparrow.Valkey.Sessions%s sparrow-valkey-sessions.ads sparrow-valkey-sessions.ali @18:20
+W Sparrow%s sparrow.ads sparrow.ali @20:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @21:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Forum_BBCode
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Ciphers
+EL Sparrow.Crypto.Key_Derivation
+EL Sparrow.Crypto.Random
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.Crypto.Passwords
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.Json
+EL Sparrow.Metrics
+EL Sparrow.Migrations
+EL Sparrow.OS
+EL Sparrow.Stores
+EL Sparrow.Templates
+EL Sparrow.Templates.Bindings
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Route_Patterns
+EL Sparrow.Http.Routers
+EL Sparrow.Http.Session_Envelope
+EL Sparrow.Http.Spans
+EL Sparrow.Http.Log
+EL Sparrow.Http.Event_Streams
+EL Sparrow.IO.Events
+EL Sparrow.Http.Delivery
+EL Sparrow.Http.Streams
+EL Sparrow.IO.Process
+EL Sparrow.Http.Sessions
+EL Sparrow.IO.Sockets
+EL Sparrow.Logs
+EL Sparrow.Sqlite
+EL Sparrow.Sqlite.Migrations
+EL Sparrow.Tls
+EL Sparrow.Valkey_Protocol
+EL Sparrow.Valkey
+EL Sparrow.Valkey.Pools
+EL Sparrow.Valkey.Sessions
+EL Forum_Pages
+
+D forum_pages.adb 00000000 B8C06385
+D forum_bbcode.ads 00000000 00000000
+D sparrow-crypto-passwords.ads 00000000 00000000
+D sparrow-crypto-random.ads 00000000 00000000
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-http-event_streams.ads 00000000 00000000
+D sparrow-http-log.ads 00000000 00000000
+D sparrow-http-requests.ads 00000000 00000000
+D sparrow-http-responses.ads 00000000 00000000
+D sparrow-http-sessions.ads 00000000 00000000
+D sparrow-http-streams.ads 00000000 00000000
+D sparrow-io-process.ads 00000000 00000000
+D sparrow-logs.ads 00000000 00000000
+D sparrow-sqlite.ads 00000000 00000000
+D sparrow-sqlite-migrations.ads 00000000 00000000
+D sparrow-sqlite-per_worker.ads 00000000 00000000
+D sparrow-templates.ads 00000000 00000000
+D sparrow-templates-bindings.ads 00000000 00000000
+D sparrow-valkey-sessions.ads 00000000 00000000
+D sparrow.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

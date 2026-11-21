@@ -34,7 +34,7 @@ package Sparrow.Buffers is
 
    function Capacity (This : Buffer) return Natural is (if This.Data = null then 0 else This.Data'Last);
 
-   function Content (This : Buffer) return Str is (if This.Data = null then "" else This.Data (1 .. This.Length));
+   function Content (This : Buffer) return Str is (if This.Data = null then "" else Str'(This.Data (1 .. This.Length)));
 
    procedure Allocate (Into : in out Buffer; Capacity : Positive);
 

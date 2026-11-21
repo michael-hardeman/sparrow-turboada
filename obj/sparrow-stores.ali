@@ -1,0 +1,21 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Stores%b sparrow-stores.adb 5F1AEC5D PK @1:14
+FS 0
+SF sparrow__stores__read_s3998307579 R2
+SF sparrow__stores__write_s4000744448 R2
+SF sparrow__stores__delete_s3737289333 R2
+SF sparrow__stores__delete_user_s3737289333 R2
+SF sparrow__stores__take_s3819917755 R2
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Stores
+
+D sparrow-stores.adb 00000000 5F1AEC5D

@@ -1,0 +1,24 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Frames%b sparrow-http-frames.adb 2A239574 PK @4:14
+FS 1
+SF sparrow__http__frames__read_head_s2190695975 R2
+SF sparrow__http__frames__unmasked_s2636778092 R2
+W Interfaces%s interfaces.ads interfaces.ali @1:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @3:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Frames
+
+D sparrow-http-frames.adb 00000000 2A239574
+D interfaces.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

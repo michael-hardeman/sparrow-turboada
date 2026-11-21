@@ -1,13 +1,8 @@
 --  WebSockets (RFC 6455): a route that upgrades its connection, then messages both ways until either side
 --  closes. The server does the framing, answers pings, pings quiet clients and closes the silent ones.
 --
---     type Chat_Room is new Websockets.Endpoint with null record;
---     overriding procedure On_Open (This : Chat_Room; Socket : Connection_Id; Request : Http_Request);
---     overriding procedure On_Message
---       (This : Chat_Room; Socket : Connection_Id; Message : String; Binary : Boolean; Context : Handler_Context);
---     overriding procedure On_Close (This : Chat_Room; Socket : Connection_Id);
---     ...
---     Routers.Add (Routes, Get, "/chat", Websockets.Serve (new Chat_Room));
+--     Routers.Add (Routes, Get, "/chat", Websockets.Serve (new Websockets.Endpoint'(State => Room'Address,
+--                                                                    On_Message => Chat'Access, others => <>)));
 --
 --  Send with Sparrow.Http.Streams: Send (text), Send_Bytes (binary), Close, and Groups for broadcasting.
 --
@@ -21,31 +16,34 @@
 --  connect; Serve's Allowed_Origins lists others ("https://app.example https://admin.example"), or "*" for any.
 --  Clients that send no Origin (not browsers) are let in.
 with Sparrow.Buffers;
+with System;
 with Sparrow.Http.Routers; use Sparrow.Http.Routers;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Websockets is
 
-   --  What an application does with its sockets. One object serves every socket of its route.
-   type Endpoint is abstract tagged limited null record;
+   --  What an application does with its sockets. One endpoint serves every socket of its route; each action is
+   --  called with the endpoint's State, and On_Open and On_Close may be null.
+   type Message_Action is access procedure
+     (State : System.Address; Socket : Connection_Id; Message : Str; Binary : Boolean; Context : Handler_Context);
+   type Open_Action is access procedure (State : System.Address; Socket : Connection_Id; Request : Http_Request);
+   type Close_Action is access procedure (State : System.Address; Socket : Connection_Id);
 
-   procedure On_Message
-     (This : Endpoint; Socket : Connection_Id; Message : Str; Binary : Boolean; Context : Handler_Context)
-   is abstract;
-   procedure On_Open (This : Endpoint; Socket : Connection_Id; Request : Http_Request) is null;
-   procedure On_Close (This : Endpoint; Socket : Connection_Id) is null;
+   type Endpoint is record
+      State      : System.Address := System.Null_Address;
+      On_Message : Message_Action;
+      On_Open    : Open_Action  := null;
+      On_Close   : Close_Action := null;
+   end record;
 
-   type Endpoint_Access is access Endpoint'Class;
+   type Endpoint_Access is access all Endpoint;
 
    --  The route that upgrades its connection (or answers 400, 403, 426), then calls On_Open: add it for GET.
-   type Upgrade is new Route_Handler with private;
-   overriding procedure Handle (This : Upgrade; Request : Http_Request; Response : in out Http_Response);
-
    function Serve
      (Handlers        : not null Endpoint_Access;
       Run             : Placement := On_Worker;
       Max_Message     : Positive := 1_048_576;
-      Allowed_Origins : Str := "") return Upgrade;
+      Allowed_Origins : Str := "") return Route_Handler;
 
    --  Sec-WebSocket-Accept for a client's Sec-WebSocket-Key.
    function Accept_Key (Key : Str) return Str;
@@ -55,7 +53,7 @@ package Sparrow.Http.Websockets is
 
 private
 
-   type Upgrade is new Route_Handler with record
+   type Upgrade is record
       Handlers        : Endpoint_Access;
       Number          : Positive := 1;                 --  its place among Sparrow.Http.Delivery's endpoints
       Allowed_Origins : Sparrow.Buffers.Ptr_Str;

@@ -60,28 +60,30 @@ package body Sparrow.Http.Cors is
       end if;
    end Apply;
 
-   function Preflight (This : Policy'Class) return Preflight_Route is ((Rules => Policy (This)));
-
-   overriding procedure Handle (This : Preflight_Route; Request : Http_Request; Response : in out Http_Response) is
+   procedure Answer_Preflight (Rules : Policy; Request : Http_Request; Response : in out Http_Response) is
    begin
       Responses.Clear (Response);
       Response.Status := No_Content;
-      Apply (This.Rules, Request, Response);
-      if Listed (Requests.Header (Request, "Origin"), This.Rules.Origins.all) then
-         Responses.Set_Header (Response, "Access-Control-Allow-Methods", This.Rules.Methods.all);
-         Responses.Set_Header (Response, "Access-Control-Allow-Headers", This.Rules.Headers.all);
-         Responses.Set_Header (Response, "Access-Control-Max-Age",
-                               Encoding.Decimal_Image (Long (This.Rules.Max_Age)));
+      Apply (Rules, Request, Response);
+      if Listed (Requests.Header (Request, "Origin"), Rules.Origins.all) then
+         Responses.Set_Header (Response, "Access-Control-Allow-Methods", Rules.Methods.all);
+         Responses.Set_Header (Response, "Access-Control-Allow-Headers", Rules.Headers.all);
+         Responses.Set_Header (Response, "Access-Control-Max-Age", Encoding.Decimal_Image (Long (Rules.Max_Age)));
       end if;
-   end Handle;
+   end Answer_Preflight;
 
-   function Share (This : Policy'Class; Action : not null Handler) return Shared_Route is
-     ((Rules => Policy (This), Action => Action));
-
-   overriding procedure Handle (This : Shared_Route; Request : Http_Request; Response : in out Http_Response) is
+   procedure Answer_Shared (This : Shared_Route; Request : Http_Request; Response : in out Http_Response) is
    begin
       This.Action (Request, Response);
       Apply (This.Rules, Request, Response);
-   end Handle;
+   end Answer_Shared;
+
+   package Preflight_Routes is new Object_Routes (Policy, Answer_Preflight);
+   package Shared_Routes    is new Object_Routes (Shared_Route, Answer_Shared);
+
+   function Preflight (This : Policy) return Route_Handler is (Preflight_Routes.Route (This));
+
+   function Share (This : Policy; Action : not null Handler) return Route_Handler is
+     (Shared_Routes.Route ((Rules => This, Action => Action)));
 
 end Sparrow.Http.Cors;

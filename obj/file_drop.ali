@@ -1,0 +1,110 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U File_Drop%b file_drop.adb 9EC0F08A SU @25:1
+FS 8
+SF _ada_file_drop R2
+SD Drop_Api
+SD Example_Tls
+SD Sparrow
+SV Drop_Api drop_api__use_folder_s2428157781 R2
+SV Drop_Api drop_api__use_bucket_s2428157781 R2
+SV Drop_Api drop_api__uses_bucket_s2215151940 R1
+SV Drop_Api drop_api__list_s2983952399 R2
+SV Drop_Api drop_api__upload_s2983952399 R2
+SV Drop_Api drop_api__presign_s2983952399 R2
+SV Drop_Api drop_api__uploaded_s2983952399 R2
+SV Drop_Api drop_api__remove_s2983952399 R2
+SV Drop_Api drop_api__events_s2983952399 R2
+SV Drop_Api drop_api__download_s2983952399 R2
+SV Example_Tls example_tls__security_s3888532455 R2
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Drop_Api%s drop_api.ads drop_api.ali @15:6
+W Example_Tls%s example_tls.ads example_tls.ali @16:6
+W Sparrow.Http%s sparrow-http.ads sparrow-http.ali @17:13
+W Sparrow.Http.Routers%s sparrow-http-routers.ads sparrow-http-routers.ali @18:18
+W Sparrow.Http.Servers%s sparrow-http-servers.ads sparrow-http-servers.ali @19:18
+W Sparrow.Http.Static%s sparrow-http-static.ads sparrow-http-static.ali @20:18
+W Sparrow.IO.Process%s sparrow-io-process.ads sparrow-io-process.ali @21:16
+W Sparrow%s sparrow.ads sparrow.ali @23:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @24:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Text_IO
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Hashes
+EL Sparrow.Crypto.Macs
+EL Sparrow.Crypto.Random
+EL Sparrow.Deflate
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.Client_Wire
+EL Sparrow.Gzip
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.Json
+EL Sparrow.Json.Writers
+EL Sparrow.Json.Builders
+EL Sparrow.Metrics
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Frames
+EL Sparrow.Http.Hpack_Tables
+EL Sparrow.Http.Hpack
+EL Sparrow.Http.Multipart_Scanning
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Http_2
+EL Sparrow.Http.Ranges
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Multipart
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Compression.Pool
+EL Sparrow.Http.Compression
+EL Sparrow.Http.Route_Patterns
+EL Sparrow.Http.Routers
+EL Sparrow.Http.Event_Streams
+EL Drop_Api
+EL Sparrow.Http.Spans
+EL Sparrow.Http.Log
+EL Sparrow.Http.Static
+EL Sparrow.IO.Events
+EL Sparrow.Http.Delivery
+EL Sparrow.Http.Bodies
+EL Sparrow.Http.Streams
+EL Sparrow.IO.Process
+EL Sparrow.IO.Sockets
+EL Sparrow.Logs
+EL Sparrow.S3.Signatures
+EL Sparrow.S3
+EL Sparrow.Tls
+EL Example_Tls
+EL Sparrow.Client
+EL Sparrow.Http.Servers
+
+D file_drop.adb 00000000 9EC0F08A
+D drop_api.ads 00000000 00000000
+D example_tls.ads 00000000 00000000
+D sparrow-http.ads 00000000 00000000
+D sparrow-http-routers.ads 00000000 00000000
+D sparrow-http-servers.ads 00000000 00000000
+D sparrow-http-static.ads 00000000 00000000
+D sparrow-io-process.ads 00000000 00000000
+D sparrow.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

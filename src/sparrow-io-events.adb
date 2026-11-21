@@ -1,10 +1,12 @@
 with Interfaces; use Interfaces;
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with Sparrow.IO.Posix; use Sparrow.IO.Posix;
 with System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.IO.Events is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
    --  epoll keeps the watch list itself.
    type Watch_List is null record;
@@ -50,7 +52,7 @@ package body Sparrow.IO.Events is
    -- Open --
    ----------
 
-   procedure Open (This : in out Poller; Failure : out Error) is
+   procedure Open (This : in out Poller; Failure : in out Error) is
       Handle : constant int := C_Epoll_Create1 (EPOLL_CLOEXEC);
    begin
       if Handle < 0 then
@@ -114,7 +116,7 @@ package body Sparrow.IO.Events is
    -- Wait --
    ----------
 
-   procedure Wait (This : in out Poller; Into : in out Event_Array; Timeout : Milliseconds; Count : out Natural) is
+   procedure Wait (This : in out Poller; Into : in out Event_Array; Timeout : Milliseconds; Count : in out Natural) is
       Raw  : aliased Word_Array (0 .. Into'Length * Stride - 1);
       Wait_For : constant int :=
         (if Timeout < 0 then -1 else int (Milliseconds'Min (Timeout, Milliseconds (int'Last))));
@@ -138,7 +140,7 @@ package body Sparrow.IO.Events is
    -- Open --
    ----------
 
-   procedure Open (This : in out Waker; Failure : out Error) is
+   procedure Open (This : in out Waker; Failure : in out Error) is
       Handle : constant int := C_Eventfd (0, EFD_NONBLOCK + EFD_CLOEXEC);
    begin
       if Handle < 0 then

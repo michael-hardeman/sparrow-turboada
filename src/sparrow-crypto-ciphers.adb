@@ -1,9 +1,11 @@
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Crypto.Ciphers is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
    function EVP_aes_256_gcm return Address with Import, Convention => C, External_Name => "EVP_aes_256_gcm";
    function EVP_chacha20_poly1305 return Address
@@ -83,9 +85,9 @@ package body Sparrow.Crypto.Ciphers is
       Key        : Key_Bytes;
       Nonce      : Nonce_Bytes;
       Sealed     : Str;
-      Plain      : out Str;
-      Last       : out Natural;
-      Valid      : out Boolean;
+      Plain      : in out Str;
+      Last       : in out Natural;
+      Valid      : in out Boolean;
       Associated : Str := "")
    is
       Context : Address;

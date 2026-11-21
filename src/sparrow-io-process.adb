@@ -1,6 +1,6 @@
-with Ada.Unchecked_Conversion;
+with Unchecked_Conversion;
 with Interfaces; use Interfaces;
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with Sparrow.IO.Platform; use Sparrow.IO.Platform;
 with Sparrow.IO.Posix; use Sparrow.IO.Posix;
 with Sparrow.OS;
@@ -8,6 +8,8 @@ with System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.IO.Process is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
    type Time_Spec is record
       Seconds     : long;
@@ -28,7 +30,7 @@ package body Sparrow.IO.Process is
    SIG_IGN : constant := 1;
 
    type Address_Word is mod 2 ** 64;
-   function To_Address is new Ada.Unchecked_Conversion (Address_Word, System.Address);
+   function To_Address is new Unchecked_Conversion (Address_Word, System.Address);
 
    function Read (Clock : int) return Time_Spec is
       Time : aliased Time_Spec := (0, 0);
@@ -43,13 +45,13 @@ package body Sparrow.IO.Process is
    -- Read_Clock --
    ----------------
 
-   procedure Read_Clock (Now : out Unix_Seconds) is
+   procedure Read_Clock (Now : in out Unix_Seconds) is
       Time : constant Time_Spec := Read (CLOCK_REALTIME_FAST);
    begin
       Now := Unix_Seconds'Max (0, Unix_Seconds'Min (10 ** 15, Unix_Seconds (Time.Seconds)));
    end Read_Clock;
 
-   procedure Read_Clock (Now : out Unix_Microseconds) is
+   procedure Read_Clock (Now : in out Unix_Microseconds) is
       Time : constant Time_Spec := Read (CLOCK_REALTIME_FAST);
    begin
       Now := Unix_Microseconds'Max
@@ -61,7 +63,7 @@ package body Sparrow.IO.Process is
    -- Read_Monotonic --
    --------------------
 
-   procedure Read_Monotonic (Now : out Milliseconds) is
+   procedure Read_Monotonic (Now : in out Milliseconds) is
       Time : constant Time_Spec := Read (CLOCK_MONOTONIC_FAST);
    begin
       Now := Milliseconds'Max
@@ -111,7 +113,7 @@ package body Sparrow.IO.Process is
    -- Prepare_Networking --
    ------------------------
 
-   procedure Prepare_Networking (Ready : out Boolean) is
+   procedure Prepare_Networking (Ready : in out Boolean) is
       Previous : System.Address;
    begin
       Previous := C_Signal (SIGPIPE, To_Address (SIG_IGN));
@@ -122,7 +124,7 @@ package body Sparrow.IO.Process is
    -- Raise_Descriptor_Limit --
    ----------------------------
 
-   procedure Raise_Descriptor_Limit (Limit : out Natural) is
+   procedure Raise_Descriptor_Limit (Limit : in out Natural) is
       Now : aliased Resource_Limit;
    begin
       Limit := 1024;

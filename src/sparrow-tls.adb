@@ -1,9 +1,11 @@
 --  Sparrow.Tls over OpenSSL 3 (or LibreSSL): libssl and libcrypto, through the handful of calls below.
 with Interfaces; use Interfaces;
 with System;
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Tls is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
 
    SSL_FILETYPE_PEM               : constant := 1;
@@ -34,19 +36,34 @@ package body Sparrow.Tls is
       with Import, Convention => C, External_Name => "SSL_CTX_ctrl";
    function SSL_CTX_Set_Options (Context : System.Address; Options : Unsigned_64) return Unsigned_64
       with Import, Convention => C, External_Name => "SSL_CTX_set_options";
-   function SSL_CTX_Use_Certificate_Chain_File (Context : System.Address; File : Str) return int
+   --  The raw imports take addresses: this compiler passes an array's bounds too to a C import.
+   function SSL_CTX_Use_Certificate_Chain_File_Raw (Context : System.Address; File : System.Address) return int
       with Import, Convention => C, External_Name => "SSL_CTX_use_certificate_chain_file";
-   function SSL_CTX_Use_Private_Key_File (Context : System.Address; File : Str; Kind : int) return int
+   function SSL_CTX_Use_Certificate_Chain_File (Context : System.Address; File : Str) return int is
+      File_Bytes : aliased constant Str := File;
+   begin
+      return SSL_CTX_Use_Certificate_Chain_File_Raw (Context, File_Bytes'Address);
+   end SSL_CTX_Use_Certificate_Chain_File;
+   function SSL_CTX_Use_Private_Key_File_Raw (Context : System.Address; File : System.Address; Kind : int) return int
       with Import, Convention => C, External_Name => "SSL_CTX_use_PrivateKey_file";
+   function SSL_CTX_Use_Private_Key_File (Context : System.Address; File : Str; Kind : int) return int is
+      File_Bytes : aliased constant Str := File;
+   begin
+      return SSL_CTX_Use_Private_Key_File_Raw (Context, File_Bytes'Address, Kind);
+   end SSL_CTX_Use_Private_Key_File;
    function SSL_CTX_Check_Private_Key (Context : System.Address) return int
       with Import, Convention => C, External_Name => "SSL_CTX_check_private_key";
    procedure SSL_CTX_Set_Verify (Context : System.Address; Mode : int; Callback : System.Address)
       with Import, Convention => C, External_Name => "SSL_CTX_set_verify";
    function SSL_CTX_Set_Default_Verify_Paths (Context : System.Address) return int
       with Import, Convention => C, External_Name => "SSL_CTX_set_default_verify_paths";
-   function SSL_CTX_Load_Verify_Locations (Context : System.Address; File : Str; Path : System.Address)
-                                           return int
+   function SSL_CTX_Load_Verify_Locations_Raw (Context : System.Address; File : System.Address; Path : System.Address) return int
       with Import, Convention => C, External_Name => "SSL_CTX_load_verify_locations";
+   function SSL_CTX_Load_Verify_Locations (Context : System.Address; File : Str; Path : System.Address) return int is
+      File_Bytes : aliased constant Str := File;
+   begin
+      return SSL_CTX_Load_Verify_Locations_Raw (Context, File_Bytes'Address, Path);
+   end SSL_CTX_Load_Verify_Locations;
 
    function SSL_New (Context : System.Address) return System.Address
       with Import, Convention => C, External_Name => "SSL_new";
@@ -60,8 +77,13 @@ package body Sparrow.Tls is
       with Import, Convention => C, External_Name => "SSL_set_connect_state";
    function SSL_Ctrl (Session : System.Address; Command : int; Number : long; Pointer : System.Address) return long
       with Import, Convention => C, External_Name => "SSL_ctrl";
-   function SSL_Set1_Host (Session : System.Address; Name : Str) return int
+   function SSL_Set1_Host_Raw (Session : System.Address; Name : System.Address) return int
       with Import, Convention => C, External_Name => "SSL_set1_host";
+   function SSL_Set1_Host (Session : System.Address; Name : Str) return int is
+      Name_Bytes : aliased constant Str := Name;
+   begin
+      return SSL_Set1_Host_Raw (Session, Name_Bytes'Address);
+   end SSL_Set1_Host;
    function SSL_Do_Handshake (Session : System.Address) return int
       with Import, Convention => C, External_Name => "SSL_do_handshake";
    function SSL_Read (Session : System.Address; Into : System.Address; Count : int) return int
@@ -92,7 +114,7 @@ package body Sparrow.Tls is
      (File'Length in 1 .. 4096 and then (for all Symbol of File => Symbol /= Sparrow.NUL));
 
    --  Why the library's last call on this thread failed, behind What; its error queue is emptied.
-   procedure Describe (What : Str; Into : out Failure_Text; Length : out Natural) is
+   procedure Describe (What : Str; Into : in out Failure_Text; Length : in out Natural) is
       Code   : constant unsigned_long := ERR_Get_Error;
       Detail : aliased Str (1 .. 160) := (others => Sparrow.NUL);
    begin
@@ -172,7 +194,7 @@ package body Sparrow.Tls is
    procedure SSL_CTX_Set_Alpn_Select_Cb (Context : System.Address; Callback : Alpn_Callback; Argument : System.Address)
       with Import, Convention => C, External_Name => "SSL_CTX_set_alpn_select_cb";
 
-   procedure SSL_Get0_Alpn_Selected (Session : System.Address; Data : out System.Address; Length : out unsigned)
+   procedure SSL_Get0_Alpn_Selected (Session : System.Address; Data : in out System.Address; Length : in out unsigned)
       with Import, Convention => C, External_Name => "SSL_get0_alpn_selected";
 
    --  The first of the server's protocols the client offers; without one, the handshake goes on without ALPN.
@@ -357,7 +379,7 @@ package body Sparrow.Tls is
    end Start_Client;
 
    --  What a call that returned Returned (<= 0) means.
-   procedure Classify (This : in out Session; Returned : int; What : Str; Result : out Outcome) is
+   procedure Classify (This : in out Session; Returned : int; What : Str; Result : in out Outcome) is
       Code : constant int := SSL_Get_Error (This.Handle, Returned);
    begin
       case Code is
@@ -373,7 +395,7 @@ package body Sparrow.Tls is
       end if;
    end Classify;
 
-   procedure Inactive (This : in out Session; Result : out Outcome) is
+   procedure Inactive (This : in out Session; Result : in out Outcome) is
       Text : constant Str := "the TLS session was never started";
    begin
       This.Failure (1 .. Text'Length) := Text;
@@ -385,7 +407,7 @@ package body Sparrow.Tls is
    -- Handshake --
    ---------------
 
-   procedure Handshake (This : in out Session; Result : out Outcome) is
+   procedure Handshake (This : in out Session; Result : in out Outcome) is
       Returned : int;
    begin
       if This.Handle = System.Null_Address then
@@ -406,7 +428,7 @@ package body Sparrow.Tls is
    -- Receive --
    -------------
 
-   procedure Receive (This : in out Session; Into : in out Str; Count : out Natural; Result : out Outcome) is
+   procedure Receive (This : in out Session; Into : in out Str; Count : in out Natural; Result : in out Outcome) is
       Returned : int;
    begin
       Count := 0;
@@ -436,7 +458,7 @@ package body Sparrow.Tls is
    -- Send --
    ----------
 
-   procedure Send (This : in out Session; From : Str; Count : out Natural; Result : out Outcome) is
+   procedure Send (This : in out Session; From : Str; Count : in out Natural; Result : in out Outcome) is
       Returned : int;
    begin
       Count := 0;
@@ -459,7 +481,7 @@ package body Sparrow.Tls is
    -- Shut_Down --
    ---------------
 
-   procedure Shut_Down (This : in out Session; Result : out Outcome) is
+   procedure Shut_Down (This : in out Session; Result : in out Outcome) is
       Returned : int;
    begin
       if This.Handle = System.Null_Address then

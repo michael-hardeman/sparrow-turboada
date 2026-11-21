@@ -133,12 +133,12 @@ package body Sparrow.Times is
    -- Parse_Rfc3339 --
    -------------------
 
-   procedure Parse_Rfc3339 (Source : Str; Time : out Unix_Microseconds; Valid : out Boolean) is
+   procedure Parse_Rfc3339 (Source : Str; Time : in out Unix_Microseconds; Valid : in out Boolean) is
       Next : Integer := Source'First;
       Bad  : Boolean := False;
 
       --  Exactly Width digits at Next.
-      procedure Number (Width : Positive; Value : out Wide)
+      procedure Number (Width : Positive; Value : in out Wide)
       is begin
          Value := 0;
          for Count in 1 .. Width loop

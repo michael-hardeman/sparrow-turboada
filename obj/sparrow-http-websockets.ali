@@ -1,0 +1,70 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Websockets%b sparrow-http-websockets.adb EBD462EC PK @11:14
+FS 20
+SF sparrow__http__websockets__serve_s3577581200 R2
+SF sparrow__http__websockets__accept_key_s2511072277 R2
+SF sparrow__http__websockets__origin_allowed_s2526997186 R2
+SF sparrow__http__websockets__has_token_s3429916118 R2
+SF sparrow__http__websockets__forward_message_s3483960744 R2
+SF sparrow__http__websockets__forward_close_s3892176962 R2
+SF sparrow__http__websockets__answer_s2694309336 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Unchecked_Conversion%s unchecked_conversion.ads unchecked_conversion.ali @1:6
+W System%s system.ads system.ali @2:6
+W Sparrow.Base64%s sparrow-base64.ads sparrow-base64.ali @3:13
+W Sparrow.Crypto.Hashes%s sparrow-crypto-hashes.ads sparrow-crypto-hashes.ali @4:20
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @5:13
+W Sparrow.Http.Delivery%s sparrow-http-delivery.ads sparrow-http-delivery.ali @6:18
+W Sparrow.Http.Requests%s sparrow-http-requests.ads sparrow-http-requests.ali @7:18
+W Sparrow.Http.Responses%s sparrow-http-responses.ads sparrow-http-responses.ali @8:18
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @10:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Hashes
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.Json
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Route_Patterns
+EL Sparrow.Http.Routers
+EL Sparrow.IO.Events
+EL Sparrow.Http.Delivery
+EL Sparrow.Http.Websockets
+
+D sparrow-http-websockets.adb 00000000 EBD462EC
+D unchecked_conversion.ads 00000000 00000000
+D system.ads 00000000 00000000
+D sparrow-base64.ads 00000000 00000000
+D sparrow-crypto-hashes.ads 00000000 00000000
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-http-delivery.ads 00000000 00000000
+D sparrow-http-requests.ads 00000000 00000000
+D sparrow-http-responses.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

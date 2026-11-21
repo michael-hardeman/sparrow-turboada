@@ -1,0 +1,48 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Hpack_Tables%s sparrow-http-hpack_tables.ads 80B90F36 PK PT @4:1
+FS 0
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @3:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Hpack_Tables
+
+D sparrow-http-hpack_tables.ads 00000000 80B90F36
+D sparrow-strings.ads 00000000 00000000
+
+X C Static_Text:10 {ptr, ptr} @hpack_tables__static_text Str
+X T Static_Entry:20 ptr @hpack_tables__static_entry
+XR 16 8 4
+XC Name_First NATURAL i32 0 4
+XC Name_Last NATURAL i32 4 4
+XC Value_First NATURAL i32 8 4
+XC Value_Last NATURAL i32 12 4
+X C Static_Size:24 i32 @hpack_tables__static_size
+X T Static_Index:25 i8 @hpack_tables__static_index
+X C Static_Entries:27 ptr @hpack_tables__static_entries
+XA A 976 4 Static_Entry ptr 16 1
+XB Static_Index 1 61
+X S Code_Length:47 i32 @hpack_tables__code_length Positive
+X S Symbol:48 i32 @hpack_tables__symbol Natural
+X C End_Of_String:49 i32 @hpack_tables__end_of_string Symbol
+X C First_Code:51 ptr @hpack_tables__first_code
+XA A 104 4 NATURAL i32 4 1
+XB POSITIVE 5 30
+X C Code_Count:54 ptr @hpack_tables__code_count
+XA A 104 4 NATURAL i32 4 1
+XB POSITIVE 5 30
+X C First_Symbol:56 ptr @hpack_tables__first_symbol
+XA A 104 4 NATURAL i32 4 1
+XB POSITIVE 5 30
+X C By_Code:58 ptr @hpack_tables__by_code
+XA A 1028 4 NATURAL i32 4 1
+XB NATURAL 0 256

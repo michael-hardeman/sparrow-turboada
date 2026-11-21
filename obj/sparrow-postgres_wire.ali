@@ -1,0 +1,32 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Postgres_Wire%b sparrow-postgres_wire.adb 4BBA7D6C PK @4:14
+FS 8
+SF sparrow__postgres_wire__word_s4141967080 R2
+SF sparrow__postgres_wire__short_s2920819091 R2
+SF sparrow__postgres_wire__next_column_s2650395296 R2
+SF sparrow__postgres_wire__error_field_s3206232480 R2
+SF sparrow__postgres_wire__text_s2695507899 R2
+SF sparrow__postgres_wire__integer_value_s2901713690 R2
+SF sparrow__postgres_wire__boolean_value_s4225302770 R2
+SF sparrow__postgres_wire__float_value_s3709857337 R2
+SF sparrow__postgres_wire__element_count_s3548818068 R2
+SF sparrow__postgres_wire__element_s3381496700 R2
+SF sparrow__postgres_wire__byte_s4141967080 R2
+SF sparrow__postgres_wire__signed_word_s2547977187 R2
+W Unchecked_Conversion%s unchecked_conversion.ads unchecked_conversion.ali @1:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @3:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Postgres_Wire
+
+D sparrow-postgres_wire.adb 00000000 4BBA7D6C
+D unchecked_conversion.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

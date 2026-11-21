@@ -12,17 +12,17 @@ package Sparrow.Http.Session_Envelope is
    Token_Length : constant := 24;
 
    --  The largest index the reader accepts, leaving room to step past the end.
-   Max_Index : constant := Positive'Last - Token_Length - 2;
+   Max_Index : constant Positive := Positive'Last - Token_Length - 2;
 
    --  The issued time and the token; Next is where the fields start.
    procedure Read_Head
      (Text   : Str;
-      Issued : out Long;
-      Token  : out Span;
-      Next   : out Positive;
-      Valid  : out Boolean);
+      Issued : in out Long;
+      Token  : in out Span;
+      Next   : in out Positive;
+      Valid  : in out Boolean);
 
    --  The "length:bytes" field at Position, and Position past it.
-   procedure Read_Field (Text : Str; Position : in out Positive; Field : out Span; Valid : out Boolean);
+   procedure Read_Field (Text : Str; Position : in out Positive; Field : in out Span; Valid : in out Boolean);
 
 end Sparrow.Http.Session_Envelope;

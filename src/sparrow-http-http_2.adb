@@ -253,8 +253,8 @@ package body Sparrow.Http.Http_2 is
       Text      : Str;
       Fields    : Hpack.Field_Array;
       Count     : Natural;
-      Valid     : out Boolean;
-      Too_Large : out Boolean)
+      Valid     : in out Boolean;
+      Too_Large : in out Boolean)
    is
       Item          : Stream_Record renames This.Streams (Place);
       Method_First  : Positive := 1;
@@ -823,7 +823,7 @@ package body Sparrow.Http.Http_2 is
      (This   : in out Session;
       Input  : Str;
       Now    : Times.Milliseconds;
-      Used   : out Natural;
+      Used   : in out Natural;
       Output : in out Buffer)
    is
       Position : Natural := Input'First;
@@ -944,7 +944,7 @@ package body Sparrow.Http.Http_2 is
    function Going_Away (This : Session) return Boolean is (This.Going_Away);
    function Open_Streams (This : Session) return Natural is (This.Open_Count);
 
-   procedure Next_Event (This : in out Session; Item : out Event) is
+   procedure Next_Event (This : in out Session; Item : in out Event) is
    begin
       if This.Event_Count = 0 then
          Item := (others => <>);

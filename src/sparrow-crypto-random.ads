@@ -3,9 +3,9 @@
 with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Crypto.Random is
 
-   procedure Fill (Into : out Str);
+   procedure Fill (Into : in out Str);
 
    --  Count random bytes as Url_Safe Base64 without padding: a token safe in a URL, cookie or header.
-   procedure Token (Byte_Count : Positive; Into : out Str; Last : out Natural);
+   procedure Token (Byte_Count : Positive; Into : in out Str; Last : in out Natural);
 
 end Sparrow.Crypto.Random;

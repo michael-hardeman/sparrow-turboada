@@ -5,7 +5,7 @@ package body Sparrow.Valkey.Pools is
 
    protected body Lender is
 
-      entry Borrow (Index : out Positive) when Available > 0 is
+      entry Borrow (Index : in out Positive) when Available > 0 is
       begin
          for Candidate in Lent'Range loop
             if not Lent (Candidate) then
@@ -74,7 +74,7 @@ package body Sparrow.Valkey.Pools is
          end if;
       end loop;
       if Length (Refused) > 0 then
-         raise Command_Error with To_String (Refused);
+         raise Command_Error with To_String (To_Str (Refused));
       end if;
    end Read_Replies;
 

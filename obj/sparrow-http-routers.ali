@@ -1,0 +1,53 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Routers%b sparrow-http-routers.adb 7E2AB5D5 PK @7:14
+FS 28
+SF sparrow__http__routers__handle_s4241686456 R2
+SF sparrow__http__routers__add_s2938068683 R2
+SF sparrow__http__routers__set_fallback_s4262140548 R2
+SF sparrow__http__routers__find_s3136807877 R2
+SF sparrow__http__routers__route_count_s3933725122 R2
+SF sparrow__http__routers__has_streamed_body_s2305244708 R2
+SF sparrow__http__routers__pattern_s3390576884 R2
+SF sparrow__http__routers__verb_s2360999472 R2
+SF sparrow__http__routers__free_s3336129581 R2
+SF sparrow__http__routers__keep_s3752267852 R2
+SF sparrow__http__routers__check_pattern_s2428157781 R2
+SF sparrow__http__routers__capture_s3564347186 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Unchecked_Conversion%s unchecked_conversion.ads unchecked_conversion.ali @1:6
+W Unchecked_Deallocation%s unchecked_deallocation.ads unchecked_deallocation.ali @2:6
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @3:13
+W Sparrow.Http.Route_Patterns%s sparrow-http-route_patterns.ads sparrow-http-route_patterns.ali @4:18
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @6:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.Json
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Route_Patterns
+EL Sparrow.Http.Routers
+
+D sparrow-http-routers.adb 00000000 7E2AB5D5
+D unchecked_conversion.ads 00000000 00000000
+D unchecked_deallocation.ads 00000000 00000000
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-http-route_patterns.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

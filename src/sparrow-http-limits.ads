@@ -17,27 +17,19 @@ with Sparrow.Stores;
 
 with Sparrow.Strings; use Sparrow.Strings;
 with Ada.Containers.Indefinite_Hashed_Maps;
-with Ada.Real_Time;
 
 package Sparrow.Http.Limits is
 
    type Limit is private;
 
-   --  Where a limit's buckets live: see Sparrow.Stores, where the interface is declared so that a store
-   --  (sparrow_valkey's, say) need not depend on this crate.
+   --  Where a limit's buckets live: see Sparrow.Stores, where the store is declared so that a store
+   --  (Sparrow.Valkey's, say) need not depend on this unit.
    subtype Bucket_Store is Stores.Bucket_Store;
    subtype Bucket_Store_Access is Stores.Bucket_Store_Access;
 
    --  Buckets in this process's memory, at most Max_Keys of them: past it, buckets that have filled up are
    --  forgotten, then the least recently used.
-   type Memory_Buckets (Max_Keys : Positive) is limited new Bucket_Store with private;
-   overriding procedure Take
-     (This        : in out Memory_Buckets;
-      Key         : Str;
-      Rate        : Long_Float;
-      Burst       : Positive;
-      Allowed     : out Boolean;
-      Retry_After : out Natural);
+   function Memory_Buckets (Max_Keys : Positive) return Bucket_Store_Access;
 
    --  What a bucket is for: the request's text key ("" means no limit for this request).
    type Key_Function is access function (Request : Http_Request) return Str;
@@ -61,22 +53,20 @@ package Sparrow.Http.Limits is
 
    --  Take a token from Key's bucket. When it is empty, Allowed is False and Retry_After is the seconds until
    --  one is back.
-   procedure Take (This : Limit; Key : Str; Allowed : out Boolean; Retry_After : out Natural);
+   procedure Take (This : Limit; Key : Str; Allowed : in out Boolean; Retry_After : in out Natural);
 
    --  Take a token for Request; when there is none, answer 429 with Retry-After.
-   procedure Check (This : Limit; Request : Http_Request; Response : in out Http_Response; Allowed : out Boolean);
+   procedure Check (This : Limit; Request : Http_Request; Response : in out Http_Response; Allowed : in out Boolean);
 
    --  Check, then Action when allowed.
-   type Limited_Route is new Route_Handler with private;
-   overriding procedure Handle (This : Limited_Route; Request : Http_Request; Response : in out Http_Response);
-   function Wrap (This : Limit; Action : not null Handler) return Limited_Route;
-   function Wrap (This : Limit; Action : Route_Handler'Class) return Limited_Route;
+   function Wrap (This : Limit; Action : not null Handler) return Route_Handler;
+   function Wrap (This : Limit; Action : Route_Handler) return Route_Handler;
 
 private
 
    type Bucket is record
       Tokens  : Long_Float;
-      Updated : Ada.Real_Time.Time;
+      Updated : Duration;   --  OS.Monotonic
    end record;
 
    package Bucket_Maps is new Ada.Containers.Indefinite_Hashed_Maps
@@ -89,8 +79,8 @@ private
          Rate        : Long_Float;
          Burst       : Positive;
          Max_Keys    : Natural;
-         Allowed     : out Boolean;
-         Retry_After : out Natural);
+         Allowed     : in out Boolean;
+         Retry_After : in out Natural);
    private
       Buckets : Bucket_Maps.Map;
    end Shard;
@@ -98,7 +88,7 @@ private
    Shard_Count : constant := 16;
    type Shard_Array is array (0 .. Shard_Count - 1) of Shard;
 
-   type Memory_Buckets (Max_Keys : Positive) is limited new Bucket_Store with record
+   type Bucket_Shards (Max_Keys : Positive) is limited record
       Shards : Shard_Array;
    end record;
 
@@ -109,12 +99,9 @@ private
       Store : Bucket_Store_Access;
    end record;
 
-   type Route_Handler_Holder is access constant Route_Handler'Class;
-
-   type Limited_Route is new Route_Handler with record
-      Rule             : Limit;
-      Procedure_Action : Handler;               --  one of the two
-      Object_Action    : Route_Handler_Holder;
+   type Limited_Route is record
+      Rule   : Limit;
+      Action : Route_Handler;
    end record;
 
 end Sparrow.Http.Limits;

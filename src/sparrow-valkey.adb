@@ -141,8 +141,8 @@ package body Sparrow.Valkey is
    end Server_At;
 
    --  Close This and raise Connection_Error with Message.
-   procedure Fail (This : in out Connection); Message : Str) is
-      Name : constant Str := To_String (This.Name);
+   procedure Fail (This : in out Connection; Message : Str) is
+      Name : constant Str := To_Str (This.Name);
    begin
       Close (This);
       raise Connection_Error with To_String ("valkey " & Name & ": " & Message);
@@ -245,7 +245,7 @@ package body Sparrow.Valkey is
    -------------
 
    procedure Connect (This : in out Connection; Where : Server) is
-      Host      : constant Str := To_String (Where.Host);
+      Host      : constant Str := To_Str (Where.Host);
       Addresses : IO.Sockets.Address_List (1 .. 8);
       Found     : Natural;
       Failure   : IO.Error;
@@ -259,7 +259,7 @@ package body Sparrow.Valkey is
 
       IO.Sockets.Resolve_All (Host, Addresses, Found);
       if Found = 0 then
-         raise Connection_Error with "valkey " & To_String (This.Name) & ": the host name does not resolve";
+         raise Connection_Error with To_String ("valkey " & To_Str (This.Name) & ": the host name does not resolve");
       end if;
       for Address of Addresses (1 .. Found) loop   --  "localhost" may be ::1 and 127.0.0.1: the server on either
          IO.Sockets.Connect
@@ -268,12 +268,12 @@ package body Sparrow.Valkey is
          exit when This.Socket /= No_Descriptor;
       end loop;
       if This.Socket = No_Descriptor then
-         raise Connection_Error with "valkey " & To_String (This.Name) & ": " & Message (Failure);
+         raise Connection_Error with To_String ("valkey " & To_Str (This.Name) & ": " & Message (Failure));
       end if;
 
       This.Use_Tls := Where.Use_Tls;
       if Where.Use_Tls then
-         Tls.Open_Client (This.Context, Trust_File => To_String (Where.Trust_File));
+         Tls.Open_Client (This.Context, Trust_File => To_Str (Where.Trust_File));
          if not Tls.Is_Open (This.Context) then
             Fail (This, "TLS: " & Tls.Last_Failure (This.Context));
          end if;
@@ -293,9 +293,9 @@ package body Sparrow.Valkey is
       if Length (Where.Password) > 0 then
          Start (This, "AUTH");
          if Length (Where.User) > 0 then
-            Add (This, To_String (Where.User));
+            Add (This, To_Str (Where.User));
          end if;
-         Add (This, To_String (Where.Password));
+         Add (This, To_Str (Where.Password));
       end if;
       if Where.Database /= 0 then
          Start (This, "SELECT");
@@ -346,7 +346,7 @@ package body Sparrow.Valkey is
       This.Taken        := 0;
    end Close;
 
-   overriding procedure Finalize (This : in out Connection) is
+   procedure Finalize (This : in out Connection) is
    begin
       Close (This);
       Free (This.Output);
@@ -418,7 +418,7 @@ package body Sparrow.Valkey is
          Item => Item);
    end Reply_At;
 
-   procedure Read_Reply (This : in out Connection; Answer : out Reply) is
+   procedure Read_Reply (This : in out Connection; Answer : in out Reply) is
    begin
       Flush (This);
       --  The replies before are no longer needed: drop their bytes when that is cheap or they take much room.
@@ -471,7 +471,7 @@ package body Sparrow.Valkey is
    --  The everyday commands
 
    --  Read the reply to the one command just built, raising Command_Error for an Error reply.
-   procedure Run (This : in out Connection; Answer : out Reply) is
+   procedure Run (This : in out Connection; Answer : in out Reply) is
    begin
       Read_Reply (This, Answer);
       if Answer.Kind = Error then
@@ -480,7 +480,7 @@ package body Sparrow.Valkey is
    end Run;
 
    function Unexpected (This : Connection; Answer : Reply) return Str is
-     ("valkey " & To_String (This.Name) & ": an unexpected " & Reply_Kind'Image (Answer.Kind) & " reply");
+     ("valkey " & To_Str (This.Name) & ": an unexpected " & To_Str (Reply_Kind'Image (Answer.Kind)) & " reply");
 
    function Get (This : in out Connection; Key : Str; Default : Str := "") return Str is
       Answer : Reply;

@@ -10,11 +10,11 @@ package Sparrow.IO.Process is
    ---------------------------------------------------------------------------------------------------------------
    --  clocks (the cheapest the system has: a few milliseconds of resolution)
 
-   procedure Read_Clock (Now : out Unix_Seconds);
+   procedure Read_Clock (Now : in out Unix_Seconds);
 
-   procedure Read_Clock (Now : out Unix_Microseconds);
+   procedure Read_Clock (Now : in out Unix_Microseconds);
 
-   procedure Read_Monotonic (Now : out Milliseconds);
+   procedure Read_Monotonic (Now : in out Milliseconds);
 
    --  The calling thread sleeps.
    procedure Sleep (Time : Milliseconds);
@@ -36,11 +36,11 @@ package Sparrow.IO.Process is
    --  Start the system's networking where it needs starting (Winsock), and make a write to a closed socket
    --  an error value everywhere, never a signal. Every Sparrow program that opens a socket calls this first;
    --  calling it again does nothing.
-   procedure Prepare_Networking (Ready : out Boolean);
+   procedure Prepare_Networking (Ready : in out Boolean);
 
    --  The limit on open descriptors raised as far as the process is allowed; Limit is the limit now (where
    --  the system has no such limit, a large number).
-   procedure Raise_Descriptor_Limit (Limit : out Natural);
+   procedure Raise_Descriptor_Limit (Limit : in out Natural);
 
    ---------------------------------------------------------------------------------------------------------------
    --  the log, and the exit

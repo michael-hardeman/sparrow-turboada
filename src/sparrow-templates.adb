@@ -1,14 +1,21 @@
-with Ada.Directories;
-with Ada.Streams.Stream_IO;
-with Ada.Unchecked_Deallocation;
+with Unchecked_Conversion;
+with Sparrow.OS;
+with Unchecked_Deallocation;
 with Sparrow.Encoding;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Templates is
 
-   procedure Free is new Ada.Unchecked_Deallocation (Operation_List, Operation_List_Access);
-   procedure Free is new Ada.Unchecked_Deallocation (Template, Template_Access);
-   procedure Free is new Ada.Unchecked_Deallocation (Named_Template_List, Named_Template_List_Access);
+   type Library_View is access constant Library;
+   function To_View is new Unchecked_Conversion (System.Address, Library_View);
+
+   procedure Append_Value (This : Data_Source; Within : Scope; Name : Str_UTF8; To : in out Buffer) is begin
+      This.On_Append_Value (This.Context, Within, Name, To);
+   end Append_Value;
+
+   procedure Free is new Unchecked_Deallocation (Operation_List, Operation_List_Access);
+   procedure Free is new Unchecked_Deallocation (Template, Template_Access);
+   procedure Free is new Unchecked_Deallocation (Named_Template_List, Named_Template_List_Access);
 
    Max_Section_Depth : constant := 100;   --  sections nested in one template
    Max_Stack_Depth   : constant := 256;   --  scopes entered while rendering, partials included
@@ -35,7 +42,7 @@ package body Sparrow.Templates is
 
    function Is_Blank (Symbol : Char) return Boolean is (Symbol in ' ' | HT);
 
-   procedure Compile (This : in out Template; Source : Str; Valid : out Boolean) is
+   procedure Compile (This : in out Template; Source : Str; Valid : in out Boolean) is
       Open_Sections : array (1 .. Max_Section_Depth) of Positive;   --  their operations
       Open_Tags     : array (1 .. Max_Section_Depth) of Positive;   --  where their tags start
       Open_Total    : Natural := 0;
@@ -246,7 +253,7 @@ package body Sparrow.Templates is
    --  Resolve Source (First .. Last), a name, against the scopes Stack (1 .. Depth): its first part in the
    --  innermost scope that has it, every further part inside the object before it.
    function Resolve
-     (Data   : Data_Source'Class;
+     (Data   : Data_Source;
       Source : Str;
       First  : Positive;
       Last   : Natural;
@@ -261,7 +268,7 @@ package body Sparrow.Templates is
       Part     : Positive;
    begin
       if Source (First .. Last) = "." then
-         return (Kind => Data.Kind_Of (Stack (Depth), "."), Where => Stack (Depth), First => First, Last => Last);
+         return (Kind => Kind_Of (Data, Stack (Depth), "."), Where => Stack (Depth), First => First, Last => Last);
       end if;
 
       for Position in First .. Last loop
@@ -274,7 +281,7 @@ package body Sparrow.Templates is
       --  The first part, from the innermost scope outward.
       Result := (Kind => Absent, Where => Stack (Depth), First => First, Last => (if Dot = 0 then Last else Dot - 1));
       for Level in reverse 1 .. Depth loop
-         Result.Kind := Data.Kind_Of (Stack (Level), Name (Result.First, Result.Last));
+         Result.Kind := Kind_Of (Data, Stack (Level), Name (Result.First, Result.Last));
          if Result.Kind /= Absent then
             Result.Where := Stack (Level);
             exit;
@@ -287,14 +294,14 @@ package body Sparrow.Templates is
          if Result.Kind /= Object then
             return (others => <>);
          end if;
-         Result.Where := Data.Item (Result.Where, Name (Result.First, Result.Last), 1);
+         Result.Where := Item (Data, Result.Where, Name (Result.First, Result.Last), 1);
          Dot := Part;
          while Dot <= Last and then Source (Dot) /= '.' loop
             Dot := Dot + 1;
          end loop;
          Result.First := Part;
          Result.Last  := Dot - 1;
-         Result.Kind  := Data.Kind_Of (Result.Where, Name (Result.First, Result.Last));
+         Result.Kind  := Kind_Of (Data, Result.Where, Name (Result.First, Result.Last));
          Part := Dot + 1;
       end loop;
       return Result;
@@ -302,8 +309,8 @@ package body Sparrow.Templates is
 
    procedure Render_Template
      (This    : Template;
-      Partials : access constant Library;
-      Data    : Data_Source'Class;
+      Partials : Library_View;
+      Data    : Data_Source;
       Stack   : in out Scope_Stack;
       Depth   : Positive;
       Into    : in out Buffer;
@@ -322,8 +329,8 @@ package body Sparrow.Templates is
    procedure Render_Range
      (This     : Template;
       From, To : Natural;
-      Partials : access constant Library;
-      Data     : Data_Source'Class;
+      Partials : Library_View;
+      Data     : Data_Source;
       Stack    : in out Scope_Stack;
       Depth    : Positive;
       Into     : in out Buffer;
@@ -349,9 +356,9 @@ package body Sparrow.Templates is
                      case Found.Kind is
                         when Scalar =>
                            if Item.Kind = Raw_Variable then
-                              Data.Append_Value (Found.Where, Str_UTF8 (S (Found.First .. Found.Last)), Into);
+                              Append_Value (Data, Found.Where, Str_UTF8 (S (Found.First .. Found.Last)), Into);
                            else
-                              Data.Append_Value (Found.Where, Str_UTF8 (S (Found.First .. Found.Last)), Value);
+                              Append_Value (Data, Found.Where, Str_UTF8 (S (Found.First .. Found.Last)), Value);
                               --  What a data source appends is text: Append_Value takes and gives UTF-8.
                               Append_Html_Escaped (Into, Str_UTF8 (Content (Value)));
                               Free (Value);
@@ -369,7 +376,7 @@ package body Sparrow.Templates is
                      Found : constant Resolution := Resolve (Data, S, Item.First, Item.Last, Stack, Depth);
                      Name  : constant Str_UTF8 := Str_UTF8 (S (Found.First .. Found.Last));
                      Count : constant Natural :=
-                       (if Found.Kind in List | Object then Data.Item_Count (Found.Where, Name) else 0);
+                       (if Found.Kind in List | Object then Item_Count (Data, Found.Where, Name) else 0);
                      Empty : constant Boolean :=
                        Found.Kind in Absent | False_Value or else (Found.Kind = List and then Count = 0);
                   begin
@@ -381,7 +388,7 @@ package body Sparrow.Templates is
                      elsif not Empty then
                         if Found.Kind in List | Object and then Depth < Stack'Last then
                            for Number in 1 .. Count loop
-                              Stack (Depth + 1) := Data.Item (Found.Where, Name, Number);
+                              Stack (Depth + 1) := Templates.Item (Data, Found.Where, Name, Number);
                               Render_Range (This, Index + 1, Item.Partner - 1, Partials, Data, Stack, Depth + 1, Into,
                                             Nesting);
                            end loop;
@@ -414,8 +421,8 @@ package body Sparrow.Templates is
 
    procedure Render_Template
      (This     : Template;
-      Partials : access constant Library;
-      Data     : Data_Source'Class;
+      Partials : Library_View;
+      Data     : Data_Source;
       Stack    : in out Scope_Stack;
       Depth    : Positive;
       Into     : in out Buffer;
@@ -426,7 +433,7 @@ package body Sparrow.Templates is
       end if;
    end Render_Template;
 
-   procedure Render (This : Template; Data : Data_Source'Class; Into : in out Buffer) is
+   procedure Render (This : Template; Data : Data_Source; Into : in out Buffer) is
       Stack : Scope_Stack := (1 => Data.Top, others => 0);
    begin
       Render_Template (This, null, Data, Stack, 1, Into, 0);
@@ -435,7 +442,7 @@ package body Sparrow.Templates is
    ---------------------------------------------------------------------------------------------------------------
    --  libraries
 
-   procedure Add (This : in out Library; Name : Str_UTF8; Source : Str; Valid : out Boolean) is
+   procedure Add (This : in out Library; Name : Str_UTF8; Source : Str; Valid : in out Boolean) is
       Item : Template_Access := new Template;
    begin
       Compile (Item.all, Source, Valid);
@@ -471,28 +478,19 @@ package body Sparrow.Templates is
    end Add;
 
    --  The whole of a file, or Read False.
-   procedure Read_File (Path : Str; Into : out Ptr_Str; Read : out Boolean) is
-      use Ada.Streams.Stream_IO;
-      use type Ada.Directories.File_Size;
-      File : File_Type;
-      Size : Ada.Directories.File_Size;
+   procedure Read_File (Path : Str; Into : in out Ptr_Str; Read : in out Boolean) is
+      Size : Long;
    begin
       Into := null;
       Read := False;
-      Size := Ada.Directories.Size (Path);
-      if Size > Ada.Directories.File_Size (Buffers.Max_Capacity) then
+      Size := OS.Size (Path);
+      if Size > Long (Buffers.Max_Capacity) then
          return;
       end if;
       Into := new Str (1 .. Natural (Size));
-      Open (File, In_File, Path);
-      Str'Read (Stream (File), Into.all);
-      Close (File);
-      Read := True;
+      Read := Size = 0 or else OS.Read_Part (Path, 0, Into.all'Address, Natural (Size)) = Natural (Size);
    exception
-      when others =>
-         if Is_Open (File) then
-            Close (File);
-         end if;
+      when OS.Use_Error =>
          Free (Into);
          Read := False;
    end Read_File;
@@ -500,42 +498,52 @@ package body Sparrow.Templates is
    procedure Load_Directory
      (This      : in out Library;
       Directory : Str;
-      Loaded    : out Natural;
-      Failed    : out Natural;
+      Loaded    : in out Natural;
+      Failed    : in out Natural;
       Extension : Str := ".mustache")
    is
-      use Ada.Directories;
-      Search : Search_Type;
-      Found  : Directory_Entry_Type;
+      Names : Str_Unbound;
+      First : Positive := 1;
    begin
       Loaded := 0;
       Failed := 0;
-      Start_Search (Search, Directory, "*" & Extension, (Ordinary_File => True, others => False));
-      while More_Entries (Search) loop
-         Get_Next_Entry (Search, Found);
-         declare
-            File_Name : constant Str := Simple_Name (Found);
-            Name      : constant Str := File_Name (File_Name'First .. File_Name'Last - Extension'Length);
-            Source    : Ptr_Str;
-            Read      : Boolean;
-            Valid     : Boolean := False;
-         begin
-            Read_File (Full_Name (Found), Source, Read);
-            if Read and then Encoding.Valid_Utf8 (Name) then
-               Add (This, Encoding.To_UTF8 (Name), Source.all, Valid);
-            end if;
-            Free (Source);
-            if Valid then
-               Loaded := Loaded + 1;
-            else
-               Failed := Failed + 1;
-            end if;
-         end;
+      begin
+         Names := To_Str_Unbound (OS.File_Names (Directory));
+      exception
+         when OS.Use_Error =>
+            Failed := Failed + 1;   --  no such directory
+            return;
+      end;
+      for Last in 1 .. Length (Names) loop
+         if Element (Names, Last) = NUL then
+            declare
+               File_Name : constant Str := Slice (Names, First, Last - 1);
+               Source    : Ptr_Str;
+               Read      : Boolean;
+               Valid     : Boolean := False;
+            begin
+               First := Last + 1;
+               if File_Name'Length > Extension'Length
+                 and then File_Name (File_Name'Last - Extension'Length + 1 .. File_Name'Last) = Extension
+               then
+                  declare
+                     Name : constant Str := File_Name (File_Name'First .. File_Name'Last - Extension'Length);
+                  begin
+                     Read_File (OS.Compose (Directory, File_Name), Source, Read);
+                     if Read and then Encoding.Valid_Utf8 (Name) then
+                        Add (This, Encoding.To_UTF8 (Name), Source.all, Valid);
+                     end if;
+                     Free (Source);
+                     if Valid then
+                        Loaded := Loaded + 1;
+                     else
+                        Failed := Failed + 1;
+                     end if;
+                  end;
+               end if;
+            end;
+         end if;
       end loop;
-      End_Search (Search);
-   exception
-      when Name_Error | Use_Error =>
-         Failed := Failed + 1;   --  no such directory
    end Load_Directory;
 
    function Contains (This : Library; Name : Str_UTF8) return Boolean is (Find (This, Str (Name)) /= null);
@@ -543,16 +551,16 @@ package body Sparrow.Templates is
    procedure Render
      (This  : Library;
       Name  : Str;
-      Data  : Data_Source'Class;
+      Data  : Data_Source;
       Into  : in out Buffer;
-      Found : out Boolean)
+      Found : in out Boolean)
    is
       Item  : constant Template_Access := Find (This, Name);
       Stack : Scope_Stack := (1 => Data.Top, others => 0);
    begin
       Found := Item /= null;
       if Found then
-         Render_Template (Item.all, This'Unrestricted_Access, Data, Stack, 1, Into, 0);
+         Render_Template (Item.all, To_View (This'Address), Data, Stack, 1, Into, 0);
       end if;
    end Render;
 

@@ -85,17 +85,14 @@ package Sparrow.Http.Sessions is
 
    --  A Session_Table in this process's memory: sessions end when the program restarts, and each server of
    --  several keeps its own. For development, and for single servers that can live with that.
-   type Memory_Table is limited new Session_Table with private;
-   overriding function Read (This : Memory_Table; Id : Str) return Str;
-   overriding procedure Write
-     (This : in out Memory_Table; Id : Str; User : Str; Data : Str; Expires : Long);
-   overriding procedure Delete (This : in out Memory_Table; Id : Str);
-   overriding procedure Delete_User (This : in out Memory_Table; User : Str);
-   function Count (This : Memory_Table) return Natural;   --  sessions held, expired ones included
+   function Memory_Table return Session_Table_Access;
+
+   --  The sessions a Memory_Table holds, expired ones included.
+   function Count (Table : Session_Table_Access) return Natural;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Where sessions are kept, and how: build one at start-up and share it.
-   type Store is tagged private;
+   type Store is private;
 
    --  Sessions sealed into a cookie. Secret: at least 32 random bytes, kept out of the source (Program_Error
    --  otherwise). Previous_Secret: the secret before, while rotating: sessions sealed with it are still read
@@ -131,7 +128,7 @@ package Sparrow.Http.Sessions is
 
 private
 
-   type Store is tagged record
+   type Store is record
       Key         : Sparrow.Crypto.Ciphers.Key_Bytes := (others => NUL);
       Old_Key     : Sparrow.Crypto.Ciphers.Key_Bytes := (others => NUL);
       Has_Old_Key : Boolean := False;
@@ -177,8 +174,5 @@ private
       Writes   : Natural := 0;
    end Guarded_Sessions;
 
-   type Memory_Table is limited new Session_Table with record
-      Guard : Guarded_Sessions;
-   end record;
 
 end Sparrow.Http.Sessions;

@@ -83,7 +83,7 @@ package Sparrow.Http.Spans is
    procedure Finish (Item : Finished_Span);
 
    --  Text cut to Max_Text, into Into, setting Length.
-   procedure Put (Into : out Str; Length : out Natural; Text : Str);
+   procedure Put (Into : in out Str; Length : in out Natural; Text : Str);
 
 private
 
@@ -93,7 +93,7 @@ private
       Records : Boolean := False;
    end record;
 
-   overriding procedure Finalize (This : in out Span);
+   procedure Finalize (This : in out Span);
 
    --  A span is a scope guard: declaring it is the use.
 

@@ -20,7 +20,7 @@ package body Sparrow.Http.Requests is
          return "";
       end if;
       Percent_Decode (Slice (Source, Item), Into, Last, Valid, Plus_Is_Space);
-      return (if Valid then Into (1 .. Last) else "");
+      return (if Valid then Str'(Into (1 .. Last)) else "");
    end Decoded;
 
    function Verb (This : Request) return Method is (if Loaded (This) then This.Head.Verb else Other);
@@ -41,7 +41,7 @@ package body Sparrow.Http.Requests is
    function Content (This : Request) return Str is
      (if Loaded (This) and then Buffers.Valid (This.Bytes) and then This.Bytes.Data /= null
         and then This.Head.Head_Length < This.Bytes.Length
-      then This.Bytes.Data (This.Head.Head_Length + 1 .. This.Bytes.Length)
+      then Str'(This.Bytes.Data (This.Head.Head_Length + 1 .. This.Bytes.Length))
       else "");
 
    function Parameter (This : Request; Name : Str) return Str is begin
@@ -185,7 +185,7 @@ package body Sparrow.Http.Requests is
    -- Load --
    ----------
 
-   procedure Load (This : in out Request; Bytes : in out Buffer; Valid : out Boolean) is begin
+   procedure Load (This : in out Request; Bytes : in out Buffer; Valid : in out Boolean) is begin
       Free (This);
       This.Bytes := Bytes;
       Bytes      := (Data => null, Length => 0, Overflowed => False);
@@ -206,7 +206,7 @@ package body Sparrow.Http.Requests is
       end;
    end Load;
 
-   procedure Load_Head (This : in out Request; Bytes : in out Buffer; Valid : out Boolean) is begin
+   procedure Load_Head (This : in out Request; Bytes : in out Buffer; Valid : in out Boolean) is begin
       Free (This);
       This.Bytes := Bytes;
       Bytes      := (Data => null, Length => 0, Overflowed => False);
@@ -268,33 +268,32 @@ package body Sparrow.Http.Requests is
    ---------------------------------------------------------------------------------------------------------------
    --  JSON bodies
 
-   function Json_Body (This : Request; Options : Json.Parse_Options := Json.Default_Options) return Json.Document
-   is
-      use type Json.Node_Count;
+   --  Every value but the top one sits in an array or object, which has one comma fewer than children: so
+   --  1 + commas + brackets bounds the nodes (commas inside strings only add slack).
+   function Json_Nodes (This : Request) return Json.Node_Index is
       Source : constant Str := Content (This);
-
-      --  Every value but the top one sits in an array or object, which has one comma fewer than children: so
-      --  1 + commas + brackets bounds the nodes (commas inside strings only add slack). The decoded text is
-      --  never longer than the source.
-      Nodes : Long := 1;
+      Nodes  : Long := 1;
    begin
       for Symbol of Source loop
          if Symbol in ',' | '[' | '{' then
             Nodes := Nodes + 1;
          end if;
       end loop;
-      return Result : Json.Document
-        (Node_Capacity => Json.Node_Count (Long'Min (Nodes, Long (Json.Node_Count'Last))),
-         Text_Capacity => Positive'Max (1, Source'Length))
-      do
-         if Source'Length > 0 and then Source'Last < Positive'Last then
-            declare
-               Valid : Boolean;
-            begin
-               Json.Parse (Result, Source, Valid, Options);
-            end;
-         end if;
-      end return;
-   end Json_Body;
+      return Json.Node_Index (Long'Min (Nodes, Long (Json.Node_Index'Last)));
+   end Json_Nodes;
+
+   --  The decoded text is never longer than the source.
+   function Json_Text (This : Request) return Positive is (Positive'Max (1, Content (This)'Length));
+
+   procedure Parse_Json
+     (This : Request; Into : in out Json.Document; Options : Json.Parse_Options := Json.Default_Options)
+   is
+      Source : constant Str := Content (This);
+      Valid  : Boolean := False;
+   begin
+      if Source'Length > 0 and then Source'Last < Positive'Last then
+         Json.Parse (Into, Source, Valid, Options);
+      end if;
+   end Parse_Json;
 
 end Sparrow.Http.Requests;

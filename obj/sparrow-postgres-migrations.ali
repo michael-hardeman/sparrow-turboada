@@ -1,0 +1,33 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Postgres.Migrations%b sparrow-postgres-migrations.adb 810E6373 PK @4:14
+FS 12
+SF sparrow__postgres__migrations__apply_s3422923412 R2
+SF sparrow__postgres__migrations__version_s2947844262 R2
+SF sparrow__postgres__migrations__image_s4000210170 R2
+SF sparrow__postgres__migrations__must_s2870316667 R2
+SF sparrow__postgres__migrations__scalar_s2741468212 R2
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @1:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @3:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Migrations
+EL Sparrow.OS
+EL Sparrow.Postgres_Wire
+EL Sparrow.Times
+EL Sparrow.Postgres
+EL Sparrow.Postgres.Migrations
+
+D sparrow-postgres-migrations.adb 00000000 810E6373
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

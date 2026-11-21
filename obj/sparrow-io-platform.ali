@@ -1,0 +1,94 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.IO.Platform%s sparrow-io-platform.ads 35707B3E PK PT @9:1
+FS 0
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Interfaces%s interfaces.ads interfaces.ali @3:6
+W Interfaces.C%s interfaces-c.ads interfaces-c.ali @4:16
+W Sparrow.IO.Socket_Storage%s sparrow-io-socket_storage.ads sparrow-io-socket_storage.ali @5:16
+W System%s system.ads system.ali @6:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @8:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.OS
+
+D sparrow-io-platform.ads 00000000 35707B3E
+D interfaces.ads 00000000 00000000
+D interfaces-c.ads 00000000 00000000
+D sparrow-io-socket_storage.ads 00000000 00000000
+D system.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000
+
+X T Int_Access:13 ptr @platform__int_access
+X F Errno_Location:14 ptr @__errno_location Int_Access
+X C EPERM:18 i32 @platform__eperm
+X C EINTR:19 i32 @platform__eintr
+X C EAGAIN:20 i32 @platform__eagain
+X C ENOMEM:21 i32 @platform__enomem
+X C EACCES:22 i32 @platform__eacces
+X C ENFILE:23 i32 @platform__enfile
+X C EMFILE:24 i32 @platform__emfile
+X C EPIPE:25 i32 @platform__epipe
+X C EADDRINUSE:26 i32 @platform__eaddrinuse
+X C ECONNABORTED:27 i32 @platform__econnaborted
+X C ECONNRESET:28 i32 @platform__econnreset
+X C ENOBUFS:29 i32 @platform__enobufs
+X C ENOTCONN:30 i32 @platform__enotconn
+X C ETIMEDOUT:31 i32 @platform__etimedout
+X C ECONNREFUSED:32 i32 @platform__econnrefused
+X C EINPROGRESS:33 i32 @platform__einprogress
+X C O_NONBLOCK:35 i32 @platform__o_nonblock
+X C SOL_SOCKET:37 i32 @platform__sol_socket
+X C SO_REUSEADDR:38 i32 @platform__so_reuseaddr
+X C SO_RCVTIMEO:39 i32 @platform__so_rcvtimeo
+X C SO_SNDTIMEO:40 i32 @platform__so_sndtimeo
+X C SO_NOSIGPIPE:41 i32 @platform__so_nosigpipe
+X C SO_SHARE_PORT:44 i32 @platform__so_share_port
+X C Balances_Ports:45 i8 @platform__balances_ports Boolean
+X C AF_INET6:48 i32 @platform__af_inet6
+X C IPV6_V6ONLY:49 i32 @platform__ipv6_v6only
+X C Storage_Layout:50 ptr @platform__storage_layout Layout
+XR 2 8 2
+XC Inet6_Family Unsigned_8 i8 0 1
+XC Length_Byte BOOLEAN i8 1 1
+X T Address_Info:53 ptr @platform__address_info
+XR 48 8 8
+XC Flags int i32 0 4
+XC Family int i32 4 4
+XC Socket_Type int i32 8 4
+XC Protocol int i32 12 4
+XC Address_Length unsigned i32 16 4
+XC Address ADDRESS i64 24 8
+XC Canonical_Name ADDRESS i64 32 8
+XC Next Address_Info_Access ptr 40 8
+X T Address_Info_Access:54 ptr @platform__address_info_access
+X T Address_Info:55 ptr @platform__address_info
+XR 48 8 8
+XC Flags int i32 0 4
+XC Family int i32 4 4
+XC Socket_Type int i32 8 4
+XC Protocol int i32 12 4
+XC Address_Length unsigned i32 16 4
+XC Address ADDRESS i64 24 8
+XC Canonical_Name ADDRESS i64 32 8
+XC Next Address_Info_Access ptr 40 8
+X C CLOCK_REALTIME_FAST:66 i32 @platform__clock_realtime_fast int
+X C CLOCK_MONOTONIC_FAST:67 i32 @platform__clock_monotonic_fast int
+X C RLIMIT_NOFILE:68 i32 @platform__rlimit_nofile
+X C Max_Descriptor_Limit:69 i32 @platform__max_descriptor_limit

@@ -8,6 +8,7 @@
 --  Routes are tried in the order they were added and the first match wins. A router is built at start-up,
 --  then only read: every reactor shares it without locking.
 with Sparrow.Buffers;
+with System;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 
@@ -27,13 +28,31 @@ package Sparrow.Http.Routers is
    --  An exception that leaves a handler is logged and answered with 500.
    type Handler is access procedure (Request : Requests.Request; Response : in out Responses.Response);
 
-   --  A handler that is an object: for one that carries settings or state, such as a static folder
-   --  (Static.Folder), a CORS policy around another handler (Cors.Allow) or a WebSocket endpoint
-   --  (Websockets.Serve). Handle may run on several tasks at once.
-   type Route_Handler is interface;
-   procedure Handle (This : Route_Handler; Request : Http_Request; Response : in out Http_Response) is abstract;
+   --  A handler that carries settings or state, such as a static folder (Static.Folder), a CORS policy around
+   --  another handler (Cors.Allow) or a WebSocket endpoint (Websockets.Serve): Run called with Context, which its
+   --  maker allocated and keeps for the program's life. Run may be called on several tasks at once.
+   type Context_Action is access procedure
+     (Context : System.Address; Request : Http_Request; Response : in out Http_Response);
 
-   type Route_Handler_Access is access constant Route_Handler'Class;
+   type Route_Handler is record
+      Action  : Handler        := null;   --  set: a handler procedure, and Run and Context are not used
+      Run     : Context_Action := null;
+      Context : System.Address := System.Null_Address;
+   end record;
+
+   procedure Handle (This : Route_Handler; Request : Http_Request; Response : in out Http_Response);
+
+   type Route_Handler_Access is access constant Route_Handler;
+
+   --  Route makes a handler of a value of State: it keeps a copy of This, on the heap for the program's life, and
+   --  Answer is called with it. Instantiate it at library level.
+   generic
+      type State is private;
+      with procedure Answer (This : State; Request : Http_Request; Response : in out Http_Response);
+   package Object_Routes is
+      function Route (This : State) return Route_Handler;
+      procedure Run (Context : System.Address; Request : Http_Request; Response : in out Http_Response);
+   end Object_Routes;
 
    --  Where a handler runs.
    --    On_Reactor: on the event loop, between socket events. For handlers that only compute: they must not
@@ -68,14 +87,14 @@ package Sparrow.Http.Routers is
      (This    : in out Router;
       Verb    : Method;
       Pattern : Str;
-      Action    : Route_Handler'Class;
+      Action    : Route_Handler;
       Run       : Placement := On_Worker;
       Body_Mode : Body_Handling := Buffered);
 
    --  Answers what no route matches (the default answers 404, or 405 when the path matches under another
    --  method).
    procedure Set_Fallback (This : in out Router; Action : not null Handler; Run : Placement := On_Reactor);
-   procedure Set_Fallback (This : in out Router; Action : Route_Handler'Class; Run : Placement := On_Reactor);
+   procedure Set_Fallback (This : in out Router; Action : Route_Handler; Run : Placement := On_Reactor);
 
    ---------------------------------------------------------------------------------------------------------------
    --  For the server, and for tests.
@@ -89,7 +108,7 @@ package Sparrow.Http.Routers is
    end record;
 
    --  Find the route for Request's method and path and record its captures in Request.
-   procedure Find (This : Router; Request : in out Requests.Request; Result : out Route_Match);
+   procedure Find (This : Router; Request : in out Requests.Request; Result : in out Route_Match);
 
    --  The routes added, for the server's metrics and traces.
    function Route_Count (This : Router) return Natural;
@@ -100,12 +119,6 @@ package Sparrow.Http.Routers is
    procedure Free (This : in out Router);
 
 private
-
-   --  A handler procedure as a handler object: every route is held as one.
-   type Procedure_Route is new Route_Handler with record
-      Action : Handler;
-   end record;
-   overriding procedure Handle (This : Procedure_Route; Request : Http_Request; Response : in out Http_Response);
 
    type Route is record
       Verb    : Method := Get;

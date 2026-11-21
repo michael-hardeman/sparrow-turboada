@@ -16,7 +16,7 @@
 with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Logs is
 
-   type Level is (Debug, Info, Warning, Error);
+   type Level is (Debug_Level, Info_Level, Warning_Level, Error_Level);
    type Format is (Text, Json);
 
    --  Named values for a line. The logging procedures take up to six; join more (or build them up) with "&".
@@ -62,7 +62,7 @@ package Sparrow.Logs is
    --  The line Log would write, without its line break (for tests and custom sinks).
    function Format_Line (At_Level : Level; Message : Str; Details : Fields := No_Fields) return Str;
 
-   procedure Configure (Threshold : Level := Info; Style : Format := Text);
+   procedure Configure (Threshold : Level := Info_Level; Style : Format := Text);
 
    --  Kept for the programs that call it: every line is written at once, so the settings change nothing.
    type Overflow_Policy is (Wait, Drop);
@@ -84,7 +84,7 @@ private
    type Line_Builder (Capacity : Positive) is limited record
       Text      : Str (1 .. Capacity);
       Last      : Natural := 0;
-      At_Level  : Level := Info;
+      At_Level  : Level := Info_Level;
       Active    : Boolean := False;   --  started, at an enabled level
       As_Json   : Boolean := False;
       Truncated : Boolean := False;

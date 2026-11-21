@@ -20,6 +20,9 @@ package Sparrow.Strings is
   function Image (Item : Integer)           return Str;
   function Value (Item : Str)               return Long; -- Constraint_Error when not a number
 
+  -- Item with bounds 1 .. Item'Length, for an array component of an aggregate: this compiler does not slide them.
+  function Slid (Item : Str) return Str;
+
   -- C strings: To_C gives Item and a NUL, for a C parameter declared as Str; From_C reads the bytes at Item up to
   -- the first NUL, or Length of them, and is "" for a null address.
   function To_C   (Item : Str)                                return Str;
@@ -87,7 +90,7 @@ package Sparrow.Strings is
   procedure Append          (Item : in out Str_Unbound; Tail : Str);
   procedure Append          (Item : in out Str_Unbound; Tail : Char);
   procedure Append          (Item : in out Str_Unbound; Tail : Str_Unbound);
-  procedure Set             (Item : out Str_Unbound; Val : Str);
+  procedure Set             (Item : in out Str_Unbound; Val : Str);
   procedure Replace_Element (Item : in out Str_Unbound; Pos : Positive; Val : Char);
   procedure Delete          (Item : in out Str_Unbound; From : Positive; Through : Natural);
   procedure Insert          (Item : in out Str_Unbound; Before : Positive; Val : Str);

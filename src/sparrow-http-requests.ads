@@ -29,22 +29,19 @@ package Sparrow.Http.Requests is
    --  ("; charset=utf-8").
    function Has_Content_Type (This : Request; Media_Type : Str) return Boolean;
 
-   --  The body, as sent (a chunked body decoded). Parse it with Json_Body, or read a form with Form_Value.
+   --  The body, as sent (a chunked body decoded). Parse it with Parse_Json, or read a form with Form_Value.
    --  "" on a route with Body_Mode => Streamed: read the body with Sparrow.Http.Bodies instead.
    function Content (This : Request) return Str;
 
    --  Whether the body is read as it arrives (Sparrow.Http.Bodies) rather than held in Content.
    function Body_Streamed (This : Request) return Boolean;
 
-   --  The body parsed as JSON, into a document sized to it: nothing to choose, and no larger than the body
-   --  needs. Check Json.Is_Valid before reading it.
-   --
-   --     Fields : constant Json.Document := Requests.Json_Body (Request);
-   --     if not Json.Is_Valid (Fields) then
-   --        Responses.Send (Response, Bad_Request, "the body is not JSON");
-   --        return;
-   --     end if;
-   function Json_Body (This : Request; Options : Json.Parse_Options := Json.Default_Options) return Json.Document;
+   --  The body parsed as JSON: declare the document with Json_Nodes and Json_Text as its capacities, which fit the
+   --  body and no more, then Parse_Json into it. Check Json.Is_Valid before reading it.
+   function Json_Nodes (This : Request) return Json.Node_Index;
+   function Json_Text  (This : Request) return Positive;
+   procedure Parse_Json
+     (This : Request; Into : in out Json.Document; Options : Json.Parse_Options := Json.Default_Options);
 
    --  What a route pattern's ":name" (or "*name") matched, percent-decoded.
    function Parameter (This : Request; Name : Str) return Str;
@@ -92,10 +89,10 @@ package Sparrow.Http.Requests is
    --  Make This the request whose bytes are Bytes (head and body): This takes the buffer, Bytes is left empty.
    --  Valid is False when Bytes does not hold exactly one complete request; a chunked one comes decoded,
    --  every byte after the head being body.
-   procedure Load (This : in out Request; Bytes : in out Buffer; Valid : out Boolean);
+   procedure Load (This : in out Request; Bytes : in out Buffer; Valid : in out Boolean);
 
    --  The same with only the head, for a request whose body is streamed.
-   procedure Load_Head (This : in out Request; Bytes : in out Buffer; Valid : out Boolean);
+   procedure Load_Head (This : in out Request; Bytes : in out Buffer; Valid : in out Boolean);
 
    --  Record the client's address (at most 45 characters: the longest IPv6 text).
    procedure Set_Client_Address (This : in out Request; Address : Str);

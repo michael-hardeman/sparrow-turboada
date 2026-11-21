@@ -36,7 +36,7 @@ package Sparrow.IO.Addresses is
    function Unmapped (Address : IP_Address) return IP_Address;
 
    --  A dotted quad, or IPv6 text, optionally in brackets. Zone suffixes ("%eth0") are refused.
-   procedure Parse_Address (Text : Str; Address : out IP_Address; Valid : out Boolean);
+   procedure Parse_Address (Text : Str; Address : in out IP_Address; Valid : in out Boolean);
 
    --  "192.168.0.1", "2001:db8::1", "::ffff:192.0.2.1".
    function Image (Address : IP_Address) return Str;

@@ -1,0 +1,88 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Issuer_Routes%b issuer_routes.adb FBC0A18A PK @16:14
+FS 16
+SF issuer_routes__start_s3825267641 R2
+SF issuer_routes__key_set_s2983952399 R2
+SF issuer_routes__token_s2983952399 R2
+SF issuer_routes__public_x_s3376723893 R2
+SF issuer_routes__key_id_s3376723893 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Sparrow%s sparrow.ads sparrow.ali @1:6
+W Sparrow.Base64%s sparrow-base64.ads sparrow-base64.ali @2:13
+W Sparrow.Buffers%s sparrow-buffers.ads sparrow-buffers.ali @3:13
+W Sparrow.Crypto.Public_Keys%s sparrow-crypto-public_keys.ads sparrow-crypto-public_keys.ali @4:20
+W Sparrow.Crypto.Random%s sparrow-crypto-random.ads sparrow-crypto-random.ali @5:20
+W Sparrow.Crypto.Signatures%s sparrow-crypto-signatures.ads sparrow-crypto-signatures.ali @6:20
+W Sparrow.Http.Requests%s sparrow-http-requests.ads sparrow-http-requests.ali @7:18
+W Sparrow.Http.Responses%s sparrow-http-responses.ads sparrow-http-responses.ali @8:18
+W Sparrow.IO.Process%s sparrow-io-process.ads sparrow-io-process.ali @9:16
+W Sparrow.Json%s sparrow-json.ads sparrow-json.ali @10:13
+W Sparrow.Json.Builders%s sparrow-json-builders.ads sparrow-json-builders.ali @11:18
+W Sparrow.Jwt.Key_Sets%s sparrow-jwt-key_sets.ads sparrow-jwt-key_sets.ali @12:17
+W Sparrow.Logs%s sparrow-logs.ads sparrow-logs.ali @13:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @15:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Text_IO
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Hashes
+EL Sparrow.Crypto.Macs
+EL Sparrow.Crypto.Public_Keys
+EL Sparrow.Crypto.Random
+EL Sparrow.Crypto.Signatures
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.Json
+EL Sparrow.Json.Writers
+EL Sparrow.Json.Builders
+EL Sparrow.Metrics
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Route_Patterns
+EL Sparrow.Http.Routers
+EL Sparrow.IO.Process
+EL Sparrow.Jwt
+EL Sparrow.Jwt.Key_Sets
+EL Issuer_Routes
+EL Sparrow.Logs
+
+D issuer_routes.adb 00000000 FBC0A18A
+D sparrow.ads 00000000 00000000
+D sparrow-base64.ads 00000000 00000000
+D sparrow-buffers.ads 00000000 00000000
+D sparrow-crypto-public_keys.ads 00000000 00000000
+D sparrow-crypto-random.ads 00000000 00000000
+D sparrow-crypto-signatures.ads 00000000 00000000
+D sparrow-http-requests.ads 00000000 00000000
+D sparrow-http-responses.ads 00000000 00000000
+D sparrow-io-process.ads 00000000 00000000
+D sparrow-json.ads 00000000 00000000
+D sparrow-json-builders.ads 00000000 00000000
+D sparrow-jwt-key_sets.ads 00000000 00000000
+D sparrow-logs.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

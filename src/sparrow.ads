@@ -43,6 +43,11 @@ package Sparrow is
 
   type Long is range -2**63..2**63 - 1;
 
+  -- The whole numbers nearest Item: below, above, and toward zero
+  function Floor      (Item : Long_Float) return Long_Float;
+  function Ceiling    (Item : Long_Float) return Long_Float;
+  function Truncation (Item : Long_Float) return Long_Float;
+
   type Str      is array (Positive range <>) of Char;
   type Str_UTF8 is new Str;
 

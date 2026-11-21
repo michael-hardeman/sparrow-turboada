@@ -84,9 +84,9 @@ package body Sparrow.Base64 is
    ------------
 
    procedure Decode (Text  : Str;
-                     Data  : out Str;
-                     Last  : out Natural;
-                     Valid : out Boolean;
+                     Data  : in out Str;
+                     Last  : in out Natural;
+                     Valid : in out Boolean;
                      Using : Alphabet := Standard)
    is
       Table   : Value_Table renames Values (Using);

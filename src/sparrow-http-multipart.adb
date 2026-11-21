@@ -1,6 +1,5 @@
-with Ada.Directories;
-with Ada.Streams.Stream_IO;
-with Ada.Unchecked_Deallocation;
+with Sparrow.OS;
+with Unchecked_Deallocation;
 with Sparrow.Buffers;
 with Sparrow.Crypto.Random;
 with Sparrow.Encoding;
@@ -13,7 +12,7 @@ package body Sparrow.Http.Multipart is
    package Scanning renames Sparrow.Http.Multipart_Scanning;
 
    --  Where Pattern first starts in Text (whose indices the scanner accepts), or 0.
-   function Index (Text, Pattern : Str) return Natural is (Scanning.Find (Text, Pattern));
+   function Find_In (Text, Pattern : Str) return Natural is (Scanning.Find (Text, Pattern));
 
    --  The text at Item.
    function Text_At (Text : Str; Item : Encoding.Span) return Str renames Encoding.Slice;
@@ -25,10 +24,10 @@ package body Sparrow.Http.Multipart is
    --  A part described by its header lines (Head, without the blank line that ends them), with no content yet;
    --  its Name is "" when it has no Content-Disposition name.
    function Part_Of (Head : Str) return Part is
-      Found     : constant Scanning.Part_Head := Scanning.Read_Head (Head);
-      Name      : constant Str := Text_At (Head, Found.Name);
-      File_Name : constant Str := Text_At (Head, Found.File_Name);
-      Kind      : constant Str := Text_At (Head, Found.Kind);
+      Found        : constant Scanning.Part_Head := Scanning.Read_Head (Head);
+      Name      : constant Str := Slid (Text_At (Head, Found.Name));
+      File_Name : constant Str := Slid (Text_At (Head, Found.File_Name));
+      Kind      : constant Str := Slid (Text_At (Head, Found.Kind));
    begin
       return (Name_Length => Name'Length, File_Length => File_Name'Length, Type_Length => Kind'Length,
               Content_Length => 0, Path_Length => 0, Name => Name, File_Name => File_Name,
@@ -37,15 +36,14 @@ package body Sparrow.Http.Multipart is
 
    --  The same part with Content.
    function With_Content (Item : Part; Data : Str) return Part is
-      --  Slid to 1 first: GNAT 13 and 14 fail a length check on the aggregate given Data as it comes.
-      Text : constant Str (1 .. Data'Length) := Data;
+      Text : constant Str := Slid (Data);
    begin
       return (Name_Length => Item.Name_Length, File_Length => Item.File_Length, Type_Length => Item.Type_Length,
               Content_Length => Text'Length, Path_Length => 0, Name => Item.Name, File_Name => Item.File_Name,
               Content_Type => Item.Content_Type, Content => Text, Path => "", Size => Text'Length);
    end With_Content;
 
-   procedure Parse (Request : Requests.Request; Into : out Form; Valid : out Boolean) is
+   procedure Parse (Request : Requests.Request; Into : in out Form; Valid : in out Boolean) is
       Media    : constant Str := Requests.Header (Request, "Content-Type");
       Boundary : constant Str := Boundary_Of (Media);
       Data     : constant Str := Requests.Content (Request);
@@ -121,9 +119,8 @@ package body Sparrow.Http.Multipart is
    end Has_File;
 
    procedure Save (This : Form; Name : Str; Path : Str) is
-      use Ada.Streams.Stream_IO;
       Index : constant Natural := Find (This, Name);
-      File  : File_Type;
+      File  : OS.File_Handle;
    begin
       if Index = 0 then
          raise Name_Error with To_String ("no part named " & Name);
@@ -132,27 +129,22 @@ package body Sparrow.Http.Multipart is
          declare
             Saved : constant Str := This.Parts (Index).Path;
          begin
-            if Ada.Directories.Exists (Path) then
-               Ada.Directories.Delete_File (Path);
+            if OS.Exists (Path) then
+               OS.Delete_File (Path);
             end if;
-            begin
-               Ada.Directories.Rename (Saved, Path);
-            exception
-               when Ada.Directories.Use_Error =>   --  another file system: copy, then delete
-                  Ada.Directories.Copy_File (Saved, Path);
-                  Ada.Directories.Delete_File (Saved);
-            end;
+            if not OS.Rename (Saved, Path) then   --  another file system: copy, then delete
+               OS.Copy_File (Saved, Path);
+               OS.Delete_File (Saved);
+            end if;
             return;
          end;
       end if;
-      Create (File, Out_File, Path);
-      Str'Write (Stream (File), This.Parts (Index).Content);
-      Close (File);
+      File := OS.Create_File (Path);
+      OS.Write_File (File, This.Parts (Index).Content);
+      OS.Close_File (File);
    exception
       when others =>
-         if Is_Open (File) then
-            Close (File);
-         end if;
+         OS.Close_File (File);
          raise;
    end Save;
 
@@ -164,8 +156,8 @@ package body Sparrow.Http.Multipart is
 
    procedure Discard (This : Form) is begin
       for Item of This.Parts loop
-         if Item.Path_Length > 0 and then Ada.Directories.Exists (Item.Path) then
-            Ada.Directories.Delete_File (Item.Path);
+         if Item.Path_Length > 0 and then OS.Exists (Item.Path) then
+            OS.Delete_File (Item.Path);
          end if;
       end loop;
    end Discard;
@@ -173,13 +165,12 @@ package body Sparrow.Http.Multipart is
    procedure Save_Stream
      (Request          : Requests.Request;
       Directory        : Str;
-      Into             : out Form;
-      Valid            : out Boolean;
+      Into             : in out Form;
+      Valid            : in out Boolean;
       Max_Field_Length : Positive := 65_536;
       Max_Parts        : Positive := 100)
    is
       use Sparrow.Buffers;
-      use Ada.Streams.Stream_IO;
 
       Boundary  : constant Str := Boundary_Of (Requests.Header (Request, "Content-Type"));
       Marker    : constant Str := "--" & Boundary;
@@ -194,10 +185,10 @@ package body Sparrow.Http.Multipart is
       At_End    : Boolean := False;   --  the body has no more
       Current   : Stage := Preamble;
       type Part_Access is access Part;
-      procedure Free is new Ada.Unchecked_Deallocation (Part, Part_Access);
+      procedure Free is new Unchecked_Deallocation (Part, Part_Access);
       Head      : Part_Access;        --  the current part, without content
       Field     : Buffer;             --  a field's value so far
-      File      : File_Type;
+      File      : OS.File_Handle;
       Size      : Long := 0;
       Path      : Buffers.Ptr_Str;
 
@@ -220,13 +211,13 @@ package body Sparrow.Http.Multipart is
          Last  : Natural;
       begin
          Crypto.Random.Token (18, Token, Last);
-         return Ada.Directories.Compose (Directory, "upload-" & Token (1 .. Last));
+         return OS.Compose (Directory, "upload-" & Token (1 .. Last));
       end New_Path;
 
       --  Content bytes of the current part.
       procedure Take_Content (Bytes : Str) is begin
-         if Is_Open (File) then
-            Str'Write (Stream (File), Bytes);
+         if OS.Is_Open (File) then
+            OS.Write_File (File, Bytes);
             Size := Size + Bytes'Length;
          elsif Field.Length + Bytes'Length > Max_Field_Length then
             raise Field_Too_Long;
@@ -237,12 +228,12 @@ package body Sparrow.Http.Multipart is
 
       --  The current part is complete.
       procedure End_Part is begin
-         if Is_Open (File) then
-            Close (File);
+         if OS.Is_Open (File) then
+            OS.Close_File (File);
             Into.Parts.Append
               (Part'(Name_Length => Head.Name_Length, File_Length => Head.File_Length, Type_Length => Head.Type_Length,
                 Content_Length => 0, Path_Length => Path'Length, Name => Head.Name, File_Name => Head.File_Name,
-                Content_Type => Head.Content_Type, Content => "", Path => Path.all, Size => Size));
+                Content_Type => Head.Content_Type, Content => "", Path => Slid (Path.all), Size => Size));
             Free (Path);
          else
             Into.Parts.Append (With_Content (Head.all, Content (Field)));
@@ -251,12 +242,10 @@ package body Sparrow.Http.Multipart is
       end End_Part;
 
       procedure Clean_Up is begin
-         if Is_Open (File) then
-            Close (File);
-         end if;
+         OS.Close_File (File);
          if Path /= null then
-            if Ada.Directories.Exists (Path.all) then
-               Ada.Directories.Delete_File (Path.all);
+            if OS.Exists (Path.all) then
+               OS.Delete_File (Path.all);
             end if;
             Free (Path);
          end if;
@@ -278,7 +267,7 @@ package body Sparrow.Http.Multipart is
       loop
          case Current is
             when Preamble =>   --  up to the first marker; what comes before it is ignored
-               Found := Index (Content (Window), Marker);
+               Found := Find_In (Content (Window), Marker);
                if Found > 0 then
                   Consume (Window, Found - 1 + Marker'Length);
                   Current := After_Marker;
@@ -295,7 +284,7 @@ package body Sparrow.Http.Multipart is
                if Window.Length >= 2 and then Window.Data (1 .. 2) = "--" then
                   Current := Epilogue;
                else
-                  Found := Index (Content (Window), CRLF);
+                  Found := Find_In (Content (Window), CRLF);
                   if Found > 0 then
                      exit when (for some Symbol of Window.Data (1 .. Found - 1) => Symbol not in ' ' | HT);
                      Consume (Window, Found + 1);
@@ -311,7 +300,7 @@ package body Sparrow.Http.Multipart is
                if Window.Length >= 2 and then Window.Data (1 .. 2) = CRLF then
                   Found := 1;   --  no header lines
                else
-                  Found := Index (Content (Window), CRLF & CRLF);
+                  Found := Find_In (Content (Window), CRLF & CRLF);
                   Found := (if Found = 0 then 0 else Found + 2);
                end if;
                if Found > 0 then
@@ -326,7 +315,7 @@ package body Sparrow.Http.Multipart is
                   Consume (Window, Found + 1);
                   if Head.File_Length > 0 then
                      Path := new Str'(New_Path);
-                     Create (File, Out_File, Path.all);
+                     File := OS.Create_File (Path.all);
                      Size := 0;
                   end if;
                   Current := Part_Content;
@@ -337,7 +326,7 @@ package body Sparrow.Http.Multipart is
                end if;
 
             when Part_Content =>   --  up to CRLF and the marker; keep what might be the start of one
-               Found := Index (Content (Window), Delimiter);
+               Found := Find_In (Content (Window), Delimiter);
                if Found > 0 then
                   Take_Content (Window.Data (1 .. Found - 1));
                   Consume (Window, Found - 1 + Delimiter'Length);

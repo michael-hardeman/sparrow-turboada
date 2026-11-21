@@ -1,9 +1,10 @@
+with Unchecked_Conversion;
+with System;
 --  Outside SPARK: tasks, protected queues, access-to-subprogram handlers and the exceptions they may raise.
 --  What can be proved lives in the parser, the requests and the responses this body is built on.
 with Ada.Containers.Hashed_Maps;
-with Ada.Exceptions;
-with Ada.Real_Time;
-with Ada.Unchecked_Deallocation;
+with Sparrow.OS;
+with Unchecked_Deallocation;
 with Interfaces; use Interfaces;
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Chunked;
@@ -34,7 +35,10 @@ package body Sparrow.Http.Servers is
    use type Routers.Route_Handler_Access;
    use type Routers.Placement;
    use type Tls.Outcome;
-   use all type Responses.Response_Mode;
+   use type Responses.Response_Mode;
+   Whole    : constant Responses.Response_Mode := Responses.Whole;
+   Stream   : constant Responses.Response_Mode := Responses.Stream;
+   Upgrade  : constant Responses.Response_Mode := Responses.Upgrade;
    use type Logs.Fields;
    use type Spans.Unix_Nanoseconds;
    use type Http_2.Event_Kind;
@@ -52,6 +56,8 @@ package body Sparrow.Http.Servers is
 
    type Router_Access is access constant Routers.Router;
    type Context_Access is access constant Tls.Context;
+   function To_Router  is new Unchecked_Conversion (System.Address, Router_Access);
+   function To_Context is new Unchecked_Conversion (System.Address, Context_Access);
 
    ---------------------------------------------------------------------------------------------------------------
    --  What one Run shares among its tasks. One server per process, so these are package state.
@@ -79,7 +85,7 @@ package body Sparrow.Http.Servers is
    --  By route index; 0 is for requests no route took (404, 405, the fallback, malformed requests).
    type Route_Metrics_Array is array (Natural range <>) of Route_Metrics;
    type Route_Metrics_Access is access Route_Metrics_Array;
-   procedure Free is new Ada.Unchecked_Deallocation (Route_Metrics_Array, Route_Metrics_Access);
+   procedure Free is new Unchecked_Deallocation (Route_Metrics_Array, Route_Metrics_Access);
 
    By_Route         : Route_Metrics_Access;
    Queue_Depth      : Metrics.Gauge;
@@ -95,8 +101,8 @@ package body Sparrow.Http.Servers is
    --  The requests waiting for a worker, oldest first.
    protected Work_Queue is
       procedure Reset;
-      procedure Push (Item : in out Job_Access; Accepted : out Boolean);
-      entry Take (Item : out Job_Access);   --  null once closed and empty
+      procedure Push (Item : in out Job_Access; Accepted : in out Boolean);
+      entry Take (Item : in out Job_Access);   --  null once closed and empty
       procedure Close;
    private
       First, Last : Job_Access;
@@ -113,7 +119,7 @@ package body Sparrow.Http.Servers is
          Closed := False;
       end Reset;
 
-      procedure Push (Item : in out Job_Access; Accepted : out Boolean) is begin
+      procedure Push (Item : in out Job_Access; Accepted : in out Boolean) is begin
          Accepted := not Closed and then Count < Active_Settings.Queue_Limit;
          if Accepted then
             Item.Next := null;
@@ -129,7 +135,7 @@ package body Sparrow.Http.Servers is
          end if;
       end Push;
 
-      entry Take (Item : out Job_Access) when Count > 0 or else Closed is begin
+      entry Take (Item : in out Job_Access) when Count > 0 or else Closed is begin
          Item := First;
          if Item /= null then
             First     := Item.Next;
@@ -152,7 +158,7 @@ package body Sparrow.Http.Servers is
    protected Startup is
       procedure Reset (Expected : Natural);
       procedure Report (Started : Boolean);
-      entry Wait (All_Started : out Boolean);
+      entry Wait (All_Started : in out Boolean);
    private
       Waiting : Natural := 0;
       Failed  : Boolean := False;
@@ -170,7 +176,7 @@ package body Sparrow.Http.Servers is
          Waiting := (if Waiting > 0 then Waiting - 1 else 0);
       end Report;
 
-      entry Wait (All_Started : out Boolean) when Waiting = 0 is begin
+      entry Wait (All_Started : in out Boolean) when Waiting = 0 is begin
          All_Started := not Failed;
       end Wait;
 
@@ -182,15 +188,15 @@ package body Sparrow.Http.Servers is
    --  An exception that left application code (or the server's own), with the request it happened in.
    procedure Log_Failure
      (Where      : Str;
-      Occurrence : Ada.Exceptions.Exception_Occurrence;
+      Occurrence : Exception_Occurrence;
       Trace      : Trace_Context := No_Trace;
       Details    : Logs.Fields := Logs.No_Fields)
    is begin
       Logs.Error (Where & " failed",
                   Log.Trace_Fields (Trace) & Details
-                  & Logs.Field ("exception", Ada.Exceptions.Exception_Name (Occurrence))
-                  & Logs.Field ("error", Ada.Exceptions.Exception_Message (Occurrence))
-                  & Logs.Field ("detail", Ada.Exceptions.Exception_Information (Occurrence)));
+                  & Logs.Field ("exception", To_Str (Exception_Name (Occurrence)))
+                  & Logs.Field ("error", To_Str (Exception_Message (Occurrence)))
+                  & Logs.Field ("detail", To_Str (Exception_Information (Occurrence))));
    end Log_Failure;
 
    --  Run Action; an exception that leaves it becomes a 500.
@@ -233,8 +239,8 @@ package body Sparrow.Http.Servers is
 
    --  A WebSocket endpoint's handlers; an exception that leaves them is logged. False when one did.
    function Deliver_Message (Item : Job; Worker : Worker_Count) return Boolean is begin
-      Endpoints (Item.Endpoint).Handlers.On_Message
-        (Id_Of (Item), Content (Item.Data), Item.Binary, Context_For (Worker, Id_Of (Item), Item.Trace));
+      Endpoints (Item.Endpoint).On_Message
+        (Endpoints (Item.Endpoint).State, Id_Of (Item), Content (Item.Data), Item.Binary, Context_For (Worker, Id_Of (Item), Item.Trace));
       return True;
    exception
       when Occurrence : others =>
@@ -243,7 +249,7 @@ package body Sparrow.Http.Servers is
    end Deliver_Message;
 
    procedure Deliver_Close (Endpoint : Positive; Client : Connection_Id) is begin
-      Endpoints (Endpoint).Handlers.On_Close (Client);
+      Endpoints (Endpoint).On_Close (Endpoints (Endpoint).State, Client);
    exception
       when Occurrence : others =>
          Log_Failure ("WebSocket close handler", Occurrence);
@@ -271,7 +277,7 @@ package body Sparrow.Http.Servers is
             Active_Hooks.On_Start (Self);
          exception
             when Occurrence : others =>
-               Log_Failure ("worker" & Self'Image & " did not start", Occurrence);
+               Log_Failure ("worker " & Image (Long (Self)) & " did not start", Occurrence);
                Started := False;
          end;
       end if;
@@ -303,7 +309,7 @@ package body Sparrow.Http.Servers is
             Active_Hooks.On_Stop (Self);
          exception
             when Occurrence : others =>
-               Log_Failure ("worker" & Self'Image & " On_Stop", Occurrence);
+               Log_Failure ("worker " & Image (Long (Self)) & " On_Stop", Occurrence);
          end;
       end if;
    exception
@@ -328,7 +334,7 @@ package body Sparrow.Http.Servers is
       Path_Length   : Natural := 0;
       Client        : Str (1 .. 45) := (others => ' ');   --  the client's address (IPv6 when a proxy says so)
       Client_Length : Natural := 0;
-      Started       : Ada.Real_Time.Time := Ada.Real_Time.Time_First;
+      Started       : Duration := 0.0;   --  OS.Monotonic
       Route_Index   : Natural := 0;          --  the matched route; 0: none
       Span_Started  : Spans.Unix_Nanoseconds := 0;   --  0: the request's span is not recorded
       --  for debug lines: which connection the request came on (its reactor, and its number there; 0: not
@@ -360,7 +366,7 @@ package body Sparrow.Http.Servers is
    end record;
 
    type Http_2_Access is access Http_2_State;
-   procedure Free is new Ada.Unchecked_Deallocation (Http_2_State, Http_2_Access);
+   procedure Free is new Unchecked_Deallocation (Http_2_State, Http_2_Access);
 
    type Connection is limited record
       Socket        : Descriptor := No_Descriptor;
@@ -429,12 +435,12 @@ package body Sparrow.Http.Servers is
    package Slot_Maps is new Ada.Containers.Hashed_Maps
      (Key_Type => Descriptor, Element_Type => Positive, Hash => Hash, Equivalent_Keys => "=");
 
-   procedure Free is new Ada.Unchecked_Deallocation (Connection_Array, Connection_Array_Access);
-   procedure Free is new Ada.Unchecked_Deallocation (Connection, Connection_Access);
+   procedure Free is new Unchecked_Deallocation (Connection_Array, Connection_Array_Access);
+   procedure Free is new Unchecked_Deallocation (Connection, Connection_Access);
 
    --  Per slot, whether used or not: its place in the slot table, the free-slot stack and the live table.
-   Slot_Table_Bytes : constant := (Standard'Address_Size + Integer'Size + Live_Value'Size) / 8;
-   procedure Free is new Ada.Unchecked_Deallocation (Slot_Array, Slot_Array_Access);
+   Slot_Table_Bytes : constant := (64 + Integer'Size + Live_Value'Size) / 8;
+   procedure Free is new Unchecked_Deallocation (Slot_Array, Slot_Array_Access);
 
    type Listener_Array is array (Reactor_Index range <>) of Descriptor;
    type Listener_Array_Access is access Listener_Array;
@@ -484,7 +490,7 @@ package body Sparrow.Http.Servers is
 
    --  The connection's name in debug lines: its reactor and its number there ("3-17").
    function Link_Name (Reactor, Number : Natural) return Str is
-     (Reactor'Image (2 .. Reactor'Image'Last) & "-" & Number'Image (2 .. Number'Image'Last));
+     (Image (Long (Reactor)) & "-" & Image (Long (Number)));
 
    --  Connections open now, of every kind, and those of them that are event streams.
    function Total_Open return Long is
@@ -523,7 +529,7 @@ package body Sparrow.Http.Servers is
          Colon     : Natural := 0;
          Colons    : Natural := 0;
       begin
-         Parse_Address (Candidate, Address, Valid);
+         IO.Addresses.Parse_Address (Candidate, Address, Valid);
          if not Valid then   --  some proxies add the port: "[2001:db8::1]:443", "192.0.2.1:443"
             for Index in Candidate'Range loop
                if Candidate (Index) = ':' then
@@ -534,13 +540,13 @@ package body Sparrow.Http.Servers is
             if Colon > Candidate'First + 1 and then Candidate (Candidate'First) = '['
               and then Candidate (Colon - 1) = ']'
             then
-               Parse_Address (Candidate (Candidate'First .. Colon - 1), Address, Valid);
+               IO.Addresses.Parse_Address (Candidate (Candidate'First .. Colon - 1), Address, Valid);
             elsif Colons = 1 and then Colon > Candidate'First then
-               Parse_Address (Candidate (Candidate'First .. Colon - 1), Address, Valid);
-               Valid := Valid and then Family_Of (Address) = Version_4;
+               IO.Addresses.Parse_Address (Candidate (Candidate'First .. Colon - 1), Address, Valid);
+               Valid := Valid and then IO.Addresses."=" (IO.Addresses.Family_Of (Address), IO.Addresses.Version_4);
             end if;
          end if;
-         return (if Valid then Image (IO.Addresses.Unmapped (Address)) else "");
+         return (if Valid then IO.Addresses.Image (IO.Addresses.Unmapped (Address)) else "");
       end;
    end Forwarded_Client;
 
@@ -558,9 +564,9 @@ package body Sparrow.Http.Servers is
       This.Log_Verb    := Requests.Verb (Request);
       This.Path_Length := Natural'Min (Path'Length, This.Log_Path'Length);
       This.Log_Path (1 .. This.Path_Length) := Path (Path'First .. Path'First + This.Path_Length - 1);
-      This.Started     := Ada.Real_Time.Clock;
+      This.Started     := OS.Monotonic;
       This.Span_Started := (if Spans.Recording (This.Trace) then Spans.Now else 0);
-      Set_Client (This, Image (Peer));
+      Set_Client (This, IO.Addresses.Image (Peer));
       if Active_Settings.Behind_Proxy then
          declare
             Forwarded : constant Str := Forwarded_Client (Requests.Header (Request, "X-Forwarded-For"));
@@ -579,9 +585,9 @@ package body Sparrow.Http.Servers is
       This.Parsed      := False;
       This.Path_Length := 0;
       This.Route_Index := 0;
-      This.Started     := Ada.Real_Time.Clock;
+      This.Started     := OS.Monotonic;
       This.Span_Started := (if Spans.Recording (This.Trace) then Spans.Now else 0);
-      Set_Client (This, Image (Peer));
+      Set_Client (This, IO.Addresses.Image (Peer));
    end Begin_Unparsed;
 
    --  The request's metrics, and its span when it is recorded.
@@ -617,9 +623,8 @@ package body Sparrow.Http.Servers is
    end Record_Request;
 
    procedure Access_Log (This : in out Exchange; Status : Status_Code; Bytes : Natural; Kind : Str := "") is
-      use type Ada.Real_Time.Time;
-      Elapsed : constant Duration := Ada.Real_Time.To_Duration (Ada.Real_Time.Clock - This.Started);
-      Level   : constant Logs.Level := (if Status >= 500 and then Status /= 499 then Logs.Error else Logs.Info);
+      Elapsed : constant Duration := OS.Monotonic - This.Started;
+      Level   : constant Logs.Level := (if Status >= 500 and then Status /= 499 then Logs.Error_Level else Logs.Info_Level);
    begin
       This.Pending_Log := False;
       Record_Request (This, Status, Elapsed);
@@ -639,7 +644,7 @@ package body Sparrow.Http.Servers is
             end if;
          end if;
          Logs.Add (Line, "method", (if This.Parsed then Method_Name (This.Log_Verb) else "-"));
-         Logs.Add (Line, "path", (if This.Parsed then This.Log_Path (1 .. This.Path_Length) else "-"));
+         Logs.Add (Line, "path", (if This.Parsed then Str'(This.Log_Path (1 .. This.Path_Length)) else "-"));
          Logs.Add (Line, "status", Long (Status));
          Logs.Add (Line, "bytes", Long (Bytes));
          Logs.Add (Line, "ms", Elapsed);
@@ -647,7 +652,7 @@ package body Sparrow.Http.Servers is
          if Kind'Length > 0 then
             Logs.Add (Line, "kind", Kind);
          end if;
-         if This.Link_Number > 0 and then Logs.Enabled (Logs.Debug) then
+         if This.Link_Number > 0 and then Logs.Enabled (Logs.Debug_Level) then
             Logs.Add (Line, "connection", Link_Name (This.Link_Reactor, This.Link_Number));
             Logs.Add (Line, "nth", Long (This.Requests_Seen));
          end if;
@@ -771,11 +776,11 @@ package body Sparrow.Http.Servers is
       This.Body_Routed  := False;
       This.Body_Blocked := False;
       Metrics.Add (Open_Connections (This.Mode), -1);
-      if Logs.Enabled (Logs.Debug) then
+      if Logs.Enabled (Logs.Debug_Level) then
          declare
             Line : Logs.Line_Builder (Capacity => 512);
          begin
-            Logs.Start (Line, Logs.Debug, "connection closed");
+            Logs.Start (Line, Logs.Debug_Level, "connection closed");
             Logs.Add (Line, "connection", Link_Name (This.Current.Link_Reactor, This.Current.Link_Number));
             Logs.Add (Line, "mode", (case This.Mode is
                                         when Http_Mode   => "http",      when Stream_Mode => "event stream",
@@ -1017,11 +1022,11 @@ package body Sparrow.Http.Servers is
          Responses.Write_Head (Response, This.Output, Now, Keep_Alive => True);
          Append_Chunk (This.Output, Content (Response.Content));
          Change_Mode (This, Stream_Mode);
-         if Logs.Enabled (Logs.Debug) then
+         if Logs.Enabled (Logs.Debug_Level) then
             declare
                Line : Logs.Line_Builder (Capacity => 512);
             begin
-               Logs.Start (Line, Logs.Debug, "event stream opened");
+               Logs.Start (Line, Logs.Debug_Level, "event stream opened");
                Logs.Add (Line, "connection", Link_Name (This.Current.Link_Reactor, This.Current.Link_Number));
                Logs.Add (Line, "open", Total_Open);
                Logs.Add (Line, "streams", Metrics.Value (Open_Connections (Stream_Mode)));
@@ -1119,7 +1124,7 @@ package body Sparrow.Http.Servers is
       Lane_Pipes : Lane_Record renames Lanes (Owner.Id) (Slot).all;
    begin
       if Lane_Pipes.Pipes (Place) = null then
-         Lane_Pipes.Pipes (Place) := new Body_Pipe;
+         Lane_Pipes.Pipes (Place) := New_Pipe;
       end if;
       return Lane_Pipes.Pipes (Place);
    end Lane_Pipe;
@@ -1645,7 +1650,7 @@ package body Sparrow.Http.Servers is
          Pipes (Owner.Id) := new Pipe_Array'(Owner.Slots'Range => null);
       end if;
       if Pipes (Owner.Id) (Slot) = null then
-         Pipes (Owner.Id) (Slot) := new Body_Pipe;
+         Pipes (Owner.Id) (Slot) := New_Pipe;
       end if;
       Pipes (Owner.Id) (Slot).Open (Owner.Slots (Slot).Generation);
    end Open_Pipe;
@@ -1658,7 +1663,7 @@ package body Sparrow.Http.Servers is
       Item       : in out Job_Access;
       Route      : Routers.Route_Match;
       Keep_Alive : Boolean;
-      Accepted   : out Boolean)
+      Accepted   : in out Boolean)
    is
       This : Connection renames Owner.Slots (Slot).all;
    begin
@@ -1730,7 +1735,7 @@ package body Sparrow.Http.Servers is
      (Owner   : in out Reactor_State;
       Slot    : Positive;
       Head    : Parser.Request_Head;
-      Handled : out Boolean)
+      Handled : in out Boolean)
    is
       This     : Connection renames Owner.Slots (Slot).all;
       Bytes    : Buffer;
@@ -2268,13 +2273,13 @@ package body Sparrow.Http.Servers is
                This.Current.Link_Reactor  := Natural (Owner.Id);
                This.Current.Link_Number   := Owner.Accepted;
                This.Current.Requests_Seen := 0;
-               if Logs.Enabled (Logs.Debug) then
+               if Logs.Enabled (Logs.Debug_Level) then
                   declare
                      Line : Logs.Line_Builder (Capacity => 512);
                   begin
-                     Logs.Start (Line, Logs.Debug, "connection opened");
+                     Logs.Start (Line, Logs.Debug_Level, "connection opened");
                      Logs.Add (Line, "connection", Link_Name (Natural (Owner.Id), Owner.Accepted));
-                     Logs.Add (Line, "client", Image (Peer));
+                     Logs.Add (Line, "client", IO.Addresses.Image (Peer));
                      Logs.Add (Line, "open", Total_Open);
                      Logs.Add (Line, "streams", Metrics.Value (Open_Connections (Stream_Mode)));
                      Logs.Write (Line);
@@ -2327,7 +2332,7 @@ package body Sparrow.Http.Servers is
                         End_Stream (Owner, Slot);
                      elsif This.Heartbeat and then Owner.Now - This.Last_Output > Active_Settings.Idle_Timeout / 2
                      then
-                        Append_Chunk (This.Output, ":" & LF & LF);
+                        Append_Chunk (This.Output, Str'(":") & LF & LF);
                         This.Last_Output := Owner.Now;
                         Flush_Output (Owner, Slot);
                      end if;
@@ -2350,7 +2355,7 @@ package body Sparrow.Http.Servers is
                               elsif Lane.Streaming and then Lane.Heartbeat
                                 and then Owner.Now - Lane.Last_Output > Active_Settings.Idle_Timeout / 2
                               then
-                                 Http_2.Push (Link.Session, Place, ":" & LF & LF);
+                                 Http_2.Push (Link.Session, Place, Str'(":") & LF & LF);
                                  Lane.Last_Output := Owner.Now;
                               end if;
                            end;
@@ -2476,19 +2481,19 @@ package body Sparrow.Http.Servers is
       Free (Owner.Free_Slots);
    exception
       when Occurrence : others =>
-         Log_Failure ("reactor" & Owner.Id'Image, Occurrence);
+         Log_Failure ("reactor " & Image (Long (Owner.Id)), Occurrence);
          Stop;
    end Reactor;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Run
 
-   procedure Free is new Ada.Unchecked_Deallocation (Waker_Array, Waker_Array_Access);
-   procedure Free is new Ada.Unchecked_Deallocation (Mailbox_Array, Mailbox_Array_Access);
-   procedure Free is new Ada.Unchecked_Deallocation (Listener_Array, Listener_Array_Access);
-   procedure Free is new Ada.Unchecked_Deallocation (Body_Pipe, Pipe_Access);
-   procedure Free is new Ada.Unchecked_Deallocation (Pipe_Array, Pipe_Array_Access);
-   procedure Free is new Ada.Unchecked_Deallocation (Pipe_Table, Pipe_Table_Access);
+   procedure Free is new Unchecked_Deallocation (Waker_Array, Waker_Array_Access);
+   procedure Free is new Unchecked_Deallocation (Mailbox_Array, Mailbox_Array_Access);
+   procedure Free is new Unchecked_Deallocation (Listener_Array, Listener_Array_Access);
+   procedure Free is new Unchecked_Deallocation (Body_Pipe, Pipe_Access);
+   procedure Free is new Unchecked_Deallocation (Pipe_Array, Pipe_Array_Access);
+   procedure Free is new Unchecked_Deallocation (Pipe_Table, Pipe_Table_Access);
 
    --  The server's metrics, sparrow_http_*: declared on the first Run, found again on later ones.
    procedure Declare_Metrics (Routes : Routers.Router) is
@@ -2592,10 +2597,10 @@ package body Sparrow.Http.Servers is
       if not Route_Bodies then
          Parse_Limits.Max_Streamed_Length := 0;
       end if;
-      Active_Routes   := Routes'Unrestricted_Access;
+      Active_Routes   := To_Router (Routes'Address);
       Active_Hooks    := Hooks;
       --  Run returns only after every task that reads these has ended, so the caller's objects outlive them.
-      Active_Security := (if Security = null then null else Security.all'Unrestricted_Access);
+      Active_Security := (if Security = null then null else To_Context (Security.all'Address));
       Stopping        := False;
       Declare_Metrics (Routes);
       Work_Queue.Reset;
@@ -2613,13 +2618,13 @@ package body Sparrow.Http.Servers is
             Open_Listener (Settings.Address, Settings.Port, Listeners (Index), Failure, Share_Port => not Shared);
             if not Succeeded (Failure) then
                Release;
-               raise Start_Error with "cannot listen on port" & Settings.Port'Image & ": " & Message (Failure);
+               raise Start_Error with To_String ("cannot listen on port " & Image (Long (Settings.Port)) & ": " & Message (Failure));
             end if;
          end if;
       end loop;
 
       Wakers    := new Waker_Array (1 .. Reactor_Total);
-      Mailboxes := new Mailbox_Array (1 .. Reactor_Total);
+      Mailboxes := New_Mailboxes (Reactor_Total);
       Live      := new Live_Table (1 .. Reactor_Total);
       Pipes     := new Pipe_Table'(1 .. Reactor_Total => null);
       Lanes     := new Lane_Table'(1 .. Reactor_Total => null);
@@ -2642,9 +2647,13 @@ package body Sparrow.Http.Servers is
 
       Startup.Reset (Natural (Settings.Workers));
       declare
-         Worker_Tasks : array (1 .. Settings.Workers) of Worker;
+         --  Allocated one by one: this compiler does not activate an array of tasks whose bounds are dynamic. The
+         --  access types are local, so the block still waits for every task.
+         type Worker_Access is access Worker;
+         Worker_Tasks : array (1 .. Settings.Workers) of Worker_Access;
       begin
          for Id in Worker_Tasks'Range loop
+            Worker_Tasks (Id) := new Worker;
             Worker_Tasks (Id).Start (Id);
          end loop;
          Startup.Wait (All_Started);
@@ -2653,7 +2662,7 @@ package body Sparrow.Http.Servers is
             --  What the server holds: a slot table per reactor up front, and a connection record (plus its
             --  buffers, from 4 KiB as data arrives) for each connection open at once at the busiest moment.
             Logs.Info ("server started",
-                       Logs.Field ("address", Image (Settings.Address)),
+                       Logs.Field ("address", IO.Addresses.Image (Settings.Address)),
                        Logs.Field ("port", Long (Settings.Port)),
                        Logs.Field ("reactors", Long (Reactor_Total)),
                        Logs.Field ("workers", Long (Settings.Workers)),
@@ -2662,9 +2671,11 @@ package body Sparrow.Http.Servers is
                                      (Settings.Max_Connections) * Slot_Table_Bytes / 1024)
                        & Logs.Field ("bytes_per_connection", Long (Connection'Size / 8)));
             declare
-               Reactor_Tasks : array (1 .. Reactor_Total) of Reactor;
+               type Reactor_Access is access Reactor;
+               Reactor_Tasks : array (1 .. Reactor_Total) of Reactor_Access;
             begin
                for Id in Reactor_Tasks'Range loop
+                  Reactor_Tasks (Id) := new Reactor;
                   Reactor_Tasks (Id).Start (Id);
                end loop;
             end;   --  waits for every reactor
@@ -2749,7 +2760,7 @@ package body Sparrow.Http.Servers is
       Address : IP_Address;
       Valid   : Boolean;
    begin
-      Parse_Address (IO.Process.Environment ("HOST"), Address, Valid);
+      IO.Addresses.Parse_Address (IO.Process.Environment ("HOST"), Address, Valid);
       if Valid then
          Result.Address := Address;
       end if;

@@ -168,7 +168,7 @@ package body Sparrow.Client_Wire is
    end Next_Line_Feed;
 
    --  A Content-Length value: digits only.
-   procedure Parse_Length (Answer : Str; Item : Span; Value : out Body_Size; Valid : out Boolean)
+   procedure Parse_Length (Answer : Str; Item : Span; Value : in out Body_Size; Valid : in out Boolean)
    is
    begin
       Value := 0;

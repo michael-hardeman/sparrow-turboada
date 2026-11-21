@@ -1,0 +1,47 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Cors%b sparrow-http-cors.adb 858B4C2B PK @6:14
+FS 12
+SF sparrow__http__cors__allow_s3097369407 R2
+SF sparrow__http__cors__apply_s2990741513 R2
+SF sparrow__http__cors__preflight_s3609084726 R2
+SF sparrow__http__cors__share_s3241976315 R2
+SF sparrow__http__cors__listed_s3429916118 R2
+SF sparrow__http__cors__answer_preflight_s2990741513 R2
+SF sparrow__http__cors__answer_shared_s3950349968 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @1:13
+W Sparrow.Http.Requests%s sparrow-http-requests.ads sparrow-http-requests.ali @2:18
+W Sparrow.Http.Responses%s sparrow-http-responses.ads sparrow-http-responses.ali @3:18
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @5:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.Json
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Route_Patterns
+EL Sparrow.Http.Routers
+EL Sparrow.Http.Cors
+
+D sparrow-http-cors.adb 00000000 858B4C2B
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-http-requests.ads 00000000 00000000
+D sparrow-http-responses.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

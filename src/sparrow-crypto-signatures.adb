@@ -1,9 +1,11 @@
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Crypto.Signatures is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
    EVP_PKEY_ED25519 : constant := 1087;
 

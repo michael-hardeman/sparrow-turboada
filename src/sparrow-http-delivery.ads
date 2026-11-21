@@ -9,6 +9,7 @@ with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.Http.Routers;
 with Sparrow.IO.Events;
+with System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Delivery is
@@ -49,7 +50,7 @@ package Sparrow.Http.Delivery is
    --  Jobs on their way to one reactor, oldest first.
    protected type Mailbox is
       procedure Push (Item : in out Job_Access);
-      procedure Take_All (Chain : out Job_Access);   --  oldest first
+      procedure Take_All (Chain : in out Job_Access);   --  oldest first
    private
       First, Last : Job_Access;
    end Mailbox;
@@ -58,6 +59,8 @@ package Sparrow.Http.Delivery is
    type Mailbox_Array_Access is access Mailbox_Array;
    type Waker_Array is array (Reactor_Index range <>) of IO.Events.Waker;
    type Waker_Array_Access is access Waker_Array;
+
+   function New_Mailboxes (Count : Reactor_Index) return Mailbox_Array_Access;
 
    Mailboxes : Mailbox_Array_Access;   --  set by Run while the server runs
    Wakers    : Waker_Array_Access;
@@ -82,19 +85,19 @@ package Sparrow.Http.Delivery is
    ---------------------------------------------------------------------------------------------------------------
    --  WebSocket endpoints, registered as their packages elaborate (before any server runs).
 
-   type Endpoint_Handlers is abstract tagged limited null record;
-   procedure On_Message
-     (This    : Endpoint_Handlers;
+   --  Each called with the State its endpoint registered.
+   type Message_Action is access procedure
+     (State   : System.Address;
       Socket  : Connection_Id;
       Message : Str;
       Binary  : Boolean;
-      Context : Call_Context) is abstract;
-   procedure On_Close (This : Endpoint_Handlers; Socket : Connection_Id) is abstract;
-
-   type Endpoint_Handlers_Access is access all Endpoint_Handlers'Class;
+      Context : Call_Context);
+   type Close_Action is access procedure (State : System.Address; Socket : Connection_Id);
 
    type Endpoint_Entry is record
-      Handlers    : Endpoint_Handlers_Access;
+      State       : System.Address := System.Null_Address;
+      On_Message  : Message_Action;
+      On_Close    : Close_Action;
       Run         : Routers.Placement := Routers.On_Worker;
       Max_Message : Positive := 1;
    end record;
@@ -122,7 +125,7 @@ package Sparrow.Http.Delivery is
       --  HTTP/2).
       procedure Open (Generation : Natural; Stream : Natural := 0);
       --  As much of Data as fits; when not all, the next Take that makes room says so (Wanted_More).
-      procedure Put (Data : Str; Taken : out Natural);
+      procedure Put (Data : Str; Taken : in out Natural);
       procedure Finish;                      --  the body is complete: Take reports the end once it is drained
       procedure Break (Status : Status_Code);   --  the client left (Client_Closed) or sent a bad or too long body
 
@@ -131,13 +134,13 @@ package Sparrow.Http.Delivery is
       entry Take
         (Generation  : Natural;
          Stream      : Natural;
-         Into        : out Str;
-         Last        : out Natural;
-         State       : out Pipe_State;
-         Status      : out Status_Code;
-         Wanted_More : out Boolean);
+         Into        : in out Str;
+         Last        : in out Natural;
+         State       : in out Pipe_State;
+         Status      : in out Status_Code;
+         Wanted_More : in out Boolean);
    private
-      Data        : Str (1 .. Pipe_Capacity);
+      Ring        : Str (1 .. Pipe_Capacity);
       First       : Positive := 1;   --  the oldest byte; the bytes wrap round
       Length      : Natural := 0;
       Current     : Pipe_State := Broken;
@@ -159,6 +162,7 @@ package Sparrow.Http.Delivery is
    type Lane_Stream_Array is array (1 .. Max_Lanes) of Lane_Stream;
 
    type Pipe_Access is access Body_Pipe;
+   function New_Pipe return Pipe_Access;
    type Lane_Pipe_Array is array (1 .. Max_Lanes) of Pipe_Access with Atomic_Components;
 
    type Lane_Record is limited record

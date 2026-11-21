@@ -1,0 +1,58 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Jwt.Key_Sets%b sparrow-jwt-key_sets.adb D10687DC PK @7:14
+FS 4536
+SF sparrow__jwt__key_sets__parse_jwks_s2945088896 R2
+SF sparrow__jwt__key_sets__add_s2745444797 R2
+SF sparrow__jwt__key_sets__count_s3531484657 R2
+SF sparrow__jwt__key_sets__has_key_s2508671827 R2
+SF sparrow__jwt__key_sets__key_id_of_s2511072277 R2
+SF sparrow__jwt__key_sets__verify_s2620633913 R2
+SF sparrow__jwt__key_sets__sign_s3410771930 R2
+SF sparrow__jwt__key_sets__algorithm_of_s2924439969 R2
+SF sparrow__jwt__key_sets__decode_url_s3593611130 R2
+SF sparrow__jwt__key_sets__bytes_of_s2481539298 R2
+SF sparrow__jwt__key_sets__find_dots_s3701258035 R2
+SF sparrow__jwt__key_sets__read_header_s3198859504 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Unchecked_Deallocation%s unchecked_deallocation.ads unchecked_deallocation.ali @1:6
+W Sparrow.Base64%s sparrow-base64.ads sparrow-base64.ali @2:13
+W Sparrow.Buffers%s sparrow-buffers.ads sparrow-buffers.ali @3:13
+W Sparrow.Json.Writers%s sparrow-json-writers.ads sparrow-json-writers.ali @4:18
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @6:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Text_IO
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Hashes
+EL Sparrow.Crypto.Macs
+EL Sparrow.Crypto.Public_Keys
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Json
+EL Sparrow.Json.Writers
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.Jwt
+EL Sparrow.Jwt.Key_Sets
+
+D sparrow-jwt-key_sets.adb 00000000 D10687DC
+D unchecked_deallocation.ads 00000000 00000000
+D sparrow-base64.ads 00000000 00000000
+D sparrow-buffers.ads 00000000 00000000
+D sparrow-json-writers.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

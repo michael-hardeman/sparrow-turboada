@@ -11,7 +11,7 @@ package Sparrow.Http.Route_Patterns is
    Max_Captures : constant := Requests.Max_Parameters;
 
    --  The largest index of a pattern or path, leaving room to step past the end.
-   Max_Index : constant := Positive'Last - 2;
+   Max_Index : constant Positive := Positive'Last - 2;
 
    type Problem is
      (None,
@@ -35,6 +35,6 @@ package Sparrow.Http.Route_Patterns is
    type Capture_List is array (1 .. Max_Captures) of Capture;
 
    --  What each capture of Pattern matched in Path (which matches it), in order.
-   procedure Find_Captures (Pattern, Path : Str; Captures : out Capture_List; Count : out Natural);
+   procedure Find_Captures (Pattern, Path : Str; Captures : in out Capture_List; Count : in out Natural);
 
 end Sparrow.Http.Route_Patterns;

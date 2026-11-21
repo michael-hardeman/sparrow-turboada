@@ -1,4 +1,6 @@
-with Ada.Text_IO;
+with Unchecked_Conversion;
+with System;
+with Text_IO;
 with Sparrow.Encoding;
 with Sparrow.Times;
 
@@ -9,17 +11,19 @@ package body Sparrow.Postgres.Queries is
 
    --  A float as a person writes it: no exponent for ordinary sizes, no trailing zeros.
    function Float_Image (Number : Long_Float) return Str is
-      package Float_Text is new Ada.Text_IO.Float_IO (Long_Float);
-      Text : Str (1 .. 64);
-      Last : Natural;
+      package Float_Text is new Text_IO.Float_IO (Long_Float);
+      Image : String (1 .. 64);
+      Text  : Str (1 .. 64);
+      Last  : Natural;
    begin
-      if Number = Long_Float'Truncation (Number) and then abs Number < 1.0E15 then
+      if Number = Truncation (Number) and then abs Number < 1.0E15 then
          return Encoding.Decimal_Image (Long (Number));
       elsif abs Number >= 1.0E15 or else abs Number < 1.0E-6 then
-         Float_Text.Put (Text, Number, Aft => 15, Exp => 3);
-         return Trim (Text, Both);
+         Float_Text.Put (Image, Number, Aft => 15, Exp => 3);
+         return Trim (To_Str (Image), Both);
       end if;
-      Float_Text.Put (Text, Number, Aft => 15, Exp => 0);
+      Float_Text.Put (Image, Number, Aft => 15, Exp => 0);
+      Text := To_Str (Image);
       Last := Text'Last;
       while Text (Last) = '0' and then Text (Last - 1) /= '.' loop
          Last := Last - 1;
@@ -40,16 +44,16 @@ package body Sparrow.Postgres.Queries is
    function Null_Value return Parameter is ((Kind => Null_Kind, others => <>));
 
    procedure Query
-     (This : in out Connection; Prepared : Statement; Parameters : Parameter_List; Result : out Statement_Result)
+     (This : in out Connection; Prepared : Statement; Parameters : Parameter_List; Result : in out Statement_Result)
    is begin
       Bind (This, Prepared);
       for Each of Parameters loop
          case Each.Kind is
-            when Text_Kind      => Add_Parameter (This, Str_UTF8 (To_String (Each.Content)));
+            when Text_Kind      => Add_Parameter (This, Str_UTF8 (To_Str (Each.Content)));
             when Integer_Kind   => Add_Parameter (This, Each.Whole);
             when Boolean_Kind   => Add_Parameter (This, Each.Flag);
             when Float_Kind     => Add_Parameter (This, Each.Real);
-            when Bytes_Kind     => Add_Bytes (This, To_String (Each.Content));
+            when Bytes_Kind     => Add_Bytes (This, To_Str (Each.Content));
             when Timestamp_Kind => Add_Timestamp (This, Unix_Microseconds (Each.Whole));
             when Null_Kind      => Add_Null (This);
          end case;
@@ -64,7 +68,7 @@ package body Sparrow.Postgres.Queries is
       end;
    end Query;
 
-   procedure Query (This : in out Connection; Prepared : Statement; Result : out Statement_Result) is begin
+   procedure Query (This : in out Connection; Prepared : Statement; Result : in out Statement_Result) is begin
       Query (This, Prepared, No_Parameter_Values, Result);
    end Query;
 
@@ -73,10 +77,10 @@ package body Sparrow.Postgres.Queries is
 
    function Number (This : Row) return Positive is (This.Position);
 
-   function Field (This : Row; Column : Positive) return Postgres.Field is
+   function Field (This : Row; Column : Positive) return Field_Value is
      (Field_At (This.Db.all, This.Result, This.Position, Column));
 
-   function Field (This : Row; Column : Str) return Postgres.Field is
+   function Field (This : Row; Column : Str) return Field_Value is
       Position : constant Natural := Column_Of (This.Db.all, This.Result, Column);
    begin
       if Position = 0 then
@@ -112,28 +116,22 @@ package body Sparrow.Postgres.Queries is
    function Has_Element (Position : Row) return Boolean is
      (Position.Db /= null and then Position.Position in 1 .. Position.Result.Row_Count);
 
-   --  In a package of its own, so that First and Next are primitive of the iterator only (Row is tagged too).
-   package Walking is
-      type Row_Walk is new Row_Iterators.Forward_Iterator with record
-         Db     : Connection_View;
-         Result : Statement_Result;
-      end record;
+   function First (Object : Row_Walk) return Row is ((Db => Object.Db, Result => Object.Result, Position => 1));
 
-      overriding function First (Object : Row_Walk) return Row is
-        ((Db => Object.Db, Result => Object.Result, Position => 1));
+   function Next (Object : Row_Walk; Position : Row) return Row is
+     ((Db => Object.Db, Result => Object.Result, Position => Position.Position + 1));
 
-      overriding function Next (Object : Row_Walk; Position : Row) return Row is
-        ((Db => Object.Db, Result => Object.Result, Position => Position.Position + 1));
-   end Walking;
+   --  Connection is limited: passed by reference.
+   function To_View is new Unchecked_Conversion (System.Address, Connection_View);
 
-   function Rows (This : Connection; Result : Statement_Result) return Row_Iterators.Forward_Iterator'Class is
-     (Walking.Row_Walk'(Db => This'Unrestricted_Access, Result => Result));   --  Connection is limited: by reference
+   function Rows (This : Connection; Result : Statement_Result) return Row_Walk is
+     ((Db => To_View (This'Address), Result => Result));
 
    ---------------------------------------------------------------------------------------------------------------
    --  Result_Reader
 
    function Reader (This : Connection; Result : Statement_Result) return Result_Reader is
-     ((Db => This'Unrestricted_Access, Result => Result, Position => 0));
+     ((Db => To_View (This'Address), Result => Result, Position => 0));
 
    function Next_Row (From : in out Result_Reader) return Boolean is
    begin

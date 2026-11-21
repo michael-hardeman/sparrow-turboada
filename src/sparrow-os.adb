@@ -1,9 +1,12 @@
-with Interfaces.C;         use Interfaces.C;
+with Unchecked_Conversion;
+with Interfaces.C;
 with Interfaces.C.Strings;
 with System;
 with Sparrow.Strings;      use Sparrow.Strings;
 
 package body Sparrow.OS is
+
+  use Interfaces.C;
 
   -- Linux on 64 bits: struct stat and struct timespec
   STAT_SIZE         : constant := 256;
@@ -11,6 +14,7 @@ package body Sparrow.OS is
   STAT_SIZE_OFFSET  : constant := 48;
   STAT_MTIME_OFFSET : constant := 88;
   MODE_DIRECTORY    : constant := 4; -- S_IFDIR within S_IFMT
+  MODE_FILE         : constant := 8; -- S_IFREG
   CLOCK_REALTIME    : constant := 0;
   CLOCK_MONOTONIC   : constant := 1;
   NPROCESSORS_ONLN  : constant := 84;
@@ -34,7 +38,12 @@ package body Sparrow.OS is
   function C_Close         (File : int) return int;
   function C_Stat          (Path : System.Address; Into : System.Address) return int;
   function C_Unlink        (Path : System.Address) return int;
+  function C_Mkdir         (Path : System.Address; Mode : int) return int;
+  function C_Pread         (File : int; Data : System.Address; Count : size_t; Offset : long) return long;
   function C_Rename        (From, To : System.Address) return int;
+  function C_Opendir       (Path : System.Address) return System.Address;
+  function C_Readdir       (Directory : System.Address) return System.Address;
+  function C_Closedir      (Directory : System.Address) return int;
   function C_Clock_Gettime (Clock : int; Into : access Timespec) return int;
   procedure C_Exit         (Code : int);
   pragma Import (C, C_Getenv,        "getenv");
@@ -46,7 +55,12 @@ package body Sparrow.OS is
   pragma Import (C, C_Close,         "close");
   pragma Import (C, C_Stat,          "stat");
   pragma Import (C, C_Unlink,        "unlink");
+  pragma Import (C, C_Mkdir,         "mkdir");
+  pragma Import (C, C_Pread,         "pread");
   pragma Import (C, C_Rename,        "rename");
+  pragma Import (C, C_Opendir,       "opendir");
+  pragma Import (C, C_Readdir,       "readdir");
+  pragma Import (C, C_Closedir,      "closedir");
   pragma Import (C, C_Clock_Gettime, "clock_gettime");
   pragma Import (C, C_Exit,          "_exit");
 
@@ -129,6 +143,12 @@ package body Sparrow.OS is
       return Stat_Of (Path, Data'Access) and then Word_At (Data, STAT_MODE_OFFSET, 4) / 8#10000# mod 16 = MODE_DIRECTORY;
     end;
 
+  function Is_File (Path : Str) return Boolean is
+    Data : aliased Byte_Array;
+    begin
+      return Stat_Of (Path, Data'Access) and then Word_At (Data, STAT_MODE_OFFSET, 4) / 8#10000# mod 16 = MODE_FILE;
+    end;
+
   function Size (Path : Str) return Long is
     Data : aliased Byte_Array;
     begin
@@ -159,6 +179,95 @@ package body Sparrow.OS is
     C_Path : aliased constant Str := Terminated (Path);
     begin
       if C_Unlink (C_Path'Address) /= 0 then raise Use_Error; end if;
+    end;
+
+  -----------------
+  -- Create_Path --
+  -----------------
+
+  procedure Create_Path (Path : Str) is
+    Status : int;
+    begin
+      for Last in Path'Range loop
+        if (Path (Last) = '/' and Last > Path'First) or Last = Path'Last then
+          declare
+            Part   : constant Str := Path (Path'First..(if Last = Path'Last and Path (Last) /= '/' then Last else Last - 1));
+            C_Part : aliased constant Str := Terminated (Part);
+          begin
+            if not Is_Directory (Part) then
+              Status := C_Mkdir (C_Part'Address, 8#755#);
+              if Status /= 0 and not Is_Directory (Part) then raise Use_Error; end if;
+            end if;
+          end;
+        end if;
+      end loop;
+    end;
+
+  ----------------
+  -- File_Names --
+  ----------------
+
+  -- Linux struct dirent: d_type at 18, d_name from 19
+  DIRENT_TYPE_OFFSET : constant := 18;
+  DIRENT_NAME_OFFSET : constant := 19;
+  TYPE_UNKNOWN       : constant := 0;
+  TYPE_FILE          : constant := 8;
+
+  function File_Names (Directory : Str) return Str is
+    use type System.Address;
+    function To_Address is new Unchecked_Conversion (Long, System.Address);
+    function To_Long    is new Unchecked_Conversion (System.Address, Long);
+    C_Path  : aliased constant Str := Terminated (Directory);
+    Handle  : constant System.Address := C_Opendir (C_Path'Address);
+    Found   : System.Address;
+    Result  : Str_Unbound;
+    Status  : int;
+    begin
+      if Handle = System.Null_Address then raise Use_Error; end if;
+      loop
+        Found := C_Readdir (Handle);
+        exit when Found = System.Null_Address;
+        declare
+          Kind : constant Str := From_C (To_Address (To_Long (Found) + DIRENT_TYPE_OFFSET), 1);
+          Name : constant Str := From_C (To_Address (To_Long (Found) + DIRENT_NAME_OFFSET));
+        begin
+          if Char'Pos (Kind (1)) = TYPE_FILE
+            or else (Char'Pos (Kind (1)) = TYPE_UNKNOWN and then Is_File (Compose (Directory, Name)))
+          then
+            Append (Result, Name & Sparrow.NUL);
+          end if;
+        end;
+      end loop;
+      Status := C_Closedir (Handle);
+      return To_Str (Result);
+    end;
+
+  ---------------
+  -- Read_Part --
+  ---------------
+
+  function Read_Part (Path : Str; Offset : Long; Into : System.Address; Count : Natural) return Natural is
+    use type System.Address;
+    function To_Address is new Unchecked_Conversion (Long, System.Address);
+    function To_Long    is new Unchecked_Conversion (System.Address, Long);
+    C_Path : aliased constant Str := Terminated (Path);
+    File   : constant int := C_Open (C_Path'Address, O_RDONLY, 0);
+    Done   : Natural := 0;
+    Got    : long;
+    Status : int;
+    begin
+      if File < 0 then raise Use_Error; end if;
+      while Done < Count loop
+        Got := C_Pread (File, To_Address (To_Long (Into) + Long (Done)), size_t (Count - Done), long (Offset) + long (Done));
+        exit when Got = 0;
+        if Got < 0 then
+          Status := C_Close (File);
+          raise Use_Error;
+        end if;
+        Done := Done + Natural (Got);
+      end loop;
+      Status := C_Close (File);
+      return Done;
     end;
 
   ---------------
@@ -193,6 +302,40 @@ package body Sparrow.OS is
       if C_Close (Target) /= 0 or Got < 0 then raise Use_Error; end if;
     end;
 
+  -----------------
+  -- File_Handle --
+  -----------------
+
+  function Create_File (Path : Str) return File_Handle is
+    C_Path : aliased constant Str := Terminated (Path);
+    File   : constant int := C_Open (C_Path'Address, O_WRONLY_CREAT, 8#644#);
+    begin
+      if File < 0 then raise Use_Error; end if;
+      return (Descriptor => Integer (File));
+    end;
+
+  function Is_Open (Handle : File_Handle) return Boolean is (Handle.Descriptor >= 0);
+
+  procedure Write_File (Handle : File_Handle; Data : Str) is
+    Done : Natural := 0;
+    Sent : long;
+    begin
+      while Done < Data'Length loop
+        Sent := C_Write (int (Handle.Descriptor), Data (Data'First + Done)'Address, size_t (Data'Length - Done));
+        if Sent <= 0 then raise Use_Error; end if;
+        Done := Done + Natural (Sent);
+      end loop;
+    end;
+
+  procedure Close_File (Handle : in out File_Handle) is
+    Status : int;
+    begin
+      if Handle.Descriptor < 0 then return; end if;
+      Status            := C_Close (int (Handle.Descriptor));
+      Handle.Descriptor := -1;
+      if Status /= 0 then raise Use_Error; end if;
+    end;
+
   ------------
   -- Clocks --
   ------------
@@ -223,14 +366,14 @@ package body Sparrow.OS is
   --------------
 
   protected Counter_Lock is
-      procedure Add (Item : access Atomic_Count; Amount : Long; Before : out Long);
+      procedure Add (Item : access Atomic_Count; Amount : Long; Before : in out Long);
       procedure Store (Item : access Atomic_Count; Val : Long);
       function  Load (Item : access Atomic_Count) return Long;
     end;
 
   protected body Counter_Lock is
 
-      procedure Add (Item : access Atomic_Count; Amount : Long; Before : out Long) is
+      procedure Add (Item : access Atomic_Count; Amount : Long; Before : in out Long) is
         begin
           Before   := Long (Item.all);
           Item.all := Item.all + Atomic_Count (Amount);

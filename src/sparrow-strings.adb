@@ -1,11 +1,11 @@
-with Ada.Unchecked_Deallocation;
+with Unchecked_Deallocation;
 with Interfaces.C;
 
 package body Sparrow.Strings is
 
   use type Ada.Containers.Hash_Type;
 
-  procedure Free is new Ada.Unchecked_Deallocation (Str, Ptr_Str);
+  procedure Free is new Unchecked_Deallocation (Str, Ptr_Str);
 
   ------------
   -- To_Str --
@@ -40,7 +40,7 @@ package body Sparrow.Strings is
   function Image (Item : Long) return Str is
     Text : constant String := Long'Image (Item);
     begin
-      return To_Str (if Text (Text'First) = ' ' then Text (Text'First + 1..Text'Last) else Text);
+      return To_Str (if Text (Text'First) = ' ' then String'(Text (Text'First + 1..Text'Last)) else Text);
     end;
 
   function Image (Item : Integer) return Str is (Image (Long (Item)));
@@ -61,6 +61,12 @@ package body Sparrow.Strings is
   pragma Import (C, C_Memcpy, "memcpy");
 
   function To_C (Item : Str) return Str is (Item & NUL);
+
+  function Slid (Item : Str) return Str is
+    Result : constant Str (1 .. Item'Length) := Item;
+    begin
+      return Result;
+    end;
 
   function From_C (Item : System.Address; Length : Natural) return Str is
     use type System.Address;
@@ -244,7 +250,7 @@ package body Sparrow.Strings is
       Item.Last := 0;
     end;
 
-  function To_Str (Item : Str_Unbound) return Str is (if Item.Data = null then "" else Item.Data (1..Item.Last));
+  function To_Str (Item : Str_Unbound) return Str is (if Item.Data = null then "" else Str'(Item.Data (1..Item.Last)));
   function Length (Item : Str_Unbound) return Natural is (Item.Last);
 
   function To_Str_Unbound (Item : Str) return Str_Unbound is
@@ -303,7 +309,7 @@ package body Sparrow.Strings is
       Append (Item, To_Str (Tail));
     end;
 
-  procedure Set (Item : out Str_Unbound; Val : Str) is
+  procedure Set (Item : in out Str_Unbound; Val : Str) is
     begin
       Item := To_Str_Unbound (Val);
     end;

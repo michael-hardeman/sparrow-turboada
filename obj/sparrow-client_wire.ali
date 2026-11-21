@@ -1,0 +1,32 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Client_Wire%b sparrow-client_wire.adb 444E8D58 PK @3:14
+FS 2
+SF sparrow__client_wire__split_url_s2633336377 R2
+SF sparrow__client_wire__parse_head_s4046340271 R2
+SF sparrow__client_wire__header_value_s2212060567 R2
+SF sparrow__client_wire__lower_s3252237061 R2
+SF sparrow__client_wire__same_text_s3429916118 R2
+SF sparrow__client_wire__is_token_s3819386617 R2
+SF sparrow__client_wire__is_digit_s3819386617 R2
+SF sparrow__client_wire__digit_s3615789739 R2
+SF sparrow__client_wire__head_end_s3343499586 R2
+SF sparrow__client_wire__next_line_feed_s2205203288 R2
+SF sparrow__client_wire__parse_length_s3268550621 R2
+SF sparrow__client_wire__ends_chunked_s4004151220 R2
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @1:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Chunked
+EL Sparrow.Client_Wire
+
+D sparrow-client_wire.adb 00000000 444E8D58
+D sparrow-strings.ads 00000000 00000000

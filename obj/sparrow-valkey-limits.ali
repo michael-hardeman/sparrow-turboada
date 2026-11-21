@@ -1,0 +1,54 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Valkey.Limits%b sparrow-valkey-limits.adb D1026572 PK @8:14
+FS 24
+SF sparrow__valkey__limits__buckets_s2368516084 R2
+SF sparrow__valkey__limits__take_s4026905166 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Unchecked_Conversion%s unchecked_conversion.ads unchecked_conversion.ali @1:6
+W System%s system.ads system.ali @2:6
+W Sparrow.OS%s sparrow-os.ads sparrow-os.ali @3:13
+W Sparrow.Valkey.Pools%s sparrow-valkey-pools.ads sparrow-valkey-pools.ali @4:20
+W Sparrow.Logs%s sparrow-logs.ads sparrow-logs.ali @5:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @7:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.Metrics
+EL Sparrow.OS
+EL Sparrow.Stores
+EL Sparrow.Times
+EL Sparrow.IO.Process
+EL Sparrow.IO.Sockets
+EL Sparrow.Logs
+EL Sparrow.Tls
+EL Sparrow.Valkey_Protocol
+EL Sparrow.Valkey
+EL Sparrow.Valkey.Pools
+EL Sparrow.Valkey.Limits
+
+D sparrow-valkey-limits.adb 00000000 D1026572
+D unchecked_conversion.ads 00000000 00000000
+D system.ads 00000000 00000000
+D sparrow-os.ads 00000000 00000000
+D sparrow-valkey-pools.ads 00000000 00000000
+D sparrow-logs.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

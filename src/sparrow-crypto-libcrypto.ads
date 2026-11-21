@@ -1,10 +1,12 @@
 --  The libcrypto calls the Sparrow.Crypto bodies share.
 with Interfaces; use Interfaces;
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with System; use System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Crypto.Libcrypto is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
    --  Where Data starts; a valid pointer even for an empty string, which C code may not be given as null.
    function Start_Of (Data : Str) return Address;

@@ -190,7 +190,7 @@ package body Sparrow.Jwt is
       Algorithm      : Str;
       Now            : Unix_Seconds;
       Claims         : in out Json.Document;
-      Valid          : out Boolean;
+      Valid          : in out Boolean;
       Require_Expiry : Boolean)
    is
    begin
@@ -199,7 +199,7 @@ package body Sparrow.Jwt is
          Segment : Str (1 .. Decoded_Length (Token'Length));
 
          --  Decode and parse one base64url segment into Claims.
-         procedure Parse_Segment (Encoded : Str; Parsed : out Boolean) is
+         procedure Parse_Segment (Encoded : Str; Parsed : in out Boolean) is
             Last : Natural;
          begin
             Decode (Encoded, Segment, Last, Parsed, Url_Safe);
@@ -270,7 +270,7 @@ package body Sparrow.Jwt is
       Token          : Str;
       Now            : Unix_Seconds;
       Claims         : in out Json.Document;
-      Valid          : out Boolean;
+      Valid          : in out Boolean;
       Require_Expiry : Boolean := True)
    is
       First_Dot, Second_Dot : Natural := 0;

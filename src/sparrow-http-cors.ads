@@ -14,7 +14,7 @@ with Sparrow.Http.Routers; use Sparrow.Http.Routers;
 with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Http.Cors is
 
-   type Policy is tagged private;
+   type Policy is private;
 
    --  Origins: whole origins separated by spaces ("https://a.example https://b.example"), or "*" for any.
    --  Max_Age: seconds a browser may remember a preflight. Raises Program_Error for "*" with Credentials.
@@ -30,21 +30,17 @@ package Sparrow.Http.Cors is
    procedure Apply (This : Policy; Request : Http_Request; Response : in out Http_Response);
 
    --  Route it for OPTIONS on the paths the policy covers: answers browsers' preflight requests.
-   type Preflight_Route is new Route_Handler with private;
-   overriding procedure Handle (This : Preflight_Route; Request : Http_Request; Response : in out Http_Response);
-   function Preflight (This : Policy'Class) return Preflight_Route;
+   function Preflight (This : Policy) return Route_Handler;
 
    --  Action, then Apply.
-   type Shared_Route is new Route_Handler with private;
-   overriding procedure Handle (This : Shared_Route; Request : Http_Request; Response : in out Http_Response);
-   function Share (This : Policy'Class; Action : not null Handler) return Shared_Route;
+   function Share (This : Policy; Action : not null Handler) return Route_Handler;
 
    --  Whether Origin is one of Allowed (as Allow's Origins).
    function Listed (Origin, Allowed : Str) return Boolean;
 
 private
 
-   type Policy is tagged record
+   type Policy is record
       Origins     : Sparrow.Buffers.Ptr_Str;
       Methods     : Sparrow.Buffers.Ptr_Str;
       Headers     : Sparrow.Buffers.Ptr_Str;
@@ -53,11 +49,7 @@ private
       Max_Age     : Natural := 600;
    end record;
 
-   type Preflight_Route is new Route_Handler with record
-      Rules : Policy;
-   end record;
-
-   type Shared_Route is new Route_Handler with record
+   type Shared_Route is record
       Rules  : Policy;
       Action : Handler;
    end record;

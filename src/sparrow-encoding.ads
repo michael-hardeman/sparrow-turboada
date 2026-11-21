@@ -37,11 +37,11 @@ package Sparrow.Encoding is
    type Code_Points is array (Positive range <>) of Natural;
    function From_Unicode (Source : Code_Points) return Str_UTF8;
 
-   --  Text in Ada's own encoding (Latin-1: what 'Image and Ada.Text_IO deal in) as UTF-8, and back. Characters
+   --  Text in Ada's own encoding (Latin-1: what 'Image and Text_IO deal in) as UTF-8, and back. Characters
    --  past U+00FF have no Latin-1 form: Valid is False then, and when Into is too short.
    function Encode_Latin_1 (Source : Str) return Str_UTF8;
 
-   procedure Decode_Latin_1 (Source : Str_UTF8; Into : out Str; Last : out Natural; Valid : out Boolean);
+   procedure Decode_Latin_1 (Source : Str_UTF8; Into : in out Str; Last : in out Natural; Valid : in out Boolean);
 
    ---------------------------------------------------------------------------------------------------------------
    --  numbers
@@ -50,7 +50,7 @@ package Sparrow.Encoding is
    function Decimal_Image (Value : Long) return Str;
 
    --  An optional '-' then digits, nothing else. Valid is False (and Value 0) for anything else or on overflow.
-   procedure Parse_Decimal (Source : Str; Value : out Long; Valid : out Boolean);
+   procedure Parse_Decimal (Source : Str; Value : in out Long; Valid : in out Boolean);
 
    ---------------------------------------------------------------------------------------------------------------
    --  comparison
@@ -66,9 +66,9 @@ package Sparrow.Encoding is
    --  is never longer than Source.
    procedure Percent_Decode
      (Source        : Str;
-      Into          : out Str;
-      Last          : out Natural;
-      Valid         : out Boolean;
+      Into          : in out Str;
+      Last          : in out Natural;
+      Valid         : in out Boolean;
       Plus_Is_Space : Boolean := False);
 
    --  The value of Name in a query string or form body (a=1&b=2), still encoded; Empty when absent. Names are

@@ -1,4 +1,3 @@
-with Ada.Exceptions;
 with Sparrow.Encoding;
 
 with Sparrow.Strings; use Sparrow.Strings;
@@ -45,14 +44,14 @@ package body Sparrow.Sqlite.Migrations is
                   Run_Script (This, Sparrow.Migrations.Sql (Each));
                exception
                   when Error : Database_Error | Constraint_Violation =>
-                     raise Database_Error with "migration " & Image (Sparrow.Migrations.Version (Each)) & ": "
-                                               & Ada.Exceptions.Exception_Message (Error);
+                     raise Database_Error with "migration " & To_String (Image (Sparrow.Migrations.Version (Each))) & ": "
+                                               & Exception_Message (Error);
                end;
                declare
                   Record_It : Statement;
                begin
                   Prepare (This, Record_It,
-                           "INSERT INTO schema_migrations (version, applied)"
+                           Str'("INSERT INTO schema_migrations (version, applied)")
                            & " VALUES (?1, CAST(strftime('%s', 'now') AS INTEGER))");
                   Bind (Record_It, 1, Long (Sparrow.Migrations.Version (Each)));
                   Run (Record_It);

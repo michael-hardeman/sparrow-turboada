@@ -1,10 +1,10 @@
-with Ada.Unchecked_Conversion;
+with Unchecked_Conversion;
 with System;
 
 package body Sparrow.Json.Iteration is
 
   -- A Document is limited, so it is passed by reference and its address is the caller's object
-  function To_View is new Ada.Unchecked_Conversion (System.Address, Document_View);
+  function To_View is new Unchecked_Conversion (System.Address, Document_View);
 
   function First (Object : Child_Walk) return Node_Count is
     (if Object.Parent = No_Node then No_Node else First_Child (Object.Source.all, Object.Parent));

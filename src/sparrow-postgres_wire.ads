@@ -42,8 +42,8 @@ package Sparrow.Postgres_Wire is
      (Data     : Str;
       Last     : Natural;
       Position : in out Positive;
-      Item     : out Field;
-      Valid    : out Boolean);
+      Item     : in out Field;
+      Valid    : in out Boolean);
 
    --  Field Code ('C' the SQLSTATE, 'M' the message) of an ErrorResponse whose fields are Data (First .. Last).
    function Error_Field (Data : Str; First : Positive; Last : Natural; Code : Char) return Str;

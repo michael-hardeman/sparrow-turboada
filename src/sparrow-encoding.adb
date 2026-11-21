@@ -8,7 +8,7 @@ package body Sparrow.Encoding is
    -----------
 
    function Slice (Source : Str; Item : Span) return Str is
-     (if Length (Item) = 0 then "" else Source (Item.First .. Item.Last));
+     (if Length (Item) = 0 then "" else Str'(Source (Item.First .. Item.Last)));
 
    ----------------
    -- Valid_Utf8 --
@@ -148,7 +148,7 @@ package body Sparrow.Encoding is
    -- Decode_Latin_1 --
    --------------------
 
-   procedure Decode_Latin_1 (Source : Str_UTF8; Into : out Str; Last : out Natural; Valid : out Boolean) is
+   procedure Decode_Latin_1 (Source : Str_UTF8; Into : in out Str; Last : in out Natural; Valid : in out Boolean) is
       Next : Integer := Source'First;
    begin
       Into  := (others => ' ');
@@ -226,7 +226,7 @@ package body Sparrow.Encoding is
    -- Parse_Decimal --
    -------------------
 
-   procedure Parse_Decimal (Source : Str; Value : out Long; Valid : out Boolean) is
+   procedure Parse_Decimal (Source : Str; Value : in out Long; Valid : in out Boolean) is
       Negative  : constant Boolean := Source'Length > 1 and then Source (Source'First) = '-';
       First     : constant Integer := (if Negative then Source'First + 1 else Source'First);
       Limit     : constant Unsigned_64 := (if Negative then 2 ** 63 else 2 ** 63 - 1);
@@ -289,9 +289,9 @@ package body Sparrow.Encoding is
 
    procedure Percent_Decode
      (Source        : Str;
-      Into          : out Str;
-      Last          : out Natural;
-      Valid         : out Boolean;
+      Into          : in out Str;
+      Last          : in out Natural;
+      Valid         : in out Boolean;
       Plus_Is_Space : Boolean := False)
    is
       Next : Integer := Source'First;

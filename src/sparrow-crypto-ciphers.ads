@@ -28,9 +28,9 @@ package Sparrow.Crypto.Ciphers is
       Key        : Key_Bytes;
       Nonce      : Nonce_Bytes;
       Sealed     : Str;
-      Plain      : out Str;
-      Last       : out Natural;
-      Valid      : out Boolean;
+      Plain      : in out Str;
+      Last       : in out Natural;
+      Valid      : in out Boolean;
       Associated : Str := "");
 
 end Sparrow.Crypto.Ciphers;

@@ -10,7 +10,7 @@ package body Sparrow.IO.Addresses is
      ((Family => Version_4, Raw => (1 => First, 2 => Second, 3 => Third, 4 => Fourth, others => 0)));
 
    function Bytes (Address : IP_Address) return Byte_Array is
-     (if Address.Family = Version_4 then Address.Raw (1 .. 4) else Address.Raw);
+     (if Address.Family = Version_4 then Byte_Array'(Address.Raw (1 .. 4)) else Address.Raw);
 
    function From_Bytes (Raw : Byte_Array) return IP_Address is
       Result : IP_Address := (Family => (if Raw'Length = 4 then Version_4 else Version_6), Raw => (others => 0));
@@ -43,7 +43,7 @@ package body Sparrow.IO.Addresses is
 
    --  Four decimal numbers 0 .. 255 joined by dots. A number with a leading zero ("010") is refused: some
    --  parsers read it as octal, and an address must mean the same thing to every program that reads it.
-   procedure Parse_Quad (Text : Str; Into : out Four_Bytes; Valid : out Boolean) is
+   procedure Parse_Quad (Text : Str; Into : in out Four_Bytes; Valid : in out Boolean) is
       Part        : Natural := 0;
       Digits_Seen : Natural := 0;
       Index       : Positive := 1;
@@ -78,7 +78,7 @@ package body Sparrow.IO.Addresses is
 
    --  Eight groups of one to four hex digits joined by colons; "::" once in place of one or more zero groups;
    --  the last two groups may be written as a dotted quad.
-   procedure Parse_Six (Text : Str; Into : out Sixteen_Bytes; Valid : out Boolean)
+   procedure Parse_Six (Text : Str; Into : in out Sixteen_Bytes; Valid : in out Boolean)
    is
       Groups  : Group_Array := (others => 0);
       Count   : Natural := 0;
@@ -179,7 +179,7 @@ package body Sparrow.IO.Addresses is
       Valid := True;
    end Parse_Six;
 
-   procedure Parse_Address (Text : Str; Address : out IP_Address; Valid : out Boolean) is
+   procedure Parse_Address (Text : Str; Address : in out IP_Address; Valid : in out Boolean) is
       Raw  : Sixteen_Bytes;
       Quad : Four_Bytes;
    begin

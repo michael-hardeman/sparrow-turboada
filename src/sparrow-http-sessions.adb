@@ -1,3 +1,5 @@
+with Unchecked_Conversion;
+with System;
 with Sparrow.Base64;
 with Sparrow.Http.Session_Envelope;
 with Sparrow.Crypto.Key_Derivation;
@@ -113,16 +115,19 @@ package body Sparrow.Http.Sessions is
    function Image (Value : Natural) return Str is (Encoding.Decimal_Image (Long (Value)));
 
    function Serialize (This : Session) return Str is
-      function Each (Position : Value_Maps.Cursor) return Str is
-        (if Position = Value_Maps.No_Element then ""
-         else Image (Value_Maps.Key (Position)'Length) & ":" & Value_Maps.Key (Position)
-              & Image (Value_Maps.Element (Position)'Length) & ":" & Value_Maps.Element (Position)
-              & Each (Value_Maps.Next (Position)));
+      Text     : Str_Unbound := To_Str_Unbound (Encoding.Decimal_Image (This.Issued) & LF & This.Token);
+      Position : Value_Maps.Cursor := This.Values.First;
    begin
-      return Encoding.Decimal_Image (This.Issued) & LF & This.Token & Each (This.Values.First);
+      while Value_Maps.Has_Element (Position) loop
+         Append (Text, Encoding.Decimal_Image (Long (Value_Maps.Key (Position)'Length)) & ":" & Value_Maps.Key (Position)
+                 & Encoding.Decimal_Image (Long (Value_Maps.Element (Position)'Length)) & ":"
+                 & Value_Maps.Element (Position));
+         Position := Value_Maps.Next (Position);
+      end loop;
+      return To_Str (Text);
    end Serialize;
 
-   procedure Deserialize (Text : Str; Into : out Session; Valid : out Boolean) is
+   procedure Deserialize (Text : Str; Into : in out Session; Valid : in out Boolean) is
       Token    : Encoding.Span;
       Position : Positive;
    begin
@@ -212,7 +217,7 @@ package body Sparrow.Http.Sessions is
       if This.Table = null then
          raise Program_Error with "a cookie session cannot be revoked from the server: use Set_Generation";
       end if;
-      This.Table.Delete_User (User);
+      Stores.Delete_User (This.Table.all, User);
    end Revoke_User;
 
    function New_Id return Session_Id is
@@ -238,7 +243,7 @@ package body Sparrow.Http.Sessions is
          return Fresh;
       end if;
       declare
-         Data  : constant Str := This.Table.Read (Id);
+         Data  : constant Str := Stores.Read (This.Table.all, Id);
          Found : Session;
          Valid : Boolean;
       begin
@@ -305,14 +310,14 @@ package body Sparrow.Http.Sessions is
       Item.Issued := Now;
       if This.Table /= null then
          if Item.Drop_Old then
-            This.Table.Delete (Item.Old_Id);
+            Stores.Delete (This.Table.all, Item.Old_Id);
             Item.Drop_Old := False;
          end if;
          if not Item.Has_Id then
             Item.Id     := New_Id;
             Item.Has_Id := True;
          end if;
-         This.Table.Write (Item.Id, Str (Get (Item, "user")), Serialize (Item),
+         Stores.Write (This.Table.all, Item.Id, Str (Get (Item, "user")), Serialize (Item),
                            Expires => Now + Long (This.Max_Age));
          Responses.Set_Cookie (Response, This.Cookie_Name.all, Item.Id, Max_Age => This.Max_Age,
                                Secure => This.Secure, Same_Site => This.Same_Site);
@@ -330,7 +335,7 @@ package body Sparrow.Http.Sessions is
                              Base64.Url_Safe);
          begin
             if Value'Length > Max_Cookie then
-               raise Too_Large with "the session's cookie would be" & Value'Length'Image & " bytes";
+               raise Too_Large with "the session's cookie would be" & Integer'Image (Value'Length) & " bytes";
             end if;
             Responses.Set_Cookie (Response, This.Cookie_Name.all, Value, Max_Age => This.Max_Age,
                                   Secure => This.Secure, Same_Site => This.Same_Site);
@@ -394,25 +399,37 @@ package body Sparrow.Http.Sessions is
 
    end Guarded_Sessions;
 
-   overriding function Read (This : Memory_Table; Id : Str) return Str is (This.Guard.Read (Id, Clock));
+   type Ptr_Guarded_Sessions is access Guarded_Sessions;
+   function To_Guard is new Unchecked_Conversion (System.Address, Ptr_Guarded_Sessions);
 
-   overriding procedure Write
-     (This : in out Memory_Table; Id : Str; User : Str; Data : Str; Expires : Long)
-   is begin
-      This.Guard.Write (Id, (User_Length => User'Length, Data_Length => Data'Length, User => User, Data => Data,
-                             Expires => Expires), Clock);
-   end Write;
+   function Read_Memory (Context : System.Address; Id : Str) return Str is (To_Guard (Context).Read (Id, Clock));
 
-   overriding procedure Delete (This : in out Memory_Table; Id : Str) is begin
-      This.Guard.Delete (Id);
-   end Delete;
+   procedure Write_Memory (Context : System.Address; Id, User, Data : Str; Expires : Long) is begin
+      To_Guard (Context).Write
+        (Id, (User_Length => User'Length, Data_Length => Data'Length, User => Slid (User), Data => Slid (Data),
+              Expires => Expires), Clock);
+   end Write_Memory;
 
-   overriding procedure Delete_User (This : in out Memory_Table; User : Str) is begin
+   procedure Delete_Memory (Context : System.Address; Id : Str) is begin
+      To_Guard (Context).Delete (Id);
+   end Delete_Memory;
+
+   procedure Delete_Memory_User (Context : System.Address; User : Str) is begin
       if User /= "" then
-         This.Guard.Delete_User (User);
+         To_Guard (Context).Delete_User (User);
       end if;
-   end Delete_User;
+   end Delete_Memory_User;
 
-   function Count (This : Memory_Table) return Natural is (This.Guard.Count);
+   function Memory_Table return Session_Table_Access is
+      Guard : constant Ptr_Guarded_Sessions := new Guarded_Sessions;
+   begin
+      return new Session_Table'(Context        => Guard.all'Address,
+                                On_Read        => Read_Memory'Access,
+                                On_Write       => Write_Memory'Access,
+                                On_Delete      => Delete_Memory'Access,
+                                On_Delete_User => Delete_Memory_User'Access);
+   end Memory_Table;
+
+   function Count (Table : Session_Table_Access) return Natural is (To_Guard (Table.Context).Count);
 
 end Sparrow.Http.Sessions;

@@ -3,7 +3,7 @@ with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.IO.Socket_Storage is
 
    procedure Encode
-     (Address : IP_Address; Port : Unsigned_16; Using : Layout; Into : out Storage; Length : out Positive)
+     (Address : IP_Address; Port : Unsigned_16; Using : Layout; Into : in out Storage; Length : in out Positive)
    is
       Raw : constant Byte_Array := Bytes (Address);
    begin
@@ -26,7 +26,7 @@ package body Sparrow.IO.Socket_Storage is
    end Encode;
 
    procedure Decode
-     (From : Storage; Using : Layout; Address : out IP_Address; Port : out Unsigned_16; Known : out Boolean)
+     (From : Storage; Using : Layout; Address : in out IP_Address; Port : in out Unsigned_16; Known : in out Boolean)
    is
       Family : constant Unsigned_8 := (if Using.Length_Byte then From (2) else From (1));
    begin

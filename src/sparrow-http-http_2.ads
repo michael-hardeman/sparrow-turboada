@@ -43,7 +43,7 @@ package Sparrow.Http.Http_2 is
      (This   : in out Session;
       Input  : Str;
       Now    : Times.Milliseconds;
-      Used   : out Natural;
+      Used   : in out Natural;
       Output : in out Buffer);
 
    --  A connection error happened: GOAWAY is on Output. Send it, then close the connection.
@@ -73,7 +73,7 @@ package Sparrow.Http.Http_2 is
       Status : Status_Code := OK;   --  Refused
    end record;
 
-   procedure Next_Event (This : in out Session; Item : out Event);
+   procedure Next_Event (This : in out Session; Item : in out Event);
 
    --  The lane Stream holds; 0 when it holds none (it has closed).
    function Place_Of (This : Session; Stream : Stream_Id) return Natural;

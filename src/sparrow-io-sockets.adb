@@ -1,6 +1,6 @@
 --  Sockets over the POSIX calls; what differs between systems is in Sparrow.IO.Platform.
 with Interfaces; use Interfaces;
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with Sparrow.IO.Platform; use Sparrow.IO.Platform;
 with Sparrow.IO.Addresses; use Sparrow.IO.Addresses;
 with Sparrow.IO.Posix; use Sparrow.IO.Posix;
@@ -9,6 +9,12 @@ with System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.IO.Sockets is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
+
+   procedure Parse_Address (Text : Str; Address : in out IP_Address; Valid : in out Boolean) is begin
+      Addresses.Parse_Address (Text, Address, Valid);
+   end Parse_Address;
 
    AF_UNSPEC    : constant := 0;
    SOCK_STREAM  : constant := 1;
@@ -38,8 +44,10 @@ package body Sparrow.IO.Sockets is
    function C_Writev (Socket : int; Vectors : System.Address; Count : int) return long
       with Import, Convention => C, External_Name => "writev";
 
+   --  Node and Result are addresses: this compiler passes an array's bounds too to a C import, and raises on
+   --  'Access of a null access object.
    function C_Getaddrinfo
-     (Node : Str; Service : System.Address; Hints : System.Address; Result : access Address_Info_Access)
+     (Node : System.Address; Service : System.Address; Hints : System.Address; Result : System.Address)
       return int
       with Import, Convention => C, External_Name => "getaddrinfo";
    procedure C_Freeaddrinfo (Result : Address_Info_Access)
@@ -93,8 +101,9 @@ package body Sparrow.IO.Sockets is
    -- Resolve --
    -------------
 
-   procedure Resolve_All (Host : Str; Addresses : out Address_List; Count : out Natural) is
+   procedure Resolve_All (Host : Str; Addresses : in out Address_List; Count : in out Natural) is
       use type System.Address;
+      C_Host    : aliased constant Str := To_C (Host);
       Hints     : aliased Address_Info := (Family => AF_UNSPEC, Socket_Type => SOCK_STREAM, others => <>);
       Result    : aliased Address_Info_Access;
       Entry_Now : Address_Info_Access;
@@ -110,7 +119,7 @@ package body Sparrow.IO.Sockets is
          return;
       end if;
 
-      if C_Getaddrinfo (To_C (Host), System.Null_Address, Hints'Address, Result'Access) /= 0 or else Result = null
+      if C_Getaddrinfo (C_Host'Address, System.Null_Address, Hints'Address, Result'Address) /= 0 or else Result = null
       then
          return;
       end if;
@@ -142,7 +151,7 @@ package body Sparrow.IO.Sockets is
       C_Freeaddrinfo (Result);
    end Resolve_All;
 
-   procedure Resolve (Host : Str; Address : out IP_Address; Found : out Boolean) is
+   procedure Resolve (Host : Str; Address : in out IP_Address; Found : in out Boolean) is
       First : Address_List (1 .. 1);
       Count : Natural;
    begin
@@ -160,8 +169,8 @@ package body Sparrow.IO.Sockets is
    procedure Open_Listener
      (Address    : IP_Address;
       Port       : Port_Number;
-      Listener   : out Descriptor;
-      Failure    : out Error;
+      Listener   : in out Descriptor;
+      Failure    : in out Error;
       Share_Port : Boolean := True;
       Backlog    : Positive := 4096)
    is
@@ -209,7 +218,7 @@ package body Sparrow.IO.Sockets is
    -------------------
 
    procedure Accept_Client
-     (Listener : Descriptor; Socket : out Descriptor; Peer : out IP_Address; Failure : out Error)
+     (Listener : Descriptor; Socket : in out Descriptor; Peer : in out IP_Address; Failure : in out Error)
    is
       Where    : aliased Raw_Address;
       Accepted : constant int := C_Accept (int (Listener), Where.Bytes'Address, Where.Length'Address);
@@ -236,7 +245,7 @@ package body Sparrow.IO.Sockets is
       end if;
    end Accept_Client;
 
-   procedure Accept_Client (Listener : Descriptor; Socket : out Descriptor; Failure : out Error) is
+   procedure Accept_Client (Listener : Descriptor; Socket : in out Descriptor; Failure : in out Error) is
       Peer : IP_Address;
    begin
       Accept_Client (Listener, Socket, Peer, Failure);
@@ -270,8 +279,8 @@ package body Sparrow.IO.Sockets is
    procedure Connect
      (Address : IP_Address;
       Port    : Port_Number;
-      Socket  : out Descriptor;
-      Failure : out Error;
+      Socket  : in out Descriptor;
+      Failure : in out Error;
       Timeout : Milliseconds := 0)
    is
       Opened : constant int := C_Socket (Family_Code (Address), SOCK_STREAM, 0);
@@ -303,7 +312,7 @@ package body Sparrow.IO.Sockets is
    end Connect;
 
    --  A count the kernel returned, as the specs promise it: within Limit, or -1 with the failure.
-   procedure Report (Got : long; Limit : Natural; Count : out Integer; Failure : out Error) is begin
+   procedure Report (Got : long; Limit : Natural; Count : in out Integer; Failure : in out Error) is begin
       if Got < 0 or else Got > long (Limit) then
          Count   := -1;
          Failure := Failed;
@@ -313,16 +322,16 @@ package body Sparrow.IO.Sockets is
       end if;
    end Report;
 
-   procedure Receive (Socket : Descriptor; Into : in out Str; Count : out Integer; Failure : out Error) is begin
+   procedure Receive (Socket : Descriptor; Into : in out Str; Count : in out Integer; Failure : in out Error) is begin
       Report (C_Read (int (Socket), Into (Into'First)'Address, size_t (Into'Length)), Into'Length, Count, Failure);
    end Receive;
 
-   procedure Send (Socket : Descriptor; From : Str; Count : out Integer; Failure : out Error) is begin
+   procedure Send (Socket : Descriptor; From : Str; Count : in out Integer; Failure : in out Error) is begin
       --  write, not send: SIGPIPE is ignored (Prepare_Networking), so no flag is needed to keep it away.
       Report (C_Write (int (Socket), From (From'First)'Address, size_t (From'Length)), From'Length, Count, Failure);
    end Send;
 
-   procedure Send_Pair (Socket : Descriptor; Head, Content : Str; Count : out Integer; Failure : out Error) is
+   procedure Send_Pair (Socket : Descriptor; Head, Content : Str; Count : in out Integer; Failure : in out Error) is
       Vectors : aliased array (1 .. 2) of IO_Vector :=
         ((Head (Head'First)'Address, size_t (Head'Length)),
          ((if Content'Length = 0 then System.Null_Address else Content (Content'First)'Address),

@@ -21,8 +21,8 @@ package body Sparrow.Stores is
                   Key         : Str;
                   Rate        : Long_Float;
                   Burst       : Positive;
-                  Allowed     : out Boolean;
-                  Retry_After : out Natural) is
+                  Allowed     : in out Boolean;
+                  Retry_After : in out Natural) is
     begin
       This.On_Take (This.Context, Key, Rate, Burst, Allowed, Retry_After);
     end;

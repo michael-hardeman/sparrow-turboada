@@ -76,7 +76,7 @@ package body Sparrow.Http.Route_Patterns is
       end loop;
    end Matches;
 
-   procedure Find_Captures (Pattern, Path : Str; Captures : out Capture_List; Count : out Natural) is
+   procedure Find_Captures (Pattern, Path : Str; Captures : in out Capture_List; Count : in out Natural) is
       Pattern_First : Positive := Pattern'First;
       Path_First    : Positive := Path'First;
       Pattern_Last  : Natural;

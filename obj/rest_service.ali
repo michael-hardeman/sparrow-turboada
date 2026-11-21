@@ -1,0 +1,113 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Rest_Service%b rest_service.adb 7249529C SU @26:1
+FS 8
+SF _ada_rest_service R2
+SD Bookmark_Api
+SD Example_Tls
+SD Sparrow
+SV Bookmark_Api bookmark_api__set_secret_s2428157781 R2
+SV Bookmark_Api bookmark_api__demo_token_s2392387959 R2
+SV Bookmark_Api bookmark_api__open_connection_s2335419486 R2
+SV Bookmark_Api bookmark_api__close_connection_s2335419486 R2
+SV Bookmark_Api bookmark_api__list_s2983952399 R2
+SV Bookmark_Api bookmark_api__show_s2983952399 R2
+SV Bookmark_Api bookmark_api__create_s2983952399 R2
+SV Bookmark_Api bookmark_api__replace_s2983952399 R2
+SV Bookmark_Api bookmark_api__remove_s2983952399 R2
+SV Bookmark_Api bookmark_api__database_ready_s3092824268 R2
+SV Example_Tls example_tls__security_s3888532455 R2
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Bookmark_Api%s bookmark_api.ads bookmark_api.ali @13:6
+W Example_Tls%s example_tls.ads example_tls.ali @14:6
+W Sparrow.Crypto.Random%s sparrow-crypto-random.ads sparrow-crypto-random.ali @15:20
+W Sparrow.Http%s sparrow-http.ads sparrow-http.ali @16:13
+W Sparrow.Http.Health%s sparrow-http-health.ads sparrow-http-health.ali @17:18
+W Sparrow.Http.Routers%s sparrow-http-routers.ads sparrow-http-routers.ali @18:18
+W Sparrow.Http.Servers%s sparrow-http-servers.ads sparrow-http-servers.ali @19:18
+W Sparrow.IO.Process%s sparrow-io-process.ads sparrow-io-process.ali @20:16
+W Sparrow.Logs%s sparrow-logs.ads sparrow-logs.ali @21:13
+W Sparrow.Open_Telemetry%s sparrow-open_telemetry.ads sparrow-open_telemetry.ali @22:13
+W Sparrow%s sparrow.ads sparrow.ali @24:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @25:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Text_IO
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Hashes
+EL Sparrow.Crypto.Macs
+EL Sparrow.Crypto.Random
+EL Sparrow.Deflate
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.Client_Wire
+EL Sparrow.Gzip
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.Json
+EL Sparrow.Json.Writers
+EL Sparrow.Json.Builders
+EL Sparrow.Metrics
+EL Sparrow.Migrations
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Frames
+EL Sparrow.Http.Hpack_Tables
+EL Sparrow.Http.Hpack
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Http_2
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Compression.Pool
+EL Sparrow.Http.Compression
+EL Sparrow.Http.Route_Patterns
+EL Sparrow.Http.Routers
+EL Sparrow.Http.Spans
+EL Sparrow.Http.Log
+EL Sparrow.IO.Events
+EL Sparrow.Http.Delivery
+EL Sparrow.IO.Process
+EL Sparrow.IO.Sockets
+EL Sparrow.Jwt
+EL Sparrow.Logs
+EL Sparrow.Open_Telemetry
+EL Sparrow.Sqlite
+EL Sparrow.Sqlite.Migrations
+EL Bookmark_Api
+EL Sparrow.Tls
+EL Example_Tls
+EL Sparrow.Client
+EL Sparrow.Http.Servers
+EL Sparrow.Http.Health
+
+D rest_service.adb 00000000 7249529C
+D bookmark_api.ads 00000000 00000000
+D example_tls.ads 00000000 00000000
+D sparrow-crypto-random.ads 00000000 00000000
+D sparrow-http.ads 00000000 00000000
+D sparrow-http-health.ads 00000000 00000000
+D sparrow-http-routers.ads 00000000 00000000
+D sparrow-http-servers.ads 00000000 00000000
+D sparrow-io-process.ads 00000000 00000000
+D sparrow-logs.ads 00000000 00000000
+D sparrow-open_telemetry.ads 00000000 00000000
+D sparrow.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

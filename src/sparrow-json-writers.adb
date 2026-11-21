@@ -1,4 +1,4 @@
-with Ada.Text_IO;
+with Text_IO;
 with Sparrow.Encoding;
 
 with Sparrow.Strings; use Sparrow.Strings;
@@ -60,7 +60,7 @@ package body Sparrow.Json.Writers is
 
    --  What comes before any value: nothing after a key or at the top, a comma between the items of an array.
    --  Fits is False where a value cannot go: after the top-level value is done, or in an object without a key.
-   procedure Begin_Value (This : in out Writer; Into : in out Buffer; Fits : out Boolean)
+   procedure Begin_Value (This : in out Writer; Into : in out Buffer; Fits : in out Boolean)
    is begin
       Fits := False;
       if not This.Sound or else This.Done then
@@ -212,7 +212,7 @@ package body Sparrow.Json.Writers is
    function Float_Image (Number : Long_Float) return Str;
 
    function Float_Image (Number : Long_Float) return Str is
-      package Float_Text is new Ada.Text_IO.Float_IO (Long_Float);
+      package Float_Text is new Text_IO.Float_IO (Long_Float);
 
       --  "  -d.dddE+nn" the way JavaScript writes numbers: plain decimals for exponents from -6 to 20,
       --  otherwise d.ddde[-]nn; no trailing zeros.

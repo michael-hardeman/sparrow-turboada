@@ -1,9 +1,11 @@
 with Sparrow.OS;
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with Sparrow.IO.Posix;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.IO is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
    -------------
    -- Message --
@@ -12,7 +14,7 @@ package body Sparrow.IO is
    function Message (Result : Error) return Str is
       Text : constant Str := OS.Error_Message (Result.Code);
    begin
-      return (if Text'Length <= 200 then Text else Text (Text'First .. Text'First + 199));
+      return (if Text'Length <= 200 then Text else Str'(Text (Text'First .. Text'First + 199)));
    end Message;
 
    -----------

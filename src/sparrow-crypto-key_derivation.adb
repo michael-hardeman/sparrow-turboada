@@ -1,10 +1,12 @@
 with Interfaces; use Interfaces;
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Crypto.Key_Derivation is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
    function PKCS5_PBKDF2_HMAC
      (Password : Address; Password_Length : int; Salt : Address; Salt_Length : int; Iterations : int;

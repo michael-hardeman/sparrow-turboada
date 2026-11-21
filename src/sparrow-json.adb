@@ -1,7 +1,20 @@
 with Sparrow.Encoding;
 
 with Sparrow.Strings; use Sparrow.Strings;
+with Unchecked_Deallocation;
 package body Sparrow.Json is
+
+   procedure Free is new Unchecked_Deallocation (Node_Array, Node_Array_Access);
+
+   procedure Initialize (This : in out Document) is
+   begin
+      This.Nodes := new Node_Array (1 .. This.Node_Capacity);
+   end Initialize;
+
+   procedure Finalize (This : in out Document) is
+   begin
+      Free (This.Nodes);
+   end Finalize;
 
    -----------
    -- Parse --
@@ -10,7 +23,7 @@ package body Sparrow.Json is
    procedure Parse
      (This    : in out Document;
       Source  : Str;
-      Valid   : out Boolean;
+      Valid   : in out Boolean;
       Options : Parse_Options := Default_Options)
    is
       Next   : Positive := Source'First; --  the next unread character of Source
@@ -114,7 +127,7 @@ package body Sparrow.Json is
       --------------
 
       --  The four hexadecimal digits of a \u escape.
-      procedure Hex_Quad (Result : out Natural)
+      procedure Hex_Quad (Result : in out Natural)
       is
          Digit : Natural;
       begin
@@ -187,7 +200,7 @@ package body Sparrow.Json is
       ------------------
 
       --  At the opening quote: the string's decoded text.
-      procedure Parse_String (Result : out Span)
+      procedure Parse_String (Result : in out Span)
       is
          First : constant Positive := This.Text_Length + 1;
       begin
@@ -250,7 +263,7 @@ package body Sparrow.Json is
       -- New_Node --
       --------------
 
-      procedure New_Node (Of_Kind : Kind; Item : out Node_Count)
+      procedure New_Node (Of_Kind : Kind; Item : in out Node_Count)
       is begin
          Item := No_Node;
          if This.Node_Total >= This.Node_Capacity then
@@ -267,7 +280,7 @@ package body Sparrow.Json is
       -- Parse_Literal --
       -------------------
 
-      procedure Parse_Literal (Word : Str; Of_Kind : Kind; Item : out Node_Count)
+      procedure Parse_Literal (Word : Str; Of_Kind : Kind; Item : in out Node_Count)
       is begin
          Item := No_Node;
          if Source'Last - Next + 1 < Word'Length or else Source (Next .. Next + (Word'Length - 1)) /= Word then
@@ -283,7 +296,7 @@ package body Sparrow.Json is
       -- Parse_Number --
       ------------------
 
-      procedure Parse_Number (Item : out Node_Count)
+      procedure Parse_Number (Item : in out Node_Count)
       is
          First : constant Positive := This.Text_Length + 1;
 
@@ -353,7 +366,7 @@ package body Sparrow.Json is
       -----------------
 
       --  One value and, for arrays and objects, everything inside it.
-      procedure Parse_Value (Depth : Natural; Item : out Node_Count)
+      procedure Parse_Value (Depth : Natural; Item : in out Node_Count)
       is
          Closing  : Char;
          Previous : Node_Count := No_Node;
@@ -481,7 +494,7 @@ package body Sparrow.Json is
          or else Item.Last > This.Text_Length
          or else Item.Last > This.Text_Capacity
       then ""
-      else This.Text (Item.First .. Item.Last));
+      else Str'(This.Text (Item.First .. Item.Last)));
 
    -------------
    -- Kind_Of --
@@ -516,7 +529,7 @@ package body Sparrow.Json is
    -- Get_Integer --
    -----------------
 
-   procedure Get_Integer (This : Document; Item : Node_Count; Value : out Long; Valid : out Boolean) is
+   procedure Get_Integer (This : Document; Item : Node_Count; Value : in out Long; Valid : in out Boolean) is
    begin
       if Kind_Of (This, Item) = Number_Kind then
          Sparrow.Encoding.Parse_Decimal (Text_Of (This, This.Nodes (Item).Value), Value, Valid);
@@ -532,8 +545,8 @@ package body Sparrow.Json is
 
    --  The text was checked against JSON's number grammar by Parse, which is within what 'Value reads; what
    --  'Value can still refuse is a magnitude Long_Float cannot hold.
-   procedure Convert (Image : Str; Value : out Long_Float; Valid : out Boolean);
-   procedure Convert (Image : Str; Value : out Long_Float; Valid : out Boolean) is
+   procedure Convert (Image : Str; Value : in out Long_Float; Valid : in out Boolean);
+   procedure Convert (Image : Str; Value : in out Long_Float; Valid : in out Boolean) is
    begin
       Value := Long_Float'Value (To_String (Image));
       Valid := True;
@@ -543,7 +556,7 @@ package body Sparrow.Json is
          Valid := False;
    end Convert;
 
-   procedure Get_Float (This : Document; Item : Node_Count; Value : out Long_Float; Valid : out Boolean) is begin
+   procedure Get_Float (This : Document; Item : Node_Count; Value : in out Long_Float; Valid : in out Boolean) is begin
       if Kind_Of (This, Item) = Number_Kind and then This.Nodes (Item).Value.First <= This.Nodes (Item).Value.Last
       then
          Convert (Text_Of (This, This.Nodes (Item).Value), Value, Valid);

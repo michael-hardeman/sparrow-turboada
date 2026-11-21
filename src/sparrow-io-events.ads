@@ -43,7 +43,7 @@ package Sparrow.IO.Events is
 
    function Is_Open (This : Poller) return Boolean;
 
-   procedure Open (This : in out Poller; Failure : out Error);
+   procedure Open (This : in out Poller; Failure : in out Error);
 
    procedure Close (This : in out Poller);
 
@@ -57,7 +57,7 @@ package Sparrow.IO.Events is
 
    --  Wait for events into Into (Into'First .. Into'First + Count - 1). Timeout < 0 waits forever, 0 only
    --  polls. Count is 0 on a timeout or an interrupted wait.
-   procedure Wait (This : in out Poller; Into : in out Event_Array; Timeout : Milliseconds; Count : out Natural);
+   procedure Wait (This : in out Poller; Into : in out Event_Array; Timeout : Milliseconds; Count : in out Natural);
 
    ---------------------------------------------------------------------------------------------------------------
    --  A Waker is watched by one Poller and signalled by any task.
@@ -66,7 +66,7 @@ package Sparrow.IO.Events is
 
    function Is_Open (This : Waker) return Boolean;
 
-   procedure Open (This : in out Waker; Failure : out Error);
+   procedure Open (This : in out Waker; Failure : in out Error);
 
    procedure Close (This : in out Waker);
 

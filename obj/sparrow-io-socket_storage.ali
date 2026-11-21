@@ -1,0 +1,26 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.IO.Socket_Storage%b sparrow-io-socket_storage.adb DF1EA16E PK @3:14
+FS 0
+SF sparrow__io__socket_storage__encode_s3974524670 R2
+SF sparrow__io__socket_storage__decode_s3245410504 R2
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @1:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.OS
+
+D sparrow-io-socket_storage.adb 00000000 DF1EA16E
+D sparrow-strings.ads 00000000 00000000

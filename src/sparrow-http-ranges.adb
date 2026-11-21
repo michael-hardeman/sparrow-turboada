@@ -4,7 +4,7 @@ with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Ranges is
 
    --  Digits as a number, held at Byte_Count'Last when larger; Valid is False for anything but digits.
-   procedure Read_Number (Text : Str; Value : out Byte_Count; Valid : out Boolean) is
+   procedure Read_Number (Text : Str; Value : in out Byte_Count; Valid : in out Boolean) is
    begin
       Value := 0;
       Valid := Text'Length > 0;

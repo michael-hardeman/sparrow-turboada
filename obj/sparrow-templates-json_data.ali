@@ -1,0 +1,37 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Templates.Json_Data%b sparrow-templates-json_data.adb F367D9AC PK @4:14
+FS 8
+SF sparrow__templates__json_data__source_s2863032660 R2
+SF sparrow__templates__json_data__node_of_s2859490172 R2
+SF sparrow__templates__json_data__kind_of_s3848465983 R2
+SF sparrow__templates__json_data__append_value_s3498265031 R2
+SF sparrow__templates__json_data__item_count_s3815780304 R2
+SF sparrow__templates__json_data__item_s3112155332 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Unchecked_Conversion%s unchecked_conversion.ads unchecked_conversion.ali @1:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @2:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Json
+EL Sparrow.OS
+EL Sparrow.Templates
+EL Sparrow.Templates.Json_Data
+
+D sparrow-templates-json_data.adb 00000000 F367D9AC
+D unchecked_conversion.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

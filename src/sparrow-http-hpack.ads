@@ -47,11 +47,11 @@ package Sparrow.Http.Hpack is
    procedure Decode
      (This      : in out Decoder;
       Block     : Str;
-      Text      : out Str;
-      Text_Last : out Natural;
-      Fields    : out Field_Array;
-      Count     : out Natural;
-      Result    : out Outcome);
+      Text      : in out Str;
+      Text_Last : in out Natural;
+      Fields    : in out Field_Array;
+      Count     : in out Natural;
+      Result    : in out Outcome);
 
    --  The encoder. Name must already be lower case, as HTTP/2 requires.
    procedure Encode_Status (Into : in out Buffer; Status : Status_Code);
@@ -62,7 +62,7 @@ package Sparrow.Http.Hpack is
    --  above the prefix, and Huffman decoding (5.2).
    procedure Encode_Integer (Into : in out Buffer; Value : Natural; Prefix_Bits : Positive; Flags : Natural);
 
-   procedure Decode_Huffman (Source : Str; Text : in out Str; Last : in out Natural; Result : out Outcome);
+   procedure Decode_Huffman (Source : Str; Text : in out Str; Last : in out Natural; Result : in out Outcome);
 
 private
 

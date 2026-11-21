@@ -1,0 +1,100 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Sessions%b sparrow-http-sessions.adb 80CB765F PK @12:14
+FS 4704
+SF sparrow__http__sessions__get_s2861883951 R2
+SF sparrow__http__sessions__has_s3353159172 R2
+SF sparrow__http__sessions__set_s4123154713 R2
+SF sparrow__http__sessions__remove_s2947035513 R2
+SF sparrow__http__sessions__clear_s2174823711 R2
+SF sparrow__http__sessions__renew_s2174823711 R2
+SF sparrow__http__sessions__set_generation_s2591838734 R2
+SF sparrow__http__sessions__generation_s3509874796 R2
+SF sparrow__http__sessions__check_generation_s2591838734 R2
+SF sparrow__http__sessions__csrf_token_s3561941011 R2
+SF sparrow__http__sessions__csrf_field_s3561941011 R2
+SF sparrow__http__sessions__csrf_valid_s3073687852 R2
+SF sparrow__http__sessions__random_secret_s3376723893 R2
+SF sparrow__http__sessions__memory_table_s4229760424 R2
+SF sparrow__http__sessions__count_s3620727491 R2
+SF sparrow__http__sessions__cookie_store_s3841013030 R2
+SF sparrow__http__sessions__table_store_s3750846537 R2
+SF sparrow__http__sessions__revoke_user_s3729658016 R2
+SF sparrow__http__sessions__load_s3065144342 R2
+SF sparrow__http__sessions__save_s2277091686 R2
+SF sparrow__http__sessions__image_of_s4000210170 R2
+SF sparrow__http__sessions__new_token_s3376723893 R2
+SF sparrow__http__sessions__image_s4000210170 R2
+SF sparrow__http__sessions__serialize_s3561941011 R2
+SF sparrow__http__sessions__deserialize_s2922424472 R2
+SF sparrow__http__sessions__clock_s2187272380 R2
+SF sparrow__http__sessions__key_of_s2676459095 R2
+SF sparrow__http__sessions__new_id_s3376723893 R2
+SF sparrow__http__sessions__fresh_s3034296063 R2
+SF sparrow__http__sessions__load_from_table_s3065144342 R2
+SF sparrow__http__sessions__read_memory_s3009750785 R2
+SF sparrow__http__sessions__write_memory_s3295467566 R2
+SF sparrow__http__sessions__delete_memory_s2813789939 R2
+SF sparrow__http__sessions__delete_memory_user_s2813789939 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Unchecked_Conversion%s unchecked_conversion.ads unchecked_conversion.ali @1:6
+W System%s system.ads system.ali @2:6
+W Sparrow.Base64%s sparrow-base64.ads sparrow-base64.ali @3:13
+W Sparrow.Http.Session_Envelope%s sparrow-http-session_envelope.ads sparrow-http-session_envelope.ali @4:18
+W Sparrow.Crypto.Key_Derivation%s sparrow-crypto-key_derivation.ads sparrow-crypto-key_derivation.ali @5:20
+W Sparrow.Crypto.Random%s sparrow-crypto-random.ads sparrow-crypto-random.ali @6:20
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @7:13
+W Sparrow.IO.Process%s sparrow-io-process.ads sparrow-io-process.ali @8:16
+W Sparrow.Times%s sparrow-times.ads sparrow-times.ali @9:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @11:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Ciphers
+EL Sparrow.Crypto.Key_Derivation
+EL Sparrow.Crypto.Random
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.Json
+EL Sparrow.OS
+EL Sparrow.Stores
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Session_Envelope
+EL Sparrow.IO.Process
+EL Sparrow.Http.Sessions
+
+D sparrow-http-sessions.adb 00000000 80CB765F
+D unchecked_conversion.ads 00000000 00000000
+D system.ads 00000000 00000000
+D sparrow-base64.ads 00000000 00000000
+D sparrow-http-session_envelope.ads 00000000 00000000
+D sparrow-crypto-key_derivation.ads 00000000 00000000
+D sparrow-crypto-random.ads 00000000 00000000
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-io-process.ads 00000000 00000000
+D sparrow-times.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

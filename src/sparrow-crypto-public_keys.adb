@@ -1,9 +1,11 @@
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with Sparrow.Crypto.Libcrypto; use Sparrow.Crypto.Libcrypto;
 with System; use System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Crypto.Public_Keys is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
    EVP_PKEY_RSA     : constant := 6;
    EVP_PKEY_EC      : constant := 408;
@@ -12,8 +14,14 @@ package body Sparrow.Crypto.Public_Keys is
 
    Minimum_Rsa_Bits : constant := 2048;
 
-   function EVP_PKEY_CTX_new_from_name (Library : Address; Name : Str; Properties : Address) return Address
+   --  The raw imports take addresses: this compiler passes an array's bounds too to a C import.
+   function EVP_PKEY_CTX_new_from_name_Raw (Library : Address; Name : Address; Properties : Address) return Address
       with Import, Convention => C, External_Name => "EVP_PKEY_CTX_new_from_name";
+   function EVP_PKEY_CTX_new_from_name (Library : Address; Name : Str; Properties : Address) return Address is
+      Name_Bytes : aliased constant Str := Name;
+   begin
+      return EVP_PKEY_CTX_new_from_name_Raw (Library, Name_Bytes'Address, Properties);
+   end EVP_PKEY_CTX_new_from_name;
    procedure EVP_PKEY_CTX_free (Context : Address)
       with Import, Convention => C, External_Name => "EVP_PKEY_CTX_free";
    function EVP_PKEY_fromdata_init (Context : Address) return int
@@ -34,9 +42,13 @@ package body Sparrow.Crypto.Public_Keys is
       with Import, Convention => C, External_Name => "EVP_PKEY_get_id";
    function EVP_PKEY_get_bits (Key : Address) return int
       with Import, Convention => C, External_Name => "EVP_PKEY_get_bits";
-   function EVP_PKEY_get_utf8_string_param
-     (Key : Address; Name : Str; Into : Address; Size : size_t; Length : access size_t) return int
+   function EVP_PKEY_get_utf8_string_param_Raw (Key : Address; Name : Address; Into : Address; Size : size_t; Length : access size_t) return int
       with Import, Convention => C, External_Name => "EVP_PKEY_get_utf8_string_param";
+   function EVP_PKEY_get_utf8_string_param (Key : Address; Name : Str; Into : Address; Size : size_t; Length : access size_t) return int is
+      Name_Bytes : aliased constant Str := Name;
+   begin
+      return EVP_PKEY_get_utf8_string_param_Raw (Key, Name_Bytes'Address, Into, Size, Length);
+   end EVP_PKEY_get_utf8_string_param;
    function EVP_sha256 return Address with Import, Convention => C, External_Name => "EVP_sha256";
    function EVP_DigestSignInit
      (Context : Address; Key_Context : Address; Kind : Address; Engine : Address; Key : Address) return int
@@ -81,7 +93,7 @@ package body Sparrow.Crypto.Public_Keys is
    ---------------------------------------------------------------------------------------------------------------
    --  References
 
-   overriding procedure Adjust (This : in out Key_Reference) is
+   procedure Adjust (This : in out Key_Reference) is
    begin
       if This.Handle /= Null_Address and then EVP_PKEY_up_ref (This.Handle) /= 1 then
          This.Handle := Null_Address;
@@ -89,7 +101,7 @@ package body Sparrow.Crypto.Public_Keys is
       end if;
    end Adjust;
 
-   overriding procedure Finalize (This : in out Key_Reference) is
+   procedure Finalize (This : in out Key_Reference) is
    begin
       if This.Handle /= Null_Address then
          EVP_PKEY_free (This.Handle);

@@ -1,0 +1,126 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Forum%b forum.adb F2C5E9BD SU @24:1
+FS 8
+SF _ada_forum R2
+SD Forum_Pages
+SD Example_Tls
+SD Sparrow
+SV Forum_Pages forum_pages__load_views_s2428157781 R2
+SV Forum_Pages forum_pages__style_folder_s3376723893 R2
+SV Forum_Pages forum_pages__open_connection_s2335419486 R2
+SV Forum_Pages forum_pages__close_connection_s2335419486 R2
+SV Forum_Pages forum_pages__home_s2983952399 R2
+SV Forum_Pages forum_pages__show_board_s2983952399 R2
+SV Forum_Pages forum_pages__show_thread_s2983952399 R2
+SV Forum_Pages forum_pages__members_s2983952399 R2
+SV Forum_Pages forum_pages__new_thread_s2983952399 R2
+SV Forum_Pages forum_pages__reply_s2983952399 R2
+SV Forum_Pages forum_pages__register_form_s2983952399 R2
+SV Forum_Pages forum_pages__register_s2983952399 R2
+SV Forum_Pages forum_pages__login_form_s2983952399 R2
+SV Forum_Pages forum_pages__login_s2983952399 R2
+SV Forum_Pages forum_pages__logout_s2983952399 R2
+SV Forum_Pages forum_pages__events_s2983952399 R2
+SV Example_Tls example_tls__security_s3888532455 R2
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Example_Tls%s example_tls.ads example_tls.ali @12:6
+W Forum_Pages%s forum_pages.ads forum_pages.ali @13:6
+W Sparrow.Http%s sparrow-http.ads sparrow-http.ali @14:13
+W Sparrow.Http.Limits%s sparrow-http-limits.ads sparrow-http-limits.ali @15:18
+W Sparrow.Http.Routers%s sparrow-http-routers.ads sparrow-http-routers.ali @16:18
+W Sparrow.Http.Servers%s sparrow-http-servers.ads sparrow-http-servers.ali @17:18
+W Sparrow.Http.Static%s sparrow-http-static.ads sparrow-http-static.ali @18:18
+W Sparrow.IO.Process%s sparrow-io-process.ads sparrow-io-process.ali @19:16
+W Sparrow.Valkey.Limits%s sparrow-valkey-limits.ads sparrow-valkey-limits.ali @20:20
+W Sparrow%s sparrow.ads sparrow.ali @22:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @23:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Forum_BBCode
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Ciphers
+EL Sparrow.Crypto.Key_Derivation
+EL Sparrow.Crypto.Random
+EL Sparrow.Deflate
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.Crypto.Passwords
+EL Sparrow.Gzip
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.Json
+EL Sparrow.Metrics
+EL Sparrow.Migrations
+EL Sparrow.OS
+EL Sparrow.Stores
+EL Sparrow.Templates
+EL Sparrow.Templates.Bindings
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Frames
+EL Sparrow.Http.Hpack_Tables
+EL Sparrow.Http.Hpack
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Http_2
+EL Sparrow.Http.Ranges
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Compression.Pool
+EL Sparrow.Http.Compression
+EL Sparrow.Http.Route_Patterns
+EL Sparrow.Http.Routers
+EL Sparrow.Http.Limits
+EL Sparrow.Http.Session_Envelope
+EL Sparrow.Http.Spans
+EL Sparrow.Http.Log
+EL Sparrow.Http.Event_Streams
+EL Sparrow.Http.Static
+EL Sparrow.IO.Events
+EL Sparrow.Http.Delivery
+EL Sparrow.Http.Streams
+EL Sparrow.IO.Process
+EL Sparrow.Http.Sessions
+EL Sparrow.IO.Sockets
+EL Sparrow.Logs
+EL Sparrow.Sqlite
+EL Sparrow.Sqlite.Migrations
+EL Sparrow.Tls
+EL Example_Tls
+EL Sparrow.Http.Servers
+EL Sparrow.Valkey_Protocol
+EL Sparrow.Valkey
+EL Sparrow.Valkey.Pools
+EL Sparrow.Valkey.Limits
+EL Sparrow.Valkey.Sessions
+EL Forum_Pages
+
+D forum.adb 00000000 F2C5E9BD
+D example_tls.ads 00000000 00000000
+D forum_pages.ads 00000000 00000000
+D sparrow-http.ads 00000000 00000000
+D sparrow-http-limits.ads 00000000 00000000
+D sparrow-http-routers.ads 00000000 00000000
+D sparrow-http-servers.ads 00000000 00000000
+D sparrow-http-static.ads 00000000 00000000
+D sparrow-io-process.ads 00000000 00000000
+D sparrow-valkey-limits.ads 00000000 00000000
+D sparrow.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

@@ -1,9 +1,11 @@
 --  The calls every POSIX body of Sparrow.IO makes, and errno. Platform says what differs between systems.
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.IO.Posix is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
    function Last_Errno return int;
 

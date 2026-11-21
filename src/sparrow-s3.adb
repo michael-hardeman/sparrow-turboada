@@ -1,5 +1,4 @@
-with Ada.Calendar.Formatting;
-with Ada.Environment_Variables;
+with Sparrow.OS;
 with Sparrow.Encoding;
 with Sparrow.S3.Signatures; use Sparrow.S3.Signatures;
 with Sparrow.Times;
@@ -9,13 +8,7 @@ package body Sparrow.S3 is
 
    Service : constant Str := "s3";
 
-   Unix_Epoch : constant Ada.Calendar.Time := Ada.Calendar.Formatting.Time_Of (1970, 1, 1, Time_Zone => 0);
-
-   function Now return Times.Unix_Seconds is
-      use type Ada.Calendar.Time;
-   begin
-      return Times.Unix_Seconds (Ada.Calendar.Clock - Unix_Epoch);
-   end Now;
+   function Now return Times.Unix_Seconds is (Times.Unix_Seconds (OS.Unix_Seconds));
 
    function Ends_With (Text, Suffix : Str) return Boolean is
      (Text'Length >= Suffix'Length and then Text (Text'Last - Suffix'Length + 1 .. Text'Last) = Suffix);
@@ -31,17 +24,17 @@ package body Sparrow.S3 is
    is
       Scheme_End : constant Natural := Index (Endpoint, "://");
       Rest       : constant Str :=
-        (if Scheme_End = 0 then "" else Endpoint (Scheme_End + 3 .. Endpoint'Last));
+        (if Scheme_End = 0 then "" else Str'(Endpoint (Scheme_End + 3 .. Endpoint'Last)));
       Slash      : constant Natural := Index (Rest, "/");
-      Host       : constant Str := (if Slash = 0 then Rest else Rest (Rest'First .. Slash - 1));
-      Scheme     : constant Str := (if Scheme_End = 0 then "" else Endpoint (Endpoint'First .. Scheme_End + 2));
+      Host       : constant Str := (if Slash = 0 then Rest else Str'(Rest (Rest'First .. Slash - 1)));
+      Scheme     : constant Str := (if Scheme_End = 0 then "" else Str'(Endpoint (Endpoint'First .. Scheme_End + 2)));
       Virtual    : constant Boolean := Ends_With (Host, ".amazonaws.com");
       Port_Colon : constant Natural := Index (Host, ":", Backward);
       Plain_Host : constant Str :=   --  without a port that is the scheme's anyway
         (if Port_Colon > 0
            and then ((Scheme = "https://" and then Host (Port_Colon .. Host'Last) = ":443")
                      or else (Scheme = "http://" and then Host (Port_Colon .. Host'Last) = ":80"))
-         then Host (Host'First .. Port_Colon - 1) else Host);
+         then Str'(Host (Host'First .. Port_Colon - 1)) else Host);
    begin
       if Scheme not in "https://" | "http://" or else Host = "" then
          raise Constraint_Error with "an S3 endpoint is an http:// or https:// URL";
@@ -61,7 +54,7 @@ package body Sparrow.S3 is
 
    function Bucket_From_Environment (Name : Str) return Bucket is
       function Variable (Name : Str; Default : Str := "") return Str is
-        (Ada.Environment_Variables.Value (Name, Default));
+        (OS.Variable (Name, Default));
       Region   : constant Str := Variable ("AWS_REGION", Default => "us-east-1");
       Endpoint : constant Str :=
         Variable ("AWS_ENDPOINT_URL_S3",
@@ -73,7 +66,7 @@ package body Sparrow.S3 is
 
    --  The encoded path of Key.
    function Path_Of (Where : Bucket; Key : Str) return Str is
-     (To_String (Where.Base_Path) & "/" & Uri_Encode (Key, Keep_Slash => True));
+     (To_Str (Where.Base_Path) & "/" & Uri_Encode (Key, Keep_Slash => True));
 
    --  "Code: Message" of an S3 error document, or the status when it has none.
    function Error_Of (Answer : Client.Response) return Str is
@@ -92,7 +85,7 @@ package body Sparrow.S3 is
       Code : constant Str := Element ("Code");
    begin
       if Code = "" then
-         return "HTTP" & Natural'Image (Client.Status (Answer));
+         return "HTTP " & Image (Client.Status (Answer));
       end if;
       return Code & ": " & Element ("Message");
    end Error_Of;
@@ -102,31 +95,31 @@ package body Sparrow.S3 is
      (Where      : Bucket;
       Method     : Str;
       Key        : Str;
-      Answer     : out Client.Response;
+      Answer     : in out Client.Response;
       Content    : Str := "";
       Media_Type : Str := "")
    is
       Stamp   : constant Str := Amz_Date (Now);
       Hash    : constant Str := Payload_Hash (Content);
       Path    : constant Str := Path_Of (Where, Key);
-      Token   : constant Str := To_String (Where.Session_Token);
+      Token   : constant Str := To_Str (Where.Session_Token);
       Headers : constant Str :=
-        "host:" & To_String (Where.Host) & LF
+        "host:" & To_Str (Where.Host) & LF
         & (if Media_Type = "" then "" else "content-type:" & Media_Type & LF)
         & "x-amz-content-sha256:" & Hash & LF
         & "x-amz-date:" & Stamp
         & (if Token = "" then "" else LF & "x-amz-security-token:" & Token);
       Signed  : constant Str :=
-        Signature (To_String (Where.Secret_Key), To_String (Where.Region), Service, Stamp,
+        Signature (To_Str (Where.Secret_Key), To_Str (Where.Region), Service, Stamp,
                    Canonical_Request (Method, Path, "", Headers, Hash));
       Sent    : constant Str :=   --  what the client adds of its own: all but host and content-type
         "x-amz-content-sha256: " & Hash & LF & "x-amz-date: " & Stamp & LF
         & (if Token = "" then "" else "x-amz-security-token: " & Token & LF)
-        & "Authorization: AWS4-HMAC-SHA256 Credential=" & To_String (Where.Access_Key) & "/"
-        & Scope (Stamp, To_String (Where.Region), Service)
+        & "Authorization: AWS4-HMAC-SHA256 Credential=" & To_Str (Where.Access_Key) & "/"
+        & Scope (Stamp, To_Str (Where.Region), Service)
         & ", SignedHeaders=" & Signed_Headers (Headers) & ", Signature=" & Signed;
    begin
-      Client.Send (Method, To_String (Where.Scheme) & To_String (Where.Host) & Path, Answer,
+      Client.Send (Method, To_Str (Where.Scheme) & To_Str (Where.Host) & Path, Answer,
                    Content    => Content,
                    Media_Type => (if Media_Type = "" then "application/octet-stream" else Media_Type),
                    Headers    => Sent,
@@ -201,22 +194,22 @@ package body Sparrow.S3 is
    is
       Stamp   : constant Str := Amz_Date (Now);
       Path    : constant Str := Path_Of (Where, Key);
-      Token   : constant Str := To_String (Where.Session_Token);
+      Token   : constant Str := To_Str (Where.Session_Token);
       Headers : constant Str :=
-        "host:" & To_String (Where.Host) & (if Media_Type = "" then "" else LF & "content-type:" & Media_Type);
+        "host:" & To_Str (Where.Host) & (if Media_Type = "" then "" else LF & "content-type:" & Media_Type);
       Query   : constant Str :=
         "X-Amz-Algorithm=AWS4-HMAC-SHA256"
         & "&X-Amz-Credential="
-        & Uri_Encode (To_String (Where.Access_Key) & "/" & Scope (Stamp, To_String (Where.Region), Service))
+        & Uri_Encode (To_Str (Where.Access_Key) & "/" & Scope (Stamp, To_Str (Where.Region), Service))
         & "&X-Amz-Date=" & Stamp
-        & "&X-Amz-Expires=" & Trim (Lifetime'Image, Left)
+        & "&X-Amz-Expires=" & Image (Long (Lifetime))
         & (if Token = "" then "" else "&X-Amz-Security-Token=" & Uri_Encode (Token))
         & "&X-Amz-SignedHeaders=" & Uri_Encode (Signed_Headers (Headers));
       Signed  : constant Str :=
-        Signature (To_String (Where.Secret_Key), To_String (Where.Region), Service, Stamp,
+        Signature (To_Str (Where.Secret_Key), To_Str (Where.Region), Service, Stamp,
                    Canonical_Request (Method, Path, Query, Headers, "UNSIGNED-PAYLOAD"));
    begin
-      return To_String (Where.Scheme) & To_String (Where.Host) & Path & "?" & Query & "&X-Amz-Signature=" & Signed;
+      return To_Str (Where.Scheme) & To_Str (Where.Host) & Path & "?" & Query & "&X-Amz-Signature=" & Signed;
    end Presigned;
 
    function Presigned_Get (Where : Bucket; Key : Str; Lifetime : Positive := 900) return Str is

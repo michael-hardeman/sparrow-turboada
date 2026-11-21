@@ -11,11 +11,8 @@
 --  warning is logged, at most every ten seconds.
 with Sparrow.Stores;
 with Sparrow.Strings; use Sparrow.Strings;
-with Sparrow.Valkey.Pools;
 
 package Sparrow.Valkey.Limits is
-
-   type Valkey_Buckets is limited new Stores.Bucket_Store with private;
 
    --  Buckets on the server at Url (see Server_At), for Http.Limits.Per_Key and Per_Client. Name sets them
    --  apart from other limits' (give each limit its own); Prefix, from other applications'.
@@ -26,19 +23,5 @@ package Sparrow.Valkey.Limits is
       Connections : Positive := 4;
       Trust_File  : Str := "") return Stores.Bucket_Store_Access;
 
-   overriding procedure Take
-     (This        : in out Valkey_Buckets;
-      Key         : Str;
-      Rate        : Long_Float;
-      Burst       : Positive;
-      Allowed     : out Boolean;
-      Retry_After : out Natural);
-
-private
-
-   type Valkey_Buckets is limited new Stores.Bucket_Store with record
-      Links  : Pools.Pool_Access;
-      Prefix : Str_Unbound;   --  "<prefix>limit:<name>:"
-   end record;
 
 end Sparrow.Valkey.Limits;

@@ -24,8 +24,8 @@ package body Sparrow.Http.Log is
       Message : Str;
       First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields)
    is begin
-      if Logs.Enabled (Logs.Debug) then
-         Logs.Log (Logs.Debug, Message,
+      if Logs.Enabled (Logs.Debug_Level) then
+         Logs.Log (Logs.Debug_Level, Message,
                    Trace_Fields (Context.Trace) & First & Second & Third & Fourth & Fifth & Sixth);
       end if;
    end Debug;
@@ -35,8 +35,8 @@ package body Sparrow.Http.Log is
       Message : Str;
       First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields)
    is begin
-      if Logs.Enabled (Logs.Info) then
-         Logs.Log (Logs.Info, Message,
+      if Logs.Enabled (Logs.Info_Level) then
+         Logs.Log (Logs.Info_Level, Message,
                    Trace_Fields (Context.Trace) & First & Second & Third & Fourth & Fifth & Sixth);
       end if;
    end Info;
@@ -46,8 +46,8 @@ package body Sparrow.Http.Log is
       Message : Str;
       First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields)
    is begin
-      if Logs.Enabled (Logs.Warning) then
-         Logs.Log (Logs.Warning, Message,
+      if Logs.Enabled (Logs.Warning_Level) then
+         Logs.Log (Logs.Warning_Level, Message,
                    Trace_Fields (Context.Trace) & First & Second & Third & Fourth & Fifth & Sixth);
       end if;
    end Warning;
@@ -57,8 +57,8 @@ package body Sparrow.Http.Log is
       Message : Str;
       First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields)
    is begin
-      if Logs.Enabled (Logs.Error) then
-         Logs.Log (Logs.Error, Message,
+      if Logs.Enabled (Logs.Error_Level) then
+         Logs.Log (Logs.Error_Level, Message,
                    Trace_Fields (Context.Trace) & First & Second & Third & Fourth & Fifth & Sixth);
       end if;
    end Error;

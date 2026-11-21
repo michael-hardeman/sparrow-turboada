@@ -1,10 +1,10 @@
-with Ada.Unchecked_Deallocation;
+with Unchecked_Deallocation;
 with Sparrow.Encoding;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Buffers is
 
-   procedure Deallocate is new Ada.Unchecked_Deallocation (Str, Ptr_Str);
+   procedure Deallocate is new Unchecked_Deallocation (Str, Ptr_Str);
 
    ----------
    -- Free --
@@ -16,7 +16,7 @@ package body Sparrow.Buffers is
       end if;
    end Free;
 
-   procedure Deallocate is new Ada.Unchecked_Deallocation (String_List, String_List_Access);
+   procedure Deallocate is new Unchecked_Deallocation (String_List, String_List_Access);
 
    ----------
    -- Free --

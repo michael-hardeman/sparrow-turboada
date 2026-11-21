@@ -1,0 +1,51 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Jwt%b sparrow-jwt.adb E3F8C95E PK @7:14
+FS 17
+SF sparrow__jwt__to_key_s3015147798 R2
+SF sparrow__jwt__sign_s2615897632 R2
+SF sparrow__jwt__sign_subject_s3678209258 R2
+SF sparrow__jwt__verify_s3987756841 R2
+SF sparrow__jwt__bearer_token_s2511072277 R2
+SF sparrow__jwt__check_signed_s3969510714 R2
+SF sparrow__jwt__seconds_of_s2246764923 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Sparrow.Base64%s sparrow-base64.ads sparrow-base64.ali @1:13
+W Sparrow.Buffers%s sparrow-buffers.ads sparrow-buffers.ali @2:13
+W Sparrow.Json.Writers%s sparrow-json-writers.ads sparrow-json-writers.ali @3:18
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @4:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @6:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Text_IO
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Hashes
+EL Sparrow.Crypto.Macs
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Json
+EL Sparrow.Json.Writers
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.Jwt
+
+D sparrow-jwt.adb 00000000 E3F8C95E
+D sparrow-base64.ads 00000000 00000000
+D sparrow-buffers.ads 00000000 00000000
+D sparrow-json-writers.ads 00000000 00000000
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

@@ -1,0 +1,60 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Static%b sparrow-http-static.adb 057967F1 PK @8:14
+FS 12
+SF sparrow__http__static__media_type_of_s2511072277 R2
+SF sparrow__http__static__is_safe_path_s3862502820 R2
+SF sparrow__http__static__serve_file_s3232583646 R2
+SF sparrow__http__static__folder_s2813941497 R2
+SF sparrow__http__static__answer_s4200349548 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Sparrow.OS%s sparrow-os.ads sparrow-os.ali @1:13
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @2:13
+W Sparrow.Http.Compression%s sparrow-http-compression.ads sparrow-http-compression.ali @3:18
+W Sparrow.Http.Ranges%s sparrow-http-ranges.ads sparrow-http-ranges.ali @4:18
+W Sparrow.Times%s sparrow-times.ads sparrow-times.ali @5:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @7:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Random
+EL Sparrow.Deflate
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.Gzip
+EL Sparrow.Json
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Ranges
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Compression.Pool
+EL Sparrow.Http.Compression
+EL Sparrow.Http.Route_Patterns
+EL Sparrow.Http.Routers
+EL Sparrow.Http.Static
+
+D sparrow-http-static.adb 00000000 057967F1
+D sparrow-os.ads 00000000 00000000
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-http-compression.ads 00000000 00000000
+D sparrow-http-ranges.ads 00000000 00000000
+D sparrow-times.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

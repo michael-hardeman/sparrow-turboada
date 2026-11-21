@@ -1,0 +1,25 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Ranges%b sparrow-http-ranges.adb A2BBB05D PK @4:14
+FS 0
+SF sparrow__http__ranges__parse_s2438834151 R2
+SF sparrow__http__ranges__read_number_s3059434953 R2
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @1:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @3:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Ranges
+
+D sparrow-http-ranges.adb 00000000 A2BBB05D
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

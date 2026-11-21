@@ -114,7 +114,7 @@ package body Sparrow.Deflate is
 
    --  The canonical codes of 3.2.2 for Lengths, bit-reversed: DEFLATE sends Huffman codes from their top bit,
    --  into a stream filled from each byte's bottom bit.
-   procedure Make_Codes (Lengths : Length_Array; Codes : out Code_Array)
+   procedure Make_Codes (Lengths : Length_Array; Codes : in out Code_Array)
    is
       Count : array (Code_Length) of Unsigned_32 := (others => 0);
       Next  : array (Code_Length) of Unsigned_32 := (others => 0);
@@ -142,7 +142,7 @@ package body Sparrow.Deflate is
    --  Code lengths of at most Limit bits for symbols used Frequency times: a Huffman code, then lengths past
    --  Limit brought in while keeping the code complete (as miniz does). At least two symbols get codes, used or
    --  not: decoders refuse a code of one symbol.
-   procedure Build_Lengths (Frequency : Count_Array; Limit : Code_Length; Lengths : out Length_Array)
+   procedure Build_Lengths (Frequency : Count_Array; Limit : Code_Length; Lengths : in out Length_Array)
    is
       subtype Node is Positive range 1 .. 2 * Max_Alphabet;
       Weights : array (Node) of Unsigned_64 := (others => 0);
@@ -603,8 +603,8 @@ package body Sparrow.Deflate is
       Input    : Str;
       Position : Positive;
       Hash     : Hash_Index;
-      Length   : out Natural;
-      Distance : out Natural)
+      Length   : in out Natural;
+      Distance : in out Natural)
    is
       Room      : constant Natural := Natural'Min (Max_Match, Input'Last - Position + 1);
       Offset    : constant Unsigned_32 := Offset_Of (Input, Position);
@@ -647,8 +647,8 @@ package body Sparrow.Deflate is
      (Work   : in out State;
       Input  : Str;
       Output : in out Str;
-      Last   : out Natural;
-      Fits   : out Boolean)
+      Last   : in out Natural;
+      Fits   : in out Boolean)
    is
       Into        : Writer := (Bits => 0, Count => 0, Next => Output'First, Full => False);
       Top         : constant array (Hash_Width) of Hash_Index :=

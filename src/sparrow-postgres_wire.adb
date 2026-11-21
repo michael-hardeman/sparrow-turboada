@@ -1,4 +1,4 @@
-with Ada.Unchecked_Conversion;
+with Unchecked_Conversion;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Postgres_Wire is
@@ -40,8 +40,8 @@ package body Sparrow.Postgres_Wire is
      (Data     : Str;
       Last     : Natural;
       Position : in out Positive;
-      Item     : out Field;
-      Valid    : out Boolean)
+      Item     : in out Field;
+      Valid    : in out Boolean)
    is
       Length : Long;
    begin
@@ -89,7 +89,7 @@ package body Sparrow.Postgres_Wire is
    ----------
 
    function Text (Data : Str; Item : Field) return Str is
-     (if Inside (Data, Item) then Data (Item.Position .. Item.Position + Item.Length - 1) else "");
+     (if Inside (Data, Item) then Str'(Data (Item.Position .. Item.Position + Item.Length - 1)) else "");
 
    -------------------
    -- Integer_Value --
@@ -134,8 +134,8 @@ package body Sparrow.Postgres_Wire is
    --  Outside SPARK: reinterpreting bits as a float. The result is checked with 'Valid before it is used, so
    --  NaN and infinities read as 0.0.
    function Float_Value (Data : Str; Item : Field) return Long_Float is
-      function To_Float is new Ada.Unchecked_Conversion (Unsigned_32, Float);
-      function To_Long_Float is new Ada.Unchecked_Conversion (Unsigned_64, Long_Float);
+      function To_Float is new Unchecked_Conversion (Unsigned_32, Float);
+      function To_Long_Float is new Unchecked_Conversion (Unsigned_64, Long_Float);
    begin
       if not Inside (Data, Item) then
          return 0.0;

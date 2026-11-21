@@ -1,12 +1,14 @@
 --  What Linux (glibc or musl, x86-64 or AArch64) numbers and lays out differently from the BSDs: the rest of
 --  the POSIX bodies (../posix) are written against this.
 with Interfaces; use Interfaces;
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with Sparrow.IO.Socket_Storage;
 with System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.IO.Platform is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
    type Int_Access is access all int with Convention => C;
    function Errno_Location return Int_Access

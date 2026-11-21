@@ -9,7 +9,7 @@ package body Sparrow.Chunked is
          when 'A' .. 'F' => Char'Pos (Symbol) - Char'Pos ('A') + 10,
          when others     => 0);
 
-   procedure Decode (This : in out Decoder; Received : Str; Consumed : out Natural; Content : out Span) is
+   procedure Decode (This : in out Decoder; Received : Str; Consumed : in out Natural; Content : in out Span) is
       Position : Positive;   --  the next byte to look at
 
       procedure Fail (Too_Large : Boolean) is begin

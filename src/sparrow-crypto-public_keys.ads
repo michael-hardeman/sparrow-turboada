@@ -65,8 +65,8 @@ private
       Kind   : Key_Kind := None;
    end record;
 
-   overriding procedure Adjust (This : in out Key_Reference);
-   overriding procedure Finalize (This : in out Key_Reference);
+   procedure Adjust (This : in out Key_Reference);
+   procedure Finalize (This : in out Key_Reference);
 
    No_Reference : constant Key_Reference := (Ada.Finalization.Controlled with Handle => System.Null_Address,
                                              Kind => None);

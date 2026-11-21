@@ -19,7 +19,7 @@ package Sparrow.Times is
    function Rfc3339 (Time : Unix_Microseconds) return Rfc3339_Text;
 
    --  The reverse, for the forms Rfc3339 writes and the same with a numeric offset or without a fraction.
-   procedure Parse_Rfc3339 (Source : Str; Time : out Unix_Microseconds; Valid : out Boolean);
+   procedure Parse_Rfc3339 (Source : Str; Time : in out Unix_Microseconds; Valid : in out Boolean);
 
    --  The HTTP date (RFC 9110 IMF-fixdate): Sun, 06 Nov 1994 08:49:37 GMT.
    subtype Http_Date_Text is Str (1 .. 29);

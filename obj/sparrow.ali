@@ -1,0 +1,14 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow%b sparrow.adb 7ECA98D6 PK @1:14
+FS 0
+SF sparrow__floor_s2973613743 R2
+SF sparrow__ceiling_s2973613743 R2
+SF sparrow__truncation_s2973613743 R2
+
+EL Sparrow
+
+D sparrow.adb 00000000 7ECA98D6

@@ -100,8 +100,8 @@ package body Sparrow.Metrics is
          Kind    : Metric_Kind;
          Bounds  : Bucket_Bounds;
          Set     : Str;
-         First   : out Positive;
-         Of_Name : out Positive);
+         First   : in out Positive;
+         Of_Name : in out Positive);
    end Registry;
 
    protected body Registry is
@@ -112,8 +112,8 @@ package body Sparrow.Metrics is
          Kind    : Metric_Kind;
          Bounds  : Bucket_Bounds;
          Set     : Str;
-         First   : out Positive;
-         Of_Name : out Positive)
+         First   : in out Positive;
+         Of_Name : in out Positive)
       is
          Found : Natural := 0;
          Width : constant Positive := (if Kind = Histogram_Kind then Bounds'Length + 2 else 1);
@@ -127,7 +127,7 @@ package body Sparrow.Metrics is
 
          if Found = 0 then
             if Family_Total = Max_Families then
-               raise Invalid_Metric with "more than" & Max_Families'Image & " metric names";
+               raise Invalid_Metric with "more than" & Integer'Image (Max_Families) & " metric names";
             end if;
             Families (Family_Total + 1) :=
               (Name   => new Str'(Name),
@@ -277,9 +277,9 @@ package body Sparrow.Metrics is
    --  the text format
 
    function Whole_Image (Value : Long) return Str is
-      Text : constant Str := To_Str (Value'Image);
+      Text : constant Str := To_Str (Long'Image (Value));
    begin
-      return (if Text (Text'First) = ' ' then Text (Text'First + 1 .. Text'Last) else Text);
+      return (if Text (Text'First) = ' ' then Str'(Text (Text'First + 1 .. Text'Last)) else Text);
    end Whole_Image;
 
    --  Millionths as a decimal: 2500000 is "2.5", 5000 is "0.005".

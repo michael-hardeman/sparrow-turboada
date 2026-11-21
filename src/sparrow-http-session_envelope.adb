@@ -4,10 +4,10 @@ package body Sparrow.Http.Session_Envelope is
 
    procedure Read_Head
      (Text   : Str;
-      Issued : out Long;
-      Token  : out Span;
-      Next   : out Positive;
-      Valid  : out Boolean)
+      Issued : in out Long;
+      Token  : in out Span;
+      Next   : in out Positive;
+      Valid  : in out Boolean)
    is
       Line_End : Natural := 0;
    begin
@@ -34,7 +34,7 @@ package body Sparrow.Http.Session_Envelope is
       Next  := Line_End + Token_Length + 1;
    end Read_Head;
 
-   procedure Read_Field (Text : Str; Position : in out Positive; Field : out Span; Valid : out Boolean) is
+   procedure Read_Field (Text : Str; Position : in out Positive; Field : in out Span; Valid : in out Boolean) is
       Place  : Positive := Position;
       Length : Long := 0;
    begin

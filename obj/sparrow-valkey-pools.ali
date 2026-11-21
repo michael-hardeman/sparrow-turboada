@@ -1,0 +1,36 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Valkey.Pools%b sparrow-valkey-pools.adb 2ED59D14 PK @4:14
+FS 20
+SF sparrow__valkey__pools__new_pool_s3074614369 R2
+SF sparrow__valkey__pools__with_connection_s2525652881 R2
+SF sparrow__valkey__pools__read_replies_s3557550934 R2
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @2:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.IO.Sockets
+EL Sparrow.Tls
+EL Sparrow.Valkey_Protocol
+EL Sparrow.Valkey
+EL Sparrow.Valkey.Pools
+
+D sparrow-valkey-pools.adb 00000000 2ED59D14
+D sparrow-strings.ads 00000000 00000000

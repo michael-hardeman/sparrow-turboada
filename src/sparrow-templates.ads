@@ -14,6 +14,7 @@
 --  Replacing this engine: nothing else in Sparrow depends on it. A handler's response body is a
 --  Sparrow.Buffers.Buffer, and any engine that appends to one fits in the same place.
 with Sparrow.Buffers; use Sparrow.Buffers;
+with System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Templates is
@@ -33,22 +34,34 @@ package Sparrow.Templates is
       List,
       Object);
 
-   type Data_Source is limited interface;
+   --  A source of values: its actions, each called with its Context. Top is the scope rendering starts in.
+   --  On_Kind_Of: what Name is inside Within; Name is a single name, never dotted, and "." is Within itself.
+   --  On_Append_Value: a Scalar's text appended to To, unescaped (the engine escapes it); nothing for other kinds.
+   --  On_Item_Count: how many items a List has; 1 for an Object.
+   --  On_Item: the scope of a List's Index-th item (from 1), or of an Object (Index = 1).
+   type Kind_Action is access function (Context : System.Address; Within : Scope; Name : Str_UTF8) return Value_Kind;
+   type Append_Action is access procedure
+     (Context : System.Address; Within : Scope; Name : Str_UTF8; To : in out Buffer);
+   type Count_Action is access function (Context : System.Address; Within : Scope; Name : Str_UTF8) return Natural;
+   type Item_Action is access function
+     (Context : System.Address; Within : Scope; Name : Str_UTF8; Index : Positive) return Scope;
 
-   --  The scope rendering starts in.
-   function Top (This : Data_Source) return Scope is abstract;
+   type Data_Source is record
+      Context         : System.Address := System.Null_Address;
+      Top             : Scope := 0;
+      On_Kind_Of      : Kind_Action;
+      On_Append_Value : Append_Action;
+      On_Item_Count   : Count_Action;
+      On_Item         : Item_Action;
+   end record;
 
-   --  What Name is inside Within. Name is a single name, never dotted; "." is Within itself.
-   function Kind_Of (This : Data_Source; Within : Scope; Name : Str_UTF8) return Value_Kind is abstract;
-
-   --  Append a Scalar's text to To, unescaped (the engine escapes it); nothing for other kinds.
-   procedure Append_Value (This : Data_Source; Within : Scope; Name : Str_UTF8; To : in out Buffer) is abstract;
-
-   --  How many items a List has; 1 for an Object.
-   function Item_Count (This : Data_Source; Within : Scope; Name : Str_UTF8) return Natural is abstract;
-
-   --  The scope of a List's Index-th item (from 1), or of an Object (Index = 1).
-   function Item (This : Data_Source; Within : Scope; Name : Str_UTF8; Index : Positive) return Scope is abstract;
+   function Kind_Of (This : Data_Source; Within : Scope; Name : Str_UTF8) return Value_Kind is
+     (This.On_Kind_Of (This.Context, Within, Name));
+   function Item_Count (This : Data_Source; Within : Scope; Name : Str_UTF8) return Natural is
+     (This.On_Item_Count (This.Context, Within, Name));
+   function Item (This : Data_Source; Within : Scope; Name : Str_UTF8; Index : Positive) return Scope is
+     (This.On_Item (This.Context, Within, Name, Index));
+   procedure Append_Value (This : Data_Source; Within : Scope; Name : Str_UTF8; To : in out Buffer);
 
    ---------------------------------------------------------------------------------------------------------------
    --  Templates.
@@ -57,14 +70,14 @@ package Sparrow.Templates is
 
    --  Compile Source (bytes, as read from a file). Valid is False when it is not UTF-8, for an unclosed tag,
    --  and for a section closed under another name or never closed.
-   procedure Compile (This : in out Template; Source : Str; Valid : out Boolean);
+   procedure Compile (This : in out Template; Source : Str; Valid : in out Boolean);
 
    --  Where the first error is in the source last compiled (a character position; 0 when it compiled).
    function Error_Position (This : Template) return Natural;
 
    --  Append the rendering to Into. Partials render as nothing (there is no Library to find them in); a
    --  template that did not compile renders as nothing.
-   procedure Render (This : Template; Data : Data_Source'Class; Into : in out Buffer);
+   procedure Render (This : Template; Data : Data_Source; Into : in out Buffer);
 
    procedure Free (This : in out Template);
 
@@ -75,7 +88,7 @@ package Sparrow.Templates is
    type Library is limited private;
 
    --  Compile Source under Name, replacing a template already there.
-   procedure Add (This : in out Library; Name : Str_UTF8; Source : Str; Valid : out Boolean);
+   procedure Add (This : in out Library; Name : Str_UTF8; Source : Str; Valid : in out Boolean);
 
    --  Add every file of Directory ending in Extension, named by its file name without the extension
    --  ("layout.mustache" is "layout"). Loaded counts those that compiled, Failed those that did not or could
@@ -83,8 +96,8 @@ package Sparrow.Templates is
    procedure Load_Directory
      (This      : in out Library;
       Directory : Str;
-      Loaded    : out Natural;
-      Failed    : out Natural;
+      Loaded    : in out Natural;
+      Failed    : in out Natural;
       Extension : Str := ".mustache");
 
    function Contains (This : Library; Name : Str_UTF8) return Boolean;
@@ -94,9 +107,9 @@ package Sparrow.Templates is
    procedure Render
      (This  : Library;
       Name  : Str;
-      Data  : Data_Source'Class;
+      Data  : Data_Source;
       Into  : in out Buffer;
-      Found : out Boolean);
+      Found : in out Boolean);
 
    Max_Partial_Depth : constant := 32;
 

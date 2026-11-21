@@ -43,7 +43,7 @@ package Sparrow.Jwt.Key_Sets is
       Token          : Str;
       Now            : Unix_Seconds;
       Claims         : in out Json.Document;
-      Valid          : out Boolean;
+      Valid          : in out Boolean;
       Require_Expiry : Boolean := True);
 
    --  A token carrying Claims (a JSON object's text), signed with Key, naming Key_Id in its header: for others

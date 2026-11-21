@@ -19,8 +19,8 @@ package Sparrow.Deflate is
      (Work   : in out State;
       Input  : Str;
       Output : in out Str;
-      Last   : out Natural;
-      Fits   : out Boolean);
+      Last   : in out Natural;
+      Fits   : in out Boolean);
 
 private
 

@@ -23,7 +23,7 @@ private
    type Lent_Array is array (Positive range <>) of Boolean;
 
    protected type Lender (Size : Positive) is
-      entry Borrow (Index : out Positive);
+      entry Borrow (Index : in out Positive);
       procedure Give_Back (Index : Positive);
    private
       Lent      : Lent_Array (1 .. Size) := (others => False);

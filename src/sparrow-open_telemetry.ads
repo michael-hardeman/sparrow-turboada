@@ -30,7 +30,7 @@ package Sparrow.Open_Telemetry is
    --  OTEL_EXPORTER_OTLP_ENDPOINT (to which "/v1/traces" is added) is set; otherwise Started is False and
    --  nothing starts. Also read: OTEL_SERVICE_NAME (else Default_Service), OTEL_TRACES_SAMPLER_ARG (the ratio,
    --  else 1) and OTEL_EXPORTER_OTLP_HEADERS ("name=value,name=value", values percent-encoded).
-   procedure Start_From_Environment (Default_Service : Str; Started : out Boolean);
+   procedure Start_From_Environment (Default_Service : Str; Started : in out Boolean);
 
    --  Send every span queued so far, then return.
    procedure Flush;

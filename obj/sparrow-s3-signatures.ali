@@ -1,0 +1,61 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.S3.Signatures%b sparrow-s3-signatures.adb 74BC866F PK @7:14
+FS 18
+SF sparrow__s3__signatures__uri_encode_s2889411810 R2
+SF sparrow__s3__signatures__amz_date_s3849867844 R2
+SF sparrow__s3__signatures__payload_hash_s2511072277 R2
+SF sparrow__s3__signatures__signed_headers_s2511072277 R2
+SF sparrow__s3__signatures__canonical_request_s3907317785 R2
+SF sparrow__s3__signatures__signature_s3907317785 R2
+SF sparrow__s3__signatures__scope_s3081327883 R2
+SF sparrow__s3__signatures__split_s2816586381 R2
+SF sparrow__s3__signatures__canonical_headers_s4293091720 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Ada.Containers%s ada-containers.ads ada-containers.ali @1:9
+W Sparrow.Crypto.Hashes%s sparrow-crypto-hashes.ads sparrow-crypto-hashes.ali @2:20
+W Sparrow.Crypto.Macs%s sparrow-crypto-macs.ads sparrow-crypto-macs.ali @3:20
+W Sparrow.Crypto%s sparrow-crypto.ads sparrow-crypto.ali @4:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @6:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Hashes
+EL Sparrow.Crypto.Macs
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.Client_Wire
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.IO.Process
+EL Sparrow.IO.Sockets
+EL Sparrow.S3.Signatures
+EL Sparrow.S3
+EL Sparrow.Tls
+EL Sparrow.Client
+
+D sparrow-s3-signatures.adb 00000000 74BC866F
+D ada-containers.ads 00000000 00000000
+D sparrow-crypto-hashes.ads 00000000 00000000
+D sparrow-crypto-macs.ads 00000000 00000000
+D sparrow-crypto.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

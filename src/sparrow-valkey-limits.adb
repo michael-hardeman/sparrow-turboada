@@ -1,5 +1,7 @@
-with Ada.Exceptions;
-with Ada.Real_Time; use Ada.Real_Time;
+with Unchecked_Conversion;
+with System;
+with Sparrow.OS;
+with Sparrow.Valkey.Pools;
 with Sparrow.Logs;
 
 with Sparrow.Strings; use Sparrow.Strings;
@@ -22,17 +24,17 @@ package body Sparrow.Valkey.Limits is
 
    --  When the last warning about an unreachable server was logged: one every ten seconds is enough.
    protected Warnings is
-      procedure Due (Now : Time; Log : out Boolean; Skipped : out Natural);
+      procedure Due (Now : Duration; Log : in out Boolean; Skipped : in out Natural);
    private
       Warned : Boolean := False;
-      Last   : Time := Time_First;
+      Last   : Duration := 0.0;   --  OS.Monotonic
       Quiet  : Natural := 0;
    end Warnings;
 
    protected body Warnings is
-      procedure Due (Now : Time; Log : out Boolean; Skipped : out Natural) is
+      procedure Due (Now : Duration; Log : in out Boolean; Skipped : in out Natural) is
       begin
-         Log := not Warned or else Now - Last >= Seconds (10);
+         Log := not Warned or else Now - Last >= 10.0;
          if Log then
             Warned  := True;
             Last    := Now;
@@ -45,6 +47,21 @@ package body Sparrow.Valkey.Limits is
       end Due;
    end Warnings;
 
+   type Valkey_Buckets is record
+      Links  : Pools.Pool_Access;
+      Prefix : Str_Unbound;   --  "<prefix>limit:<name>:"
+   end record;
+   type Ptr_Valkey_Buckets is access Valkey_Buckets;
+   function To_Buckets is new Unchecked_Conversion (System.Address, Ptr_Valkey_Buckets);
+
+   procedure Take
+     (Context     : System.Address;
+      Key         : Str;
+      Rate        : Long_Float;
+      Burst       : Positive;
+      Allowed     : in out Boolean;
+      Retry_After : in out Natural);
+
    function Buckets
      (Url         : Str;
       Name        : Str;
@@ -52,17 +69,22 @@ package body Sparrow.Valkey.Limits is
       Connections : Positive := 4;
       Trust_File  : Str := "") return Stores.Bucket_Store_Access
    is
-     (new Valkey_Buckets'(Links  => Pools.New_Pool (Server_At (Url, Trust_File => Trust_File), Connections),
-                          Prefix => To_Str_Unbound (Prefix & "limit:" & Name & ":")));
+      State : constant Ptr_Valkey_Buckets :=
+        new Valkey_Buckets'(Links  => Pools.New_Pool (Server_At (Url, Trust_File => Trust_File), Connections),
+                            Prefix => To_Str_Unbound (Prefix & "limit:" & Name & ":"));
+   begin
+      return new Stores.Bucket_Store'(Context => State.all'Address, On_Take => Take'Access);
+   end Buckets;
 
-   overriding procedure Take
-     (This        : in out Valkey_Buckets;
+   procedure Take
+     (Context     : System.Address;
       Key         : Str;
       Rate        : Long_Float;
       Burst       : Positive;
-      Allowed     : out Boolean;
-      Retry_After : out Natural)
+      Allowed     : in out Boolean;
+      Retry_After : in out Natural)
    is
+      This           : Valkey_Buckets renames To_Buckets (Context).all;
       Result_Allowed : Boolean := True;
       Result_Wait    : Natural := 0;
 
@@ -70,8 +92,8 @@ package body Sparrow.Valkey.Limits is
          Answer : Reply;
       begin
          Start (Link, "EVAL"); Add (Link, Take_Script); Add (Link, 1);
-         Add (Link, To_String (This.Prefix) & Key);
-         Add (Link, Long_Float'Image (Rate)); Add (Link, Long (Burst));
+         Add (Link, To_Str (This.Prefix) & Key);
+         Add (Link, To_Str (Long_Float'Image (Rate))); Add (Link, Long (Burst));
          Read_Reply (Link, Answer);
          if Kind (Answer) = Error then
             raise Command_Error with To_String (Text (Link, Answer));
@@ -92,11 +114,11 @@ package body Sparrow.Valkey.Limits is
                Log     : Boolean;
                Skipped : Natural;
             begin
-               Warnings.Due (Clock, Log, Skipped);
+               Warnings.Due (OS.Monotonic, Log, Skipped);
                if Log then
                   Logs.Warning ("rate limit not checked, request let through: "
-                                & Ada.Exceptions.Exception_Message (Problem)
-                                & (if Skipped > 0 then " (and" & Skipped'Image & " more since the last warning)"
+                                & To_Str (Exception_Message (Problem))
+                                & (if Skipped > 0 then " (and " & Image (Long (Skipped)) & " more since the last warning)"
                                    else ""));
                end if;
             end;

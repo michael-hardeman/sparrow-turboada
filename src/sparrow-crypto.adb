@@ -1,9 +1,11 @@
 with Sparrow.OS;
-with Interfaces.C; use Interfaces.C;
+with Interfaces.C;
 with System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Crypto is
+
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
 
    function CRYPTO_memcmp (Left, Right : System.Address; Length : size_t) return int
       with Import, Convention => C, External_Name => "CRYPTO_memcmp";

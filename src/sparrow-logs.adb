@@ -1,4 +1,4 @@
-with Ada.Unchecked_Deallocation;
+with Unchecked_Deallocation;
 with Sparrow.Encoding;
 with Sparrow.IO.Process;
 with Sparrow.Metrics;
@@ -7,7 +7,7 @@ with Sparrow.Times;
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Logs is
 
-   Threshold_Now : Level := Info with Atomic;
+   Threshold_Now : Level := Info_Level with Atomic;
    Style_Now     : Format := Text with Atomic;
    Sink_Now      : Sink := null;
 
@@ -46,7 +46,7 @@ package body Sparrow.Logs is
 
    function Enabled (At_Level : Level) return Boolean is (At_Level >= Threshold_Now);
 
-   procedure Configure (Threshold : Level := Info; Style : Format := Text) is begin
+   procedure Configure (Threshold : Level := Info_Level; Style : Format := Text) is begin
       Threshold_Now := Threshold;
       Style_Now     := Style;
    end Configure;
@@ -126,10 +126,10 @@ package body Sparrow.Logs is
    end Put_Message;
 
    function Level_Name (At_Level : Level) return Str is
-     (case At_Level is when Debug => "debug", when Info => "info", when Warning => "warning", when Error => "error");
+     (case At_Level is when Debug_Level => "debug", when Info_Level => "info", when Warning_Level => "warning", when Error_Level => "error");
 
    Level_Columns : constant array (Level) of Str (1 .. 8) :=
-     (Debug => "DEBUG   ", Info => "INFO    ", Warning => "WARNING ", Error => "ERROR   ");
+     (Debug_Level => "DEBUG   ", Info_Level => "INFO    ", Warning_Level => "WARNING ", Error_Level => "ERROR   ");
 
 
    function Timestamp return Times.Rfc3339_Text is
@@ -230,7 +230,7 @@ package body Sparrow.Logs is
 
    function Format_Line (At_Level : Level; Message : Str; Details : Fields := No_Fields) return Str is
       type Text_Access is access Str;
-      procedure Free is new Ada.Unchecked_Deallocation (Str, Text_Access);
+      procedure Free is new Unchecked_Deallocation (Str, Text_Access);
       Room : constant Positive := Worst_Length (Message, Details);
    begin
       if Room <= 16_384 then
@@ -363,7 +363,7 @@ package body Sparrow.Logs is
          Put (This.Text, This.Last, '}');
       end if;
       if Target = null then
-         Write_Out (This.Text (1 .. This.Last), Urgent => This.At_Level >= Warning);
+         Write_Out (This.Text (1 .. This.Last), Urgent => This.At_Level >= Warning_Level);
       else
          Target (This.Text (1 .. This.Last));
       end if;
@@ -397,7 +397,7 @@ package body Sparrow.Logs is
             Line : constant Str := Format_Line (At_Level, Message, Details);
          begin
             if Target = null then
-               Write_Out (Line, Urgent => At_Level >= Warning);
+               Write_Out (Line, Urgent => At_Level >= Warning_Level);
             else
                Target (Line);
             end if;
@@ -408,32 +408,32 @@ package body Sparrow.Logs is
             Last : Natural;
          begin
             Format_Into (Line, Last, At_Level, Message, Details);
-            Write_Out (Line (1 .. Last), Urgent => At_Level >= Warning);
+            Write_Out (Line (1 .. Last), Urgent => At_Level >= Warning_Level);
          end;
       end if;
    end Log;
 
    procedure Debug (Message : Str; First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields) is begin
-      if Enabled (Logs.Debug) then
-         Log (Logs.Debug, Message, First & Second & Third & Fourth & Fifth & Sixth);
+      if Enabled (Logs.Debug_Level) then
+         Log (Logs.Debug_Level, Message, First & Second & Third & Fourth & Fifth & Sixth);
       end if;
    end Debug;
 
    procedure Info (Message : Str; First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields) is begin
-      if Enabled (Logs.Info) then
-         Log (Logs.Info, Message, First & Second & Third & Fourth & Fifth & Sixth);
+      if Enabled (Logs.Info_Level) then
+         Log (Logs.Info_Level, Message, First & Second & Third & Fourth & Fifth & Sixth);
       end if;
    end Info;
 
    procedure Warning (Message : Str; First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields) is begin
-      if Enabled (Logs.Warning) then
-         Log (Logs.Warning, Message, First & Second & Third & Fourth & Fifth & Sixth);
+      if Enabled (Logs.Warning_Level) then
+         Log (Logs.Warning_Level, Message, First & Second & Third & Fourth & Fifth & Sixth);
       end if;
    end Warning;
 
    procedure Error (Message : Str; First, Second, Third, Fourth, Fifth, Sixth : Fields := No_Fields) is begin
-      if Enabled (Logs.Error) then
-         Log (Logs.Error, Message, First & Second & Third & Fourth & Fifth & Sixth);
+      if Enabled (Logs.Error_Level) then
+         Log (Logs.Error_Level, Message, First & Second & Third & Fourth & Fifth & Sixth);
       end if;
    end Error;
 
@@ -443,10 +443,10 @@ begin
       Wanted_Level    : constant Str := To_Lower (IO.Process.Environment ("LOG_LEVEL", Default => "info"));
       Wanted_Format   : constant Str := To_Lower (IO.Process.Environment ("LOG_FORMAT", Default => "text"));
    begin
-      Threshold_Now := (if Wanted_Level = "debug" then Debug
-                        elsif Wanted_Level in "warning" | "warn" then Warning
-                        elsif Wanted_Level = "error" then Error
-                        else Info);
+      Threshold_Now := (if Wanted_Level = "debug" then Debug_Level
+                        elsif Wanted_Level in "warning" | "warn" then Warning_Level
+                        elsif Wanted_Level = "error" then Error_Level
+                        else Info_Level);
       Style_Now := (if Wanted_Format = "json" then Json else Text);
    end;
 end Sparrow.Logs;

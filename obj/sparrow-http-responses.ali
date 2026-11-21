@@ -1,0 +1,42 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Responses%b sparrow-http-responses.adb BA47F5D4 PK @4:14
+FS 0
+SF sparrow__http__responses__set_header_s3016099915 R2
+SF sparrow__http__responses__set_content_type_s2600652651 R2
+SF sparrow__http__responses__header_s3897041323 R2
+SF sparrow__http__responses__remove_header_s2600652651 R2
+SF sparrow__http__responses__set_cookie_s2218535062 R2
+SF sparrow__http__responses__send_s3223637838 R2
+SF sparrow__http__responses__begin_content_s3038229358 R2
+SF sparrow__http__responses__begin_stream_s2174453284 R2
+SF sparrow__http__responses__send_bytes_s2501522866 R2
+SF sparrow__http__responses__fail_s3285478788 R2
+SF sparrow__http__responses__redirect_s2174453284 R2
+SF sparrow__http__responses__clear_s4078500789 R2
+SF sparrow__http__responses__free_s4078500789 R2
+SF sparrow__http__responses__write_head_s4104401671 R2
+SF sparrow__http__responses__fits_line_s3862502820 R2
+SF sparrow__http__responses__is_name_s3862502820 R2
+SF sparrow__http__responses__line_end_s2920819091 R2
+SF sparrow__http__responses__colon_of_s2205203288 R2
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @1:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @3:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Responses
+
+D sparrow-http-responses.adb 00000000 BA47F5D4
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

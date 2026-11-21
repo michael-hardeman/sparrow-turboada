@@ -104,7 +104,7 @@ package Sparrow.Valkey is
 
    --  The reply to the oldest command not yet read, after sending any started ones. It can be read until the
    --  next Read_Reply. A command the server refuses is not an exception but an Error reply.
-   procedure Read_Reply (This : in out Connection; Answer : out Reply);
+   procedure Read_Reply (This : in out Connection; Answer : in out Reply);
 
    type Reply_Kind is
      (Status,    --  a short answer such as OK
@@ -159,7 +159,7 @@ private
       Taken        : Natural := 0;              --  bytes of Input already read as replies
    end record;
 
-   overriding procedure Finalize (This : in out Connection);
+   procedure Finalize (This : in out Connection);
 
    function Is_Connected (This : Connection) return Boolean is (IO."/=" (This.Socket, IO.No_Descriptor));
 

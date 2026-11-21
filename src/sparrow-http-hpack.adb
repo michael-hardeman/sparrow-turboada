@@ -134,7 +134,7 @@ package body Sparrow.Http.Hpack is
    ---------------------------------------------------------------------------------------------------------------
    --  the decoder
 
-   procedure Decode_Huffman (Source : Str; Text : in out Str; Last : in out Natural; Result : out Outcome) is
+   procedure Decode_Huffman (Source : Str; Text : in out Str; Last : in out Natural; Result : in out Outcome) is
       Code   : Unsigned_32 := 0;   --  the bits read since the last symbol
       Length : Natural := 0;       --  how many
    begin
@@ -178,17 +178,17 @@ package body Sparrow.Http.Hpack is
    procedure Decode
      (This      : in out Decoder;
       Block     : Str;
-      Text      : out Str;
-      Text_Last : out Natural;
-      Fields    : out Field_Array;
-      Count     : out Natural;
-      Result    : out Outcome)
+      Text      : in out Str;
+      Text_Last : in out Natural;
+      Fields    : in out Field_Array;
+      Count     : in out Natural;
+      Result    : in out Outcome)
    is
       Position : Natural := Block'First;   --  the next byte of Block
       Seen     : Boolean := False;         --  a field was decoded: no more size updates
 
       --  RFC 7541 5.1.
-      procedure Read_Integer (Prefix_Bits : Positive; Value : out Natural; Valid : out Boolean)
+      procedure Read_Integer (Prefix_Bits : Positive; Value : in out Natural; Valid : in out Boolean)
       is
          Limit : constant Natural := 2 ** Prefix_Bits - 1;
          Scale : constant array (0 .. 3) of Natural := (1, 2 ** 7, 2 ** 14, 2 ** 21);
@@ -223,7 +223,7 @@ package body Sparrow.Http.Hpack is
       end Read_Integer;
 
       --  RFC 7541 5.2: a string literal, written to Text after Text_Last.
-      procedure Read_String (Status : out Outcome)
+      procedure Read_String (Status : in out Outcome)
       is
          Huffman : constant Boolean := Char'Pos (Block (Position)) >= 128;
          Length  : Natural;
@@ -252,7 +252,7 @@ package body Sparrow.Http.Hpack is
       end Read_String;
 
       --  The name (or value) of table entry Index, written to Text after Text_Last.
-      procedure Copy_Entry (Index : Positive; Value_Part : Boolean; Status : out Outcome)
+      procedure Copy_Entry (Index : Positive; Value_Part : Boolean; Status : in out Outcome)
       is
       begin
          if Index <= Static_Size then

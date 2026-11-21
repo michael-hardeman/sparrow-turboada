@@ -1,0 +1,98 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Postgres%b sparrow-postgres.adb E426FC17 PK @12:14
+F sparrow__postgres__line_s12623 0
+FS 28
+SF sparrow__postgres__connect_s2398935535 R2
+SF sparrow__postgres__disconnect_s2757904373 R2
+SF sparrow__postgres__prepare_s2780895088 R2
+SF sparrow__postgres__run_script_s4263024952 R2
+SF sparrow__postgres__bind_s2780895088 R2
+SF sparrow__postgres__add_parameter_s2259749591 R2
+SF sparrow__postgres__add_bytes_s2398935535 R2
+SF sparrow__postgres__add_timestamp_s3285856434 R2
+SF sparrow__postgres__add_null_s2757904373 R2
+SF sparrow__postgres__begin_array_s2430196439 R2
+SF sparrow__postgres__add_element_s2259749591 R2
+SF sparrow__postgres__end_array_s2757904373 R2
+SF sparrow__postgres__execute_s2757904373 R2
+SF sparrow__postgres__sync_s2757904373 R2
+SF sparrow__postgres__flush_s2757904373 R2
+SF sparrow__postgres__discard_unsent_s2757904373 R2
+SF sparrow__postgres__read_results_s2329365893 R2
+SF sparrow__postgres__fetch_s3370847276 R2
+SF sparrow__postgres__try_flush_s2420718606 R2
+SF sparrow__postgres__try_read_results_s2409671110 R2
+SF sparrow__postgres__last_failure_s3270646737 R2
+SF sparrow__postgres__field_at_s2571443234 R2
+SF sparrow__postgres__column_of_s2675760035 R2
+SF sparrow__postgres__column_name_s3643099979 R2
+SF sparrow__postgres__column_type_s2821901784 R2
+SF sparrow__postgres__text_s4031647431 R2
+SF sparrow__postgres__bytes_s2699256703 R2
+SF sparrow__postgres__integer_value_s4105181870 R2
+SF sparrow__postgres__boolean_value_s3038736030 R2
+SF sparrow__postgres__float_value_s2917884477 R2
+SF sparrow__postgres__timestamp_value_s2257032930 R2
+SF sparrow__postgres__element_count_s2312990496 R2
+SF sparrow__postgres__element_s2690708530 R2
+SF sparrow__postgres__to_ada_s3378204429 R2
+SF sparrow__postgres__clip_s2511072277 R2
+SF sparrow__postgres__trimmed_s2511072277 R2
+SF sparrow__postgres__remember_s2398935535 R2
+SF sparrow__postgres__fail_s2398935535 R2
+SF sparrow__postgres__fail_from_library_s2398935535 R2
+SF sparrow__postgres__has_nul_s3862502820 R2
+SF sparrow__postgres__wants_system_roots_s3862502820 R2
+SF sparrow__postgres__require_connection_s2757904373 R2
+SF sparrow__postgres__affected_s3478564698 R2
+SF sparrow__postgres__describe_s2252769884 R2
+SF sparrow__postgres__check_prepared_s3058311039 R2
+SF sparrow__postgres__described_types_s3480300790 R2
+SF sparrow__postgres__take_rows_s2252769884 R2
+SF sparrow__postgres__unsendable_s2757904373 R2
+SF sparrow__postgres__next_type_s3867699958 R2
+SF sparrow__postgres__added_s2757904373 R2
+SF sparrow__postgres__append_integer_value_s3163452271 R2
+SF sparrow__postgres__element_added_s2757904373 R2
+SF sparrow__postgres__send_execute_s3927641191 R2
+SF sparrow__postgres__add_field_s2909021430 R2
+SF sparrow__postgres__data_s3270646737 R2
+SF sparrow__postgres__wire_s3559285325 R2
+SF sparrow__postgres__version_image_s3081330594 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Unchecked_Conversion%s unchecked_conversion.ads unchecked_conversion.ali @4:6
+W Unchecked_Deallocation%s unchecked_deallocation.ads unchecked_deallocation.ali @5:6
+W Sparrow.OS%s sparrow-os.ads sparrow-os.ali @6:13
+W System%s system.ads system.ali @7:6
+W Interfaces.C%s interfaces-c.ads interfaces-c.ali @8:16
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @9:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @11:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.OS
+EL Sparrow.Postgres_Wire
+EL Sparrow.Times
+EL Sparrow.Postgres
+
+D sparrow-postgres.adb 00000000 E426FC17
+D unchecked_conversion.ads 00000000 00000000
+D unchecked_deallocation.ads 00000000 00000000
+D sparrow-os.ads 00000000 00000000
+D system.ads 00000000 00000000
+D interfaces-c.ads 00000000 00000000
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

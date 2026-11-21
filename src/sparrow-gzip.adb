@@ -37,8 +37,8 @@ package body Sparrow.Gzip is
      (Work    : in out Deflate.State;
       Input   : Str;
       Output  : in out Str;
-      Last    : out Natural;
-      Fits    : out Boolean;
+      Last    : in out Natural;
+      Fits    : in out Boolean;
       Padding : Natural := 0)
    is
       Head_Length : constant Natural := 10 + (if Padding > 0 then Padding + 1 else 0);

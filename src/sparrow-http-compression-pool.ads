@@ -16,7 +16,7 @@ package Sparrow.Http.Compression.Pool is
    type Compressor_Access is access Compressor;
 
    --  One from the pool, or a new one when it is empty.
-   procedure Take (Item : out Compressor_Access);
+   procedure Take (Item : in out Compressor_Access);
 
    --  Back to the pool (or freed when the pool is full); Item is null after.
    procedure Give (Item : in out Compressor_Access);
@@ -25,6 +25,6 @@ package Sparrow.Http.Compression.Pool is
    procedure Discard (Item : in out Compressor_Access);
 
    --  1 to 32 bytes of padding for the next response.
-   procedure Draw_Padding (Item : in out Compressor; Padding : out Natural);
+   procedure Draw_Padding (Item : in out Compressor; Padding : in out Natural);
 
 end Sparrow.Http.Compression.Pool;

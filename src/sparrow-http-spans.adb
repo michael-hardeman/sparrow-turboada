@@ -1,5 +1,4 @@
-with Ada.Calendar;
-with Ada.Calendar.Formatting;
+with Sparrow.OS;
 with Interfaces; use Interfaces;
 with Sparrow.Crypto;
 with Sparrow.Crypto.Random;
@@ -8,21 +7,16 @@ with Sparrow.Http.Requests;
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Spans is
 
-   use type Ada.Calendar.Time;
-
-   Unix_Epoch : constant Ada.Calendar.Time := Ada.Calendar.Formatting.Time_Of (1970, 1, 1, 0.0, Time_Zone => 0);
-
-   function Now return Unix_Nanoseconds is
-     (Unix_Nanoseconds (Duration'(Ada.Calendar.Clock - Unix_Epoch) / Duration'(0.000_000_001)));
+   function Now return Unix_Nanoseconds is (Unix_Nanoseconds (OS.Unix_Nanoseconds));
 
    --  Traces whose last 14 hex digits (56 bits) fall below this are sampled.
    Full_Range : constant := 2 ** 56;
 
-   Active_Exporter : Exporter := null with Atomic;
+   Active_Exporter : Exporter := null;   --  set before the server starts
    Threshold       : Unsigned_64 := 0 with Atomic;
 
    procedure Set_Exporter (Export : Exporter; Sample_Ratio : Long_Float := 1.0) is begin
-      Threshold       := Unsigned_64 (Long_Float'Floor (Sample_Ratio * Long_Float (Full_Range)));
+      Threshold       := Unsigned_64 (Floor (Sample_Ratio * Long_Float (Full_Range)));
       Active_Exporter := Export;
    end Set_Exporter;
 
@@ -53,7 +47,7 @@ package body Sparrow.Http.Spans is
       end if;
    end Finish;
 
-   procedure Put (Into : out Str; Length : out Natural; Text : Str) is begin
+   procedure Put (Into : in out Str; Length : in out Natural; Text : Str) is begin
       Length := Natural'Min (Text'Length, Into'Length);
       Into := (others => ' ');
       Into (Into'First .. Into'First + Length - 1) := Text (Text'First .. Text'First + Length - 1);
@@ -91,7 +85,7 @@ package body Sparrow.Http.Spans is
 
    function Context (This : Span) return Handler_Context is (This.Within);
 
-   overriding procedure Finalize (This : in out Span) is begin
+   procedure Finalize (This : in out Span) is begin
       if This.Records then
          This.Records    := False;
          This.Item.Ended := Now;

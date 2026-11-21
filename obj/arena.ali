@@ -1,0 +1,80 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Arena%b arena.adb 55699137 PK @11:14
+FS 16
+SF arena__join_s3253801521 R2
+SF arena__steer_s2377521312 R2
+SF arena__respawn_s3100738348 R2
+SF arena__leave_s3100738348 R2
+SF arena__start_s3825267641 R2
+SF arena__stop_s3825267641 R2
+SF arena__random_s3647675302 R2
+SF arena__reset_s2626388080 R2
+SF arena__random_s2393640751 R2
+SF arena__random_hue_s2162345698 R2
+SF arena__radius_s2973613743 R2
+SF arena__speed_s2973613743 R2
+SF arena__distance_s2202744007 R2
+SF arena__clamp_s2973613743 R2
+SF arena__view_half_s2973613743 R2
+SF arena__rounded_s3490727036 R2
+SF arena__broadcast_s2642611327 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W System%s system.ads system.ali @1:6
+W Unchecked_Conversion%s unchecked_conversion.ads unchecked_conversion.ali @2:6
+W Interfaces%s interfaces.ads interfaces.ali @3:6
+W Sparrow.OS%s sparrow-os.ads sparrow-os.ali @4:13
+W Sparrow.Buffers%s sparrow-buffers.ads sparrow-buffers.ali @5:13
+W Sparrow.Http.Streams%s sparrow-http-streams.ads sparrow-http-streams.ali @6:18
+W Sparrow.Json.Builders%s sparrow-json-builders.ads sparrow-json-builders.ali @7:18
+W Sparrow%s sparrow.ads sparrow.ali @9:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @10:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Text_IO
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.Json
+EL Sparrow.Json.Writers
+EL Sparrow.Json.Builders
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Requests
+EL Sparrow.Http.Responses
+EL Sparrow.Http.Route_Patterns
+EL Sparrow.Http.Routers
+EL Arena
+EL Sparrow.IO.Events
+EL Sparrow.Http.Delivery
+EL Sparrow.Http.Streams
+
+D arena.adb 00000000 55699137
+D system.ads 00000000 00000000
+D unchecked_conversion.ads 00000000 00000000
+D interfaces.ads 00000000 00000000
+D sparrow-os.ads 00000000 00000000
+D sparrow-buffers.ads 00000000 00000000
+D sparrow-http-streams.ads 00000000 00000000
+D sparrow-json-builders.ads 00000000 00000000
+D sparrow.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

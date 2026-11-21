@@ -77,10 +77,10 @@ package Sparrow.Tls is
    procedure Start_Client (This : in out Session; Using : Context; Socket : Socket_Handle; Host_Name : Str);
 
    --  Carry the handshake on; call it until Done before the first Receive or Send.
-   procedure Handshake (This : in out Session; Result : out Outcome);
+   procedure Handshake (This : in out Session; Result : in out Outcome);
 
    --  Decrypted bytes into Into (Into'First .. Into'First + Count - 1). Count is 0 unless Result is Done.
-   procedure Receive (This : in out Session; Into : in out Str; Count : out Natural; Result : out Outcome);
+   procedure Receive (This : in out Session; Into : in out Str; Count : in out Natural; Result : in out Outcome);
 
    --  Whether decrypted bytes are waiting inside the session. The socket will not announce those: after an
    --  event, Receive until Want_Read, not merely until the socket runs dry.
@@ -88,10 +88,10 @@ package Sparrow.Tls is
 
    --  Encrypt and send a prefix of From: Count bytes. After Want_Read or Want_Write, call again with the
    --  same bytes.
-   procedure Send (This : in out Session; From : Str; Count : out Natural; Result : out Outcome);
+   procedure Send (This : in out Session; From : Str; Count : in out Natural; Result : in out Outcome);
 
    --  Tell the peer the session is ending (close_notify).
-   procedure Shut_Down (This : in out Session; Result : out Outcome);
+   procedure Shut_Down (This : in out Session; Result : in out Outcome);
 
    --  Release the session's storage; the socket is untouched.
    procedure Free (This : in out Session);

@@ -30,7 +30,7 @@ package Sparrow.Http.Bodies is
 
    --  The next bytes of the body into Into (Into'First .. Last), waiting for them if need be; Last < Into'First
    --  at the end of the body. Raises Body_Error, and Program_Error on a route whose body is not streamed.
-   procedure Read (Request : Requests.Request; Into : out Str; Last : out Natural);
+   procedure Read (Request : Requests.Request; Into : in out Str; Last : in out Natural);
 
    --  The whole body as one string, for when it turns out small: Body_Error past Max_Length.
    function Read_All (Request : Requests.Request; Max_Length : Positive) return Str;

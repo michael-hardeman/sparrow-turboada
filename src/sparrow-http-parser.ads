@@ -26,7 +26,7 @@ package Sparrow.Http.Parser is
    type Limits is record
       Max_Head_Length     : Positive  := 16_384;
       Max_Body_Length     : Natural   := 1_048_576;
-      Max_Streamed_Length : Body_Size := 16 * 2 ** 30;
+      Max_Streamed_Length : Body_Size := 2 ** 34;   --  16 GiB
    end record;
 
    Default_Limits : constant Limits := (others => <>);

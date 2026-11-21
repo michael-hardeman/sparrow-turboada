@@ -34,7 +34,7 @@ package Sparrow.Http.Streams is
    type Group (Capacity : Positive) is limited private;
 
    --  Added is False when the group is full.
-   procedure Add (This : in out Group; Member : Connection_Id; Added : out Boolean);
+   procedure Add (This : in out Group; Member : Connection_Id; Added : in out Boolean);
    procedure Add (This : in out Group; Member : Connection_Id);   --  ignores a full group
    procedure Remove (This : in out Group; Member : Connection_Id);
 
@@ -49,18 +49,16 @@ private
 
    type Member_Array is array (Positive range <>) of Connection_Id;
 
-   protected type Member_List (Capacity : Positive) is
-      procedure Add (Member : Connection_Id; Added : out Boolean);
+   --  The group is the protected object itself: this compiler lays out a discriminated protected component of a
+   --  record too small when the record is declared in another unit.
+   protected type Group (Capacity : Positive) is
+      procedure Add (Member : Connection_Id; Added : in out Boolean);
       procedure Remove (Member : Connection_Id);
       procedure Prune;                         --  drop the closed
       function Members return Member_Array;
    private
       Items : Member_Array (1 .. Capacity);
       Total : Natural := 0;
-   end Member_List;
-
-   type Group (Capacity : Positive) is limited record
-      List : Member_List (Capacity);
-   end record;
+   end Group;
 
 end Sparrow.Http.Streams;

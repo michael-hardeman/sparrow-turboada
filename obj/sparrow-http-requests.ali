@@ -1,0 +1,64 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Requests%b sparrow-http-requests.adb FEB6FD67 PK @3:14
+FS 1
+SF sparrow__http__requests__verb_s3552537293 R2
+SF sparrow__http__requests__path_s3234271069 R2
+SF sparrow__http__requests__query_s3234271069 R2
+SF sparrow__http__requests__header_s3369096171 R2
+SF sparrow__http__requests__has_header_s3153714850 R2
+SF sparrow__http__requests__has_content_type_s3153714850 R2
+SF sparrow__http__requests__content_s3234271069 R2
+SF sparrow__http__requests__json_nodes_s2351373030 R2
+SF sparrow__http__requests__json_text_s4013837098 R2
+SF sparrow__http__requests__parse_json_s2794339464 R2
+SF sparrow__http__requests__parameter_s3369096171 R2
+SF sparrow__http__requests__query_value_s3369096171 R2
+SF sparrow__http__requests__has_query_value_s3153714850 R2
+SF sparrow__http__requests__form_value_s3369096171 R2
+SF sparrow__http__requests__cookie_s3369096171 R2
+SF sparrow__http__requests__parameter_text_s3093971737 R2
+SF sparrow__http__requests__query_text_s3093971737 R2
+SF sparrow__http__requests__form_text_s3093971737 R2
+SF sparrow__http__requests__integer_parameter_s3061895435 R2
+SF sparrow__http__requests__integer_query_s3061895435 R2
+SF sparrow__http__requests__set_context_s2828936454 R2
+SF sparrow__http__requests__load_s3113256782 R2
+SF sparrow__http__requests__load_head_s3113256782 R2
+SF sparrow__http__requests__set_client_address_s4140445691 R2
+SF sparrow__http__requests__set_streamed_s3796603901 R2
+SF sparrow__http__requests__add_parameter_s3052421905 R2
+SF sparrow__http__requests__path_first_s4013837098 R2
+SF sparrow__http__requests__free_s3796603901 R2
+SF sparrow__http__requests__bytes_s3234271069 R2
+SF sparrow__http__requests__loaded_s3092824268 R2
+SF sparrow__http__requests__decoded_s2591680588 R2
+SF sparrow__http__requests__names_s3429916118 R2
+SF sparrow__http__requests__checked_s3091745049 R2
+SF sparrow__http__requests__integer_of_s2180781835 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @1:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.Json
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Requests
+
+D sparrow-http-requests.adb 00000000 FEB6FD67
+D sparrow-strings.ads 00000000 00000000

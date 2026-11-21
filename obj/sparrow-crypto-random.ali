@@ -1,0 +1,37 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Crypto.Random%b sparrow-crypto-random.adb 384D0D45 PK @7:14
+FS 0
+SF sparrow__crypto__random__fill_s2428157781 R2
+SF sparrow__crypto__random__token_s2159667787 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Interfaces.C%s interfaces-c.ads interfaces-c.ali @1:16
+W Sparrow.Base64%s sparrow-base64.ads sparrow-base64.ali @2:13
+W Sparrow.Crypto.Libcrypto%s sparrow-crypto-libcrypto.ads sparrow-crypto-libcrypto.ali @3:20
+W System%s system.ads system.ali @4:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @6:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Base64
+EL Sparrow.Crypto
+EL Sparrow.Crypto.Libcrypto
+EL Sparrow.Crypto.Random
+EL Sparrow.OS
+
+D sparrow-crypto-random.adb 00000000 384D0D45
+D interfaces-c.ads 00000000 00000000
+D sparrow-base64.ads 00000000 00000000
+D sparrow-crypto-libcrypto.ads 00000000 00000000
+D system.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

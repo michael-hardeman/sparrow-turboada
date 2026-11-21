@@ -1,3 +1,6 @@
+with Unchecked_Conversion;
+with System;
+with Sparrow.OS;
 with Sparrow.Http.Requests;
 with Sparrow.Http.Responses;
 with Sparrow.Metrics;
@@ -7,7 +10,8 @@ package body Sparrow.Http.Limits is
 
    use type Stores.Bucket_Store_Access;
 
-   use type Ada.Real_Time.Time;
+   type Ptr_Bucket_Shards is access all Bucket_Shards;
+   function To_Shards is new Unchecked_Conversion (System.Address, Ptr_Bucket_Shards);
 
    Refused : constant Metrics.Counter :=
      Metrics.New_Counter ("sparrow_http_rate_limited_total", "Requests answered 429 by a rate limit");
@@ -19,18 +23,18 @@ package body Sparrow.Http.Limits is
          Rate        : Long_Float;
          Burst       : Positive;
          Max_Keys    : Natural;
-         Allowed     : out Boolean;
-         Retry_After : out Natural)
+         Allowed     : in out Boolean;
+         Retry_After : in out Natural)
       is
          use Bucket_Maps;
-         Now      : constant Ada.Real_Time.Time := Ada.Real_Time.Clock;
+         Now      : constant Duration := OS.Monotonic;
          Full     : constant Long_Float := Long_Float (Burst);
          Position : constant Cursor := Buckets.Find (Key);
          Current  : Bucket;
 
          --  The bucket's tokens now.
          function Refilled (Item : Bucket) return Long_Float is
-           (Long_Float'Min (Full, Item.Tokens + Rate * Long_Float (Ada.Real_Time.To_Duration (Now - Item.Updated))));
+           (Long_Float'Min (Full, Item.Tokens + Rate * Long_Float (Now - Item.Updated)));
 
          --  Forget the buckets that have filled up; when none has, the one left alone longest.
          procedure Make_Room is
@@ -66,7 +70,7 @@ package body Sparrow.Http.Limits is
             Current.Tokens := Current.Tokens - 1.0;
             Retry_After    := 0;
          else
-            Retry_After := Natural'Max (1, Natural (Long_Float'Ceiling ((1.0 - Current.Tokens) / Rate)));
+            Retry_After := Natural'Max (1, Natural (Ceiling ((1.0 - Current.Tokens) / Rate)));
          end if;
 
          if Position = No_Element then
@@ -80,19 +84,26 @@ package body Sparrow.Http.Limits is
 
    function Client_Key (Request : Http_Request) return Str is (Requests.Client_Address (Request));
 
-   overriding procedure Take
-     (This        : in out Memory_Buckets;
+   procedure Take_From_Shards
+     (Context     : System.Address;
       Key         : Str;
       Rate        : Long_Float;
       Burst       : Positive;
-      Allowed     : out Boolean;
-      Retry_After : out Natural)
+      Allowed     : in out Boolean;
+      Retry_After : in out Natural)
    is
       use type Ada.Containers.Hash_Type;
+      This : Bucket_Shards renames To_Shards (Context).all;
    begin
       This.Shards (Natural (Hash (Key) mod Shard_Count)).Take
         (Key, Rate, Burst, (This.Max_Keys + Shard_Count - 1) / Shard_Count, Allowed, Retry_After);
-   end Take;
+   end Take_From_Shards;
+
+   function Memory_Buckets (Max_Keys : Positive) return Bucket_Store_Access is
+      Shards : constant Ptr_Bucket_Shards := new Bucket_Shards (Max_Keys);
+   begin
+      return new Bucket_Store'(Context => Shards.all'Address, On_Take => Take_From_Shards'Access);
+   end Memory_Buckets;
 
    function Per_Key
      (Rate     : Long_Float;
@@ -104,7 +115,7 @@ package body Sparrow.Http.Limits is
      ((Rate  => Rate,
        Burst => Burst,
        Key   => Key,
-       Store => (if Store = null then Bucket_Store_Access'(new Memory_Buckets (Max_Keys)) else Store)));
+       Store => (if Store = null then Memory_Buckets (Max_Keys) else Store)));
 
    function Per_Client
      (Rate     : Long_Float;
@@ -114,15 +125,15 @@ package body Sparrow.Http.Limits is
    is
      (Per_Key (Rate, Burst, Client_Key'Access, Max_Keys, Store));
 
-   procedure Take (This : Limit; Key : Str; Allowed : out Boolean; Retry_After : out Natural) is
+   procedure Take (This : Limit; Key : Str; Allowed : in out Boolean; Retry_After : in out Natural) is
    begin
       if This.Store = null then
          raise Program_Error with "a limit made without Per_Key or Per_Client";
       end if;
-      This.Store.Take (Key, This.Rate, This.Burst, Allowed, Retry_After);
+      Stores.Take (This.Store.all, Key, This.Rate, This.Burst, Allowed, Retry_After);
    end Take;
 
-   procedure Check (This : Limit; Request : Http_Request; Response : in out Http_Response; Allowed : out Boolean)
+   procedure Check (This : Limit; Request : Http_Request; Response : in out Http_Response; Allowed : in out Boolean)
    is
       Key         : constant Str := This.Key (Request);
       Retry_After : Natural;
@@ -134,28 +145,26 @@ package body Sparrow.Http.Limits is
       Take (This, Key, Allowed, Retry_After);
       if not Allowed then
          Metrics.Add (Refused);
-         Responses.Set_Header (Response, "Retry-After", Trim (Retry_After'Image, Left));
+         Responses.Set_Header (Response, "Retry-After", Image (Retry_After));
          Responses.Send (Response, Too_Many_Requests, "too many requests: try again later");
       end if;
    end Check;
 
-   overriding procedure Handle (This : Limited_Route; Request : Http_Request; Response : in out Http_Response) is
+   procedure Answer (This : Limited_Route; Request : Http_Request; Response : in out Http_Response) is
       Allowed : Boolean;
    begin
       Check (This.Rule, Request, Response, Allowed);
-      if not Allowed then
-         null;
-      elsif This.Procedure_Action /= null then
-         This.Procedure_Action (Request, Response);
-      else
-         This.Object_Action.Handle (Request, Response);
+      if Allowed then
+         Handle (This.Action, Request, Response);
       end if;
-   end Handle;
+   end Answer;
 
-   function Wrap (This : Limit; Action : not null Handler) return Limited_Route is
-     ((Rule => This, Procedure_Action => Action, Object_Action => null));
+   package Limited_Routes is new Object_Routes (Limited_Route, Answer);
 
-   function Wrap (This : Limit; Action : Route_Handler'Class) return Limited_Route is
-     ((Rule => This, Procedure_Action => null, Object_Action => new Route_Handler'Class'(Action)));
+   function Wrap (This : Limit; Action : Route_Handler) return Route_Handler is
+     (Limited_Routes.Route ((Rule => This, Action => Action)));
+
+   function Wrap (This : Limit; Action : not null Handler) return Route_Handler is
+     (Wrap (This, Route_Handler'(Action => Action, others => <>)));
 
 end Sparrow.Http.Limits;

@@ -4,7 +4,7 @@ with Sparrow.Http.Delivery; use Sparrow.Http.Delivery;
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Http.Bodies is
 
-   procedure Read (Request : Requests.Request; Into : out Str; Last : out Natural) is
+   procedure Read (Request : Requests.Request; Into : in out Str; Last : in out Natural) is
       Id          : constant Connection_Id := Requests.Connection (Request);
       Pipe        : Pipe_Access;
       State       : Pipe_State;
@@ -64,7 +64,7 @@ package body Sparrow.Http.Bodies is
          exit when Last < Part'First;
          if Whole.Length + Last > Max_Length then
             Free (Whole);
-            raise Body_Error with "the body is longer than" & Max_Length'Image & " bytes";
+            raise Body_Error with To_String ("the body is longer than " & Image (Long (Max_Length)) & " bytes");
          end if;
          Append (Whole, Part (1 .. Last));
       end loop;
@@ -83,7 +83,7 @@ package body Sparrow.Http.Bodies is
       if Requests.Header (Request, "Transfer-Encoding") /= "" or else Text = "" then
          return (if Requests.Header (Request, "Transfer-Encoding") /= "" then -1 else 0);
       end if;
-      return Long'Value (Text);   --  digits only: the parser checked them
+      return Value (Text);   --  digits only: the parser checked them
    end Declared_Length;
 
 end Sparrow.Http.Bodies;

@@ -1,0 +1,25 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Migrations%b sparrow-migrations.adb 74A8142C PK @4:14
+FS 0
+SF sparrow__migrations__step_s3322750333 R2
+SF sparrow__migrations__version_s3971421031 R1
+SF sparrow__migrations__sql_s3075684652 R2
+SF sparrow__migrations__check_order_s2291904442 R2
+W Sparrow.Encoding%s sparrow-encoding.ads sparrow-encoding.ali @1:13
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @3:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Migrations
+
+D sparrow-migrations.adb 00000000 74A8142C
+D sparrow-encoding.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

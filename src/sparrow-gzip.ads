@@ -17,8 +17,8 @@ package Sparrow.Gzip is
      (Work    : in out Deflate.State;
       Input   : Str;
       Output  : in out Str;
-      Last    : out Natural;
-      Fits    : out Boolean;
+      Last    : in out Natural;
+      Fits    : in out Boolean;
       Padding : Natural := 0);
 
    --  The CRC-32 of Data (ISO 3309, as gzip, zlib and PNG use it), continued from Previous.

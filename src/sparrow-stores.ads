@@ -48,8 +48,8 @@ package Sparrow.Stores is
                                         Key         : Str;
                                         Rate        : Long_Float;
                                         Burst       : Positive;
-                                        Allowed     : out Boolean;
-                                        Retry_After : out Natural);
+                                        Allowed     : in out Boolean;
+                                        Retry_After : in out Natural);
 
   type Bucket_Store is record
       Context : System.Address := System.Null_Address;
@@ -62,7 +62,7 @@ package Sparrow.Stores is
                   Key         : Str;
                   Rate        : Long_Float;
                   Burst       : Positive;
-                  Allowed     : out Boolean;
-                  Retry_After : out Natural);
+                  Allowed     : in out Boolean;
+                  Retry_After : in out Natural);
 
 end;

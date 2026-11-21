@@ -1,20 +1,22 @@
 --  Over libpq in pipeline mode. Parameters are encoded here (binary, at the widths the statements declare) into
 --  a command stream, which Flush hands to libpq; results are copied field by field into one buffer and read
 --  back through Sparrow.Postgres_Wire.
-with Ada.Unchecked_Conversion;
-with Ada.Unchecked_Deallocation;
-with GNAT.OS_Lib;
-with Interfaces.C; use Interfaces.C;
-with Interfaces.C.Strings; use Interfaces.C.Strings;
+with Unchecked_Conversion;
+with Unchecked_Deallocation;
+with Sparrow.OS;
+with System;
+with Interfaces.C;
 with Sparrow.Encoding;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Postgres is
 
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
+
    package Encoding renames Sparrow.Encoding;
 
-   procedure Free is new Ada.Unchecked_Deallocation (Field_Array, Field_Array_Access);
-   procedure Free is new Ada.Unchecked_Deallocation (Type_Oid_Array, Type_Oid_Array_Access);
+   procedure Free is new Unchecked_Deallocation (Field_Array, Field_Array_Access);
+   procedure Free is new Unchecked_Deallocation (Type_Oid_Array, Type_Oid_Array_Access);
 
    Max_Fields : constant := 2 ** 26;
 
@@ -37,7 +39,7 @@ package body Sparrow.Postgres is
    function PQconnectdbParams (Keywords, Values : System.Address; Expand_Dbname : int) return Handle
       with Import, Convention => C, External_Name => "PQconnectdbParams";
    function PQstatus (Connection : Handle) return int with Import, Convention => C, External_Name => "PQstatus";
-   function PQerrorMessage (Connection : Handle) return chars_ptr
+   function PQerrorMessage (Connection : Handle) return System.Address
       with Import, Convention => C, External_Name => "PQerrorMessage";
    procedure PQfinish (Connection : Handle) with Import, Convention => C, External_Name => "PQfinish";
    function PQprepare
@@ -60,11 +62,11 @@ package body Sparrow.Postgres is
       with Import, Convention => C, External_Name => "PQgetResult";
    function PQresultStatus (Result : Handle) return int
       with Import, Convention => C, External_Name => "PQresultStatus";
-   function PQresultErrorField (Result : Handle; Code : int) return chars_ptr
+   function PQresultErrorField (Result : Handle; Code : int) return System.Address
       with Import, Convention => C, External_Name => "PQresultErrorField";
    function PQntuples (Result : Handle) return int with Import, Convention => C, External_Name => "PQntuples";
    function PQnfields (Result : Handle) return int with Import, Convention => C, External_Name => "PQnfields";
-   function PQfname (Result : Handle; Column : int) return chars_ptr
+   function PQfname (Result : Handle; Column : int) return System.Address
       with Import, Convention => C, External_Name => "PQfname";
    function PQdescribePrepared (Connection : Handle; Name : System.Address) return Handle
       with Import, Convention => C, External_Name => "PQdescribePrepared";
@@ -79,7 +81,7 @@ package body Sparrow.Postgres is
       with Import, Convention => C, External_Name => "PQgetlength";
    function PQgetvalue (Result : Handle; Row, Column : int) return System.Address
       with Import, Convention => C, External_Name => "PQgetvalue";
-   function PQcmdTuples (Result : Handle) return chars_ptr
+   function PQcmdTuples (Result : Handle) return System.Address
       with Import, Convention => C, External_Name => "PQcmdTuples";
    procedure PQclear (Result : Handle) with Import, Convention => C, External_Name => "PQclear";
 
@@ -94,7 +96,7 @@ package body Sparrow.Postgres is
    Binary_Format          : constant := 1;
 
    --  A C string as Ada text; "" for null.
-   function To_Ada (Item : chars_ptr) return Str is (if Item = Null_Ptr then "" else Value (Item));
+   function To_Ada (Item : System.Address) return Str is (From_C (Item));
 
    --  At most 512 bytes of Text, from its end: libpq reports each host it tried in turn, so the reason that
    --  decided comes last.
@@ -137,36 +139,36 @@ package body Sparrow.Postgres is
 
    --  PQconninfoOption
    type Option is record
-      Keyword, Environment_Name, Compiled_Default, Value, Label, Display : chars_ptr;
+      Keyword, Environment_Name, Compiled_Default, Value, Label, Display : System.Address;
       Display_Size                                                      : int;
    end record with Convention => C;
    type Option_Array is array (Natural) of Option with Convention => C;
    type Option_Array_Access is access all Option_Array with Convention => C;
 
-   function PQconninfoParse (Text : System.Address; Error : access chars_ptr) return Option_Array_Access
+   function PQconninfoParse (Text : System.Address; Error : access System.Address) return Option_Array_Access
       with Import, Convention => C, External_Name => "PQconninfoParse";
    procedure PQconninfoFree (Options : Option_Array_Access)
       with Import, Convention => C, External_Name => "PQconninfoFree";
-   procedure PQfreemem (Item : chars_ptr) with Import, Convention => C, External_Name => "PQfreemem";
+   procedure PQfreemem (Item : System.Address) with Import, Convention => C, External_Name => "PQfreemem";
 
    --  Whether Url (NUL-terminated) asks for verify-full and names no roots: then the system's are meant. (libpq
    --  would look in ~/.postgresql, and accepts sslrootcert=system only with verify-full.)
    function Wants_System_Roots (Url : Str) return Boolean is
-      Error   : aliased chars_ptr := Null_Ptr;
+      Error   : aliased System.Address := System.Null_Address;
       Options : constant Option_Array_Access := PQconninfoParse (Url'Address, Error'Access);
       Mode    : Boolean := False;
       Roots   : Boolean := False;
       Index   : Natural := 0;
    begin
-      if Error /= Null_Ptr then
+      if Error /= System.Null_Address then
          PQfreemem (Error);
       end if;
       if Options = null then
          return False;   --  Connect reports why
       end if;
-      while Options (Index).Keyword /= Null_Ptr loop
+      while Options (Index).Keyword /= System.Null_Address loop
          declare
-            Keyword : constant Str := Value (Options (Index).Keyword);
+            Keyword : constant Str := From_C (Options (Index).Keyword);
             Given   : constant Str := To_Ada (Options (Index).Value);
          begin
             Mode  := Mode or else (Keyword = "sslmode" and then Given = "verify-full");
@@ -379,7 +381,7 @@ package body Sparrow.Postgres is
 
    procedure Take_Rows (This : in out Connection; Source : Handle; Result : in out Statement_Result);
 
-   procedure Run_Script (This : in out Connection; Sql : Str; Result : out Statement_Result) is
+   procedure Run_Script (This : in out Connection; Sql : Str; Result : in out Statement_Result) is
       Text   : aliased constant Str := Sql & Sparrow.NUL;
       Answer : Handle;
    begin
@@ -492,8 +494,8 @@ package body Sparrow.Postgres is
    end Add_Parameter;
 
    procedure Add_Parameter (This : in out Connection; Value : Long_Float) is
-      function To_Bits is new Ada.Unchecked_Conversion (Long_Float, Unsigned_64);
-      function To_Bits is new Ada.Unchecked_Conversion (Float, Unsigned_32);
+      function To_Bits is new Unchecked_Conversion (Long_Float, Unsigned_64);
+      function To_Bits is new Unchecked_Conversion (Float, Unsigned_32);
    begin
       if not Value'Valid then
          Unsendable (This);
@@ -598,7 +600,7 @@ package body Sparrow.Postgres is
    --  pipelines: sending
 
    --  Hand the Execute command at Next of Stream to libpq, and move Next past it. False when it is malformed.
-   procedure Send_Execute (This : in out Connection; Stream : Str; Next : in out Positive; Sent : out Boolean) is
+   procedure Send_Execute (This : in out Connection; Stream : Str; Next : in out Positive; Sent : in out Boolean) is
       Name_First : constant Positive := Next;
       Count      : Natural;
    begin
@@ -691,7 +693,7 @@ package body Sparrow.Postgres is
    --  pipelines: receiving
 
    --  Append Item to the field table, growing it; Added is False when the table is full.
-   procedure Add_Field (Fields : in out Field_Array_Access; Count : in out Natural; Item : Field; Added : out Boolean)
+   procedure Add_Field (Fields : in out Field_Array_Access; Count : in out Natural; Item : Field; Added : in out Boolean)
    is begin
       Added := False;
       if Fields = null or else Count = Fields'Last then
@@ -761,7 +763,7 @@ package body Sparrow.Postgres is
             else
                declare
                   Length : constant Natural := Natural (PQgetlength (Source, Row, Column));
-                  Bytes  : Str (1 .. Length) with Import, Address => PQgetvalue (Source, Row, Column);
+                  Bytes  : constant Str := From_C (PQgetvalue (Source, Row, Column), Length);
                   Start  : constant Positive := This.Incoming.Length + 1;
                begin
                   Append (This.Incoming, Bytes);
@@ -779,7 +781,7 @@ package body Sparrow.Postgres is
       end loop;
    end Take_Rows;
 
-   procedure Read_Results (This : in out Connection; Results : out Result_Array; Keep_Earlier : Boolean := False) is
+   procedure Read_Results (This : in out Connection; Results : in out Result_Array; Keep_Earlier : Boolean := False) is
       Done   : Natural := 0;        --  statements whose results are complete
       Seen   : Boolean := False;    --  whether the current statement has given a result yet
       Answer : Handle;
@@ -826,7 +828,7 @@ package body Sparrow.Postgres is
       end if;
    end Read_Results;
 
-   procedure Fetch (This : in out Connection; Result : out Statement_Result) is
+   procedure Fetch (This : in out Connection; Result : in out Statement_Result) is
       Results : Result_Array (1 .. 1);
    begin
       Sync (This);
@@ -835,7 +837,7 @@ package body Sparrow.Postgres is
       Result := Results (1);
    end Fetch;
 
-   procedure Try_Flush (This : in out Connection; Sent : out Boolean) is begin
+   procedure Try_Flush (This : in out Connection; Sent : in out Boolean) is begin
       Flush (This);
       Sent := True;
    exception
@@ -844,7 +846,7 @@ package body Sparrow.Postgres is
    end Try_Flush;
 
    procedure Try_Read_Results
-     (This : in out Connection; Results : out Result_Array; Received : out Boolean; Keep_Earlier : Boolean := False)
+     (This : in out Connection; Results : in out Result_Array; Received : in out Boolean; Keep_Earlier : Boolean := False)
    is
       Got : Result_Array (Results'Range);
    begin
@@ -863,7 +865,7 @@ package body Sparrow.Postgres is
    --  values
 
    function Data (This : Connection) return Str is
-     (if This.Incoming.Data = null then "" else This.Incoming.Data (1 .. This.Incoming.Length));
+     (if This.Incoming.Data = null then "" else Str'(This.Incoming.Data (1 .. This.Incoming.Length)));
 
    function Wire (Item : Field) return Postgres_Wire.Field is (Postgres_Wire.Field (Item));
 
@@ -976,10 +978,9 @@ begin
            "sparrow: Sparrow needs libpq 16 or later, and this program loaded libpq " & Version_Image (PQlibVersion)
            & ". Install or update the system's PostgreSQL client library (libpq), then start it again."
            & LF;
-         Written : Integer;
       begin
-         Written := GNAT.OS_Lib.Write (GNAT.OS_Lib.Standerr, Line'Address, Line'Length);
-         GNAT.OS_Lib.OS_Exit (1);
+         OS.Write_Error (Line);
+         OS.Quit (1);
       end;
    end if;
 end Sparrow.Postgres;

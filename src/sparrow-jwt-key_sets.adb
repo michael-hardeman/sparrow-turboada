@@ -1,4 +1,4 @@
-with Ada.Unchecked_Deallocation;
+with Unchecked_Deallocation;
 with Sparrow.Base64; use Sparrow.Base64;
 with Sparrow.Buffers;
 with Sparrow.Json.Writers;
@@ -10,7 +10,7 @@ package body Sparrow.Jwt.Key_Sets is
    package Signing renames Sparrow.Crypto.Public_Keys;
 
    type Document_Access is access Document;
-   procedure Free is new Ada.Unchecked_Deallocation (Document, Document_Access);
+   procedure Free is new Unchecked_Deallocation (Document, Document_Access);
 
    function Algorithm_Of (Kind : Key_Kind) return Str is
      (case Kind is
@@ -20,7 +20,7 @@ package body Sparrow.Jwt.Key_Sets is
          when None    => "");
 
    --  The bytes of base64url Text; Valid is False when it is not base64url.
-   procedure Decode_Url (Text : Str; Into : out Buffers.Buffer; Valid : out Boolean) is
+   procedure Decode_Url (Text : Str; Into : in out Buffers.Buffer; Valid : in out Boolean) is
       Decoded : Str (1 .. Decoded_Length (Text'Length));
       Last    : Natural;
    begin
@@ -112,7 +112,7 @@ package body Sparrow.Jwt.Key_Sets is
      (for some Item of Set.Entries => Item.Key_Id = Key_Id);
 
    --  The positions of Token's two dots; both 0 unless it has exactly two.
-   procedure Find_Dots (Token : Str; First_Dot, Second_Dot : out Natural) is
+   procedure Find_Dots (Token : Str; First_Dot, Second_Dot : in out Natural) is
    begin
       First_Dot  := 0;
       Second_Dot := 0;
@@ -135,7 +135,7 @@ package body Sparrow.Jwt.Key_Sets is
    end Find_Dots;
 
    --  alg and kid of Token's header; Valid is False when the header is not a JSON object.
-   procedure Read_Header (Token : Str; Algorithm, Key_Id : out Str_Unbound; Valid : out Boolean) is
+   procedure Read_Header (Token : Str; Algorithm, Key_Id : in out Str_Unbound; Valid : in out Boolean) is
       First_Dot, Second_Dot : Natural;
       Header                : Buffers.Buffer;
    begin
@@ -173,7 +173,7 @@ package body Sparrow.Jwt.Key_Sets is
       Valid             : Boolean;
    begin
       Read_Header (Token, Algorithm, Key_Id, Valid);
-      return To_String (Key_Id);
+      return To_Str (Key_Id);
    end Key_Id_Of;
 
    procedure Verify
@@ -181,7 +181,7 @@ package body Sparrow.Jwt.Key_Sets is
       Token          : Str;
       Now            : Unix_Seconds;
       Claims         : in out Json.Document;
-      Valid          : out Boolean;
+      Valid          : in out Boolean;
       Require_Expiry : Boolean := True)
    is
       Algorithm, Key_Id     : Str_Unbound;
@@ -201,7 +201,7 @@ package body Sparrow.Jwt.Key_Sets is
             exit;
          end if;
       end loop;
-      if Chosen = 0 and then Key_Id = "" and then Count (Keys) = 1 then   --  a set of one key, a token naming none
+      if Chosen = 0 and then Length (Key_Id) = 0 and then Count (Keys) = 1 then   --  a set of one key, a token naming none
          Chosen := Keys.Entries.First_Index;
       end if;
       if Chosen = 0 then
@@ -212,8 +212,8 @@ package body Sparrow.Jwt.Key_Sets is
          Item : Entry_Of_Set renames Keys.Entries (Chosen);
       begin
          --  The key decides the algorithm: the token's alg must be the one its key signs with.
-         if To_String (Algorithm) /= Algorithm_Of (Signing.Kind (Item.Key))
-           or else (Item.Algorithm /= "" and then Item.Algorithm /= Algorithm)
+         if To_Str (Algorithm) /= Algorithm_Of (Signing.Kind (Item.Key))
+           or else (Length (Item.Algorithm) > 0 and then Item.Algorithm /= Algorithm)
          then
             return;
          end if;
@@ -237,7 +237,7 @@ package body Sparrow.Jwt.Key_Sets is
       declare
          Own : constant Str (1 .. Token'Length) := Token;
       begin
-         Check_Signed (Own, First_Dot - Token'First + 1, Second_Dot - Token'First + 1, To_String (Algorithm), Now,
+         Check_Signed (Own, First_Dot - Token'First + 1, Second_Dot - Token'First + 1, To_Str (Algorithm), Now,
                        Claims, Valid, Require_Expiry);
       end;
    end Verify;

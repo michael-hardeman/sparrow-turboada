@@ -1,5 +1,6 @@
-with Ada.Exceptions;
-with Ada.Unchecked_Deallocation;
+with Unchecked_Conversion;
+with System;
+with Unchecked_Deallocation;
 with Sparrow.Buffers; use Sparrow.Buffers;
 with Sparrow.Client;
 with Sparrow.Encoding;
@@ -29,15 +30,15 @@ package body Sparrow.Open_Telemetry is
 
    type Span_Array is array (Positive range <>) of Finished_Span;
    type Span_Array_Access is access Span_Array;
-   procedure Free is new Ada.Unchecked_Deallocation (Span_Array, Span_Array_Access);
+   procedure Free is new Unchecked_Deallocation (Span_Array, Span_Array_Access);
 
    ---------------------------------------------------------------------------------------------------------------
    --  the queue between the tasks that finish spans and the sender
 
    protected Queue is
       procedure Open (Limit : Positive; Batch : Positive);
-      procedure Push (Item : Finished_Span; Accepted : out Boolean);
-      procedure Take (Into : out Span_Array; Count : out Natural);   --  the oldest, up to Into'Length
+      procedure Push (Item : Finished_Span; Accepted : in out Boolean);
+      procedure Take (Into : in out Span_Array; Taken : in out Natural);   --  the oldest, up to Into'Length
       entry Wait_Work;                                               --  a batch is full, or a flush or close
       procedure Want_Flush;
       procedure Done_Sending;                                        --  ends a flush once nothing is left
@@ -68,7 +69,7 @@ package body Sparrow.Open_Telemetry is
          Sender_Gone  := False;
       end Open;
 
-      procedure Push (Item : Finished_Span; Accepted : out Boolean) is begin
+      procedure Push (Item : Finished_Span; Accepted : in out Boolean) is begin
          Accepted := Ring /= null and then not Closing and then Count < Ring'Length;
          if Accepted then
             Ring ((Head - 1 + Count) mod Ring'Length + 1) := Item;
@@ -76,13 +77,13 @@ package body Sparrow.Open_Telemetry is
          end if;
       end Push;
 
-      procedure Take (Into : out Span_Array; Count : out Natural) is begin
-         Count := Natural'Min (Into'Length, Queue.Count);
-         for Offset in 0 .. Count - 1 loop
+      procedure Take (Into : in out Span_Array; Taken : in out Natural) is begin
+         Taken := Natural'Min (Into'Length, Count);
+         for Offset in 0 .. Taken - 1 loop
             Into (Into'First + Offset) := Ring (Head);
             Head := Head mod Ring'Length + 1;
          end loop;
-         Queue.Count := Queue.Count - Count;
+         Count := Count - Taken;
       end Take;
 
       entry Wait_Work when Count >= Batch_Length or else Closing or else Flush_Wanted is begin
@@ -131,98 +132,101 @@ package body Sparrow.Open_Telemetry is
    --  OTLP/JSON (opentelemetry-proto, trace/v1): ids in hex, times and integers as decimal strings
 
    function Image (Value : Long) return Str is
-      Text : constant Str := Value'Image;
+      Text : constant Str := ' ' & Image (Long (Value));
    begin
       return Text (Text'First + 1 .. Text'Last);
    end Image;
 
    procedure Attribute (Json : in out Builder; Name : Str; Text : Str) is begin
-      Json.Begin_Object;
-      Json.Member ("key", Str_UTF8 (Name));
-      Json.Key ("value");
-      Json.Begin_Object;
-      Json.Member ("stringValue", Str_UTF8 (Text));
-      Json.End_Object;
-      Json.End_Object;
+      Begin_Object (Json);
+      Member (Json, "key", Str_UTF8 (Name));
+      Key (Json, "value");
+      Begin_Object (Json);
+      Member (Json, "stringValue", Str_UTF8 (Text));
+      End_Object (Json);
+      End_Object (Json);
    end Attribute;
 
    procedure Attribute (Json : in out Builder; Name : Str; Number : Long) is begin
-      Json.Begin_Object;
-      Json.Member ("key", Str_UTF8 (Name));
-      Json.Key ("value");
-      Json.Begin_Object;
-      Json.Member ("intValue", Str_UTF8 (Image (Number)));
-      Json.End_Object;
-      Json.End_Object;
+      Begin_Object (Json);
+      Member (Json, "key", Str_UTF8 (Name));
+      Key (Json, "value");
+      Begin_Object (Json);
+      Member (Json, "intValue", Str_UTF8 (Image (Number)));
+      End_Object (Json);
+      End_Object (Json);
    end Attribute;
 
    procedure Write_Span (Json : in out Builder; Item : Finished_Span) is
       Parent : constant Str := Http.Log.Parent_Id (Item.Trace);
    begin
-      Json.Begin_Object;
-      Json.Member ("traceId", Str_UTF8 (Http.Log.Trace_Id (Item.Trace)));
-      Json.Member ("spanId", Str_UTF8 (Http.Log.Span_Id (Item.Trace)));
+      Begin_Object (Json);
+      Member (Json, "traceId", Str_UTF8 (Http.Log.Trace_Id (Item.Trace)));
+      Member (Json, "spanId", Str_UTF8 (Http.Log.Span_Id (Item.Trace)));
       if Parent /= (Parent'Range => '0') then
-         Json.Member ("parentSpanId", Str_UTF8 (Parent));
+         Member (Json, "parentSpanId", Str_UTF8 (Parent));
       end if;
-      Json.Member ("name", Str_UTF8 (Item.Name (1 .. Item.Name_Length)));
-      Json.Member ("kind", Long (if Item.Kind = Server then 2 else 1));   --  SERVER, INTERNAL
-      Json.Member ("startTimeUnixNano", Str_UTF8 (Image (Long (Item.Started))));
-      Json.Member ("endTimeUnixNano", Str_UTF8 (Image (Long (Item.Ended))));
-      Json.Key ("attributes");
-      Json.Begin_Array;
+      Member (Json, "name", Str_UTF8 (Item.Name (1 .. Item.Name_Length)));
+      Member (Json, "kind", Long (if Item.Kind = Server then 2 else 1));   --  SERVER, INTERNAL
+      Member (Json, "startTimeUnixNano", Str_UTF8 (Image (Long (Item.Started))));
+      Member (Json, "endTimeUnixNano", Str_UTF8 (Image (Long (Item.Ended))));
+      Key (Json, "attributes");
+      Begin_Array (Json);
       if Item.Kind = Server then
-         Attribute (Json, "http.request.method", Item.Verb'Image);
+         Attribute (Json, "http.request.method", To_Str (Http.Method'Image (Item.Verb)));
          if Item.Route_Length > 0 then
             Attribute (Json, "http.route", Item.Route (1 .. Item.Route_Length));
          end if;
          Attribute (Json, "url.path", Item.Path (1 .. Item.Path_Length));
          Attribute (Json, "http.response.status_code", Long (Item.Status));
       end if;
-      Json.End_Array;
+      End_Array (Json);
       if Item.Failed then
-         Json.Key ("status");
-         Json.Begin_Object;
-         Json.Member ("code", Long'(2));   --  STATUS_CODE_ERROR
-         Json.End_Object;
+         Key (Json, "status");
+         Begin_Object (Json);
+         Member (Json, "code", Long'(2));   --  STATUS_CODE_ERROR
+         End_Object (Json);
       end if;
-      Json.End_Object;
+      End_Object (Json);
    end Write_Span;
 
+   type Ptr_Buffer is access all Buffer;
+   function To_Buffer is new Unchecked_Conversion (System.Address, Ptr_Buffer);
+
    procedure Write_Request (Into : in out Buffer; Items : Span_Array) is
-      Json : Builder (Into'Unrestricted_Access);
+      Json : Builder (To_Buffer (Into'Address));
    begin
-      Json.Begin_Object;
-      Json.Key ("resourceSpans");
-      Json.Begin_Array;
-      Json.Begin_Object;
-      Json.Key ("resource");
-      Json.Begin_Object;
-      Json.Key ("attributes");
-      Json.Begin_Array;
-      Attribute (Json, "service.name", To_String (Service_Name));
+      Begin_Object (Json);
+      Key (Json, "resourceSpans");
+      Begin_Array (Json);
+      Begin_Object (Json);
+      Key (Json, "resource");
+      Begin_Object (Json);
+      Key (Json, "attributes");
+      Begin_Array (Json);
+      Attribute (Json, "service.name", To_Str (Service_Name));
       Attribute (Json, "telemetry.sdk.name", "sparrow");
       Attribute (Json, "telemetry.sdk.language", "ada");
-      Json.End_Array;
-      Json.End_Object;
-      Json.Key ("scopeSpans");
-      Json.Begin_Array;
-      Json.Begin_Object;
-      Json.Key ("scope");
-      Json.Begin_Object;
-      Json.Member ("name", "sparrow");
-      Json.End_Object;
-      Json.Key ("spans");
-      Json.Begin_Array;
+      End_Array (Json);
+      End_Object (Json);
+      Key (Json, "scopeSpans");
+      Begin_Array (Json);
+      Begin_Object (Json);
+      Key (Json, "scope");
+      Begin_Object (Json);
+      Member (Json, "name", "sparrow");
+      End_Object (Json);
+      Key (Json, "spans");
+      Begin_Array (Json);
       for Item of Items loop
          Write_Span (Json, Item);
       end loop;
-      Json.End_Array;
-      Json.End_Object;
-      Json.End_Array;
-      Json.End_Object;
-      Json.End_Array;
-      Json.End_Object;
+      End_Array (Json);
+      End_Object (Json);
+      End_Array (Json);
+      End_Object (Json);
+      End_Array (Json);
+      End_Object (Json);
    end Write_Request;
 
    ---------------------------------------------------------------------------------------------------------------
@@ -237,27 +241,27 @@ package body Sparrow.Open_Telemetry is
    begin
       Write_Request (Text, Items);
       begin
-         Client.Post (To_String (Url), Content (Text), Answer, Headers => To_String (Header_Lines));
+         Client.Post (To_Str (Url), Content (Text), Answer, Headers => To_Str (Header_Lines));
          if Client.Status (Answer) not in 200 .. 299 then
-            Problem := To_Str_Unbound ("the collector answered" & Client.Status (Answer)'Image);
+            Problem := To_Str_Unbound ("the collector answered " & Image (Client.Status (Answer)));
          end if;
       exception
          when Occurrence : others =>
-            Problem := To_Str_Unbound (Ada.Exceptions.Exception_Message (Occurrence));
+            Problem := To_Str_Unbound (To_Str (Exception_Message (Occurrence)));
       end;
       Free (Text);
 
       if Length (Problem) = 0 then
          Metrics.Add (Exported, Items'Length);
          if Failing then
-            Logs.Info ("trace export works again", Logs.Field ("endpoint", To_String (Url)));
+            Logs.Info ("trace export works again", Logs.Field ("endpoint", To_Str (Url)));
             Failing := False;
          end if;
       else
          Metrics.Add (Dropped_Failed, Items'Length);
          if not Failing then
             Logs.Warning ("trace export failed; spans are dropped until it works",
-                          Logs.Field ("endpoint", To_String (Url)), Logs.Field ("error", To_String (Problem)));
+                          Logs.Field ("endpoint", To_Str (Url)), Logs.Field ("error", To_Str (Problem)));
             Failing := True;
          end if;
       end if;
@@ -290,13 +294,13 @@ package body Sparrow.Open_Telemetry is
       Queue.Sender_Ended;
    exception
       when Occurrence : others =>
-         Logs.Error ("trace export stopped", Logs.Field ("error", Ada.Exceptions.Exception_Information (Occurrence)));
+         Logs.Error ("trace export stopped", Logs.Field ("error", To_Str (Exception_Information (Occurrence))));
          Free (Batch);
          Queue.Sender_Ended;
    end Sender;
 
    type Sender_Access is access Sender;
-   procedure Free is new Ada.Unchecked_Deallocation (Sender, Sender_Access);
+   procedure Free is new Unchecked_Deallocation (Sender, Sender_Access);
 
    Running : Sender_Access;
 
@@ -334,8 +338,8 @@ package body Sparrow.Open_Telemetry is
             if Equal > 0 then
                declare
                   use Strings;
-                  Name    : constant Str := Fixed.Trim (Pair (Pair'First .. Equal - 1), Both);
-                  Encoded : constant Str := Fixed.Trim (Pair (Equal + 1 .. Pair'Last), Both);
+                  Name    : constant Str := Trim (Pair (Pair'First .. Equal - 1), Both);
+                  Encoded : constant Str := Trim (Pair (Equal + 1 .. Pair'Last), Both);
                   Value   : Str (1 .. Encoded'Length + 1);
                   Final   : Natural;
                   Valid   : Boolean;
@@ -352,10 +356,10 @@ package body Sparrow.Open_Telemetry is
             First := Last + 2;
          end;
       end loop;
-      return To_String (Result);
+      return To_Str (Result);
    end Header_Lines_Of;
 
-   procedure Start_From_Environment (Default_Service : Str; Started : out Boolean) is
+   procedure Start_From_Environment (Default_Service : Str; Started : in out Boolean) is
       Traces_Endpoint : constant Str := IO.Process.Environment ("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT");
       Base_Endpoint   : constant Str := IO.Process.Environment ("OTEL_EXPORTER_OTLP_ENDPOINT");
       Service         : constant Str := IO.Process.Environment ("OTEL_SERVICE_NAME");
@@ -363,7 +367,7 @@ package body Sparrow.Open_Telemetry is
       Ratio           : Long_Float := 1.0;
 
       function Without_Slash (Text : Str) return Str is
-        (if Text'Length > 0 and then Text (Text'Last) = '/' then Text (Text'First .. Text'Last - 1) else Text);
+        (if Text'Length > 0 and then Text (Text'Last) = '/' then Str'(Text (Text'First .. Text'Last - 1)) else Text);
    begin
       Started := Traces_Endpoint'Length > 0 or else Base_Endpoint'Length > 0;
       if not Started then
@@ -371,7 +375,7 @@ package body Sparrow.Open_Telemetry is
       end if;
       if Ratio_Text'Length > 0 then
          begin
-            Ratio := Long_Float'Max (0.0, Long_Float'Min (1.0, Long_Float'Value (Ratio_Text)));
+            Ratio := Long_Float'Max (0.0, Long_Float'Min (1.0, Long_Float'Value (To_String (Ratio_Text))));
          exception
             when Constraint_Error =>
                Logs.Warning ("OTEL_TRACES_SAMPLER_ARG is not a number; sampling every trace");

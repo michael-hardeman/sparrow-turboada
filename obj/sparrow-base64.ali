@@ -1,0 +1,21 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Base64%b sparrow-base64.adb EEC45E3B PK @3:14
+FS 0
+SF sparrow__base64__encode_s2596173380 R2
+SF sparrow__base64__decode_s4034653504 R2
+SF sparrow__base64__values_of_s3800811617 R2
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @1:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Base64
+
+D sparrow-base64.adb 00000000 EEC45E3B
+D sparrow-strings.ads 00000000 00000000

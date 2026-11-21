@@ -10,33 +10,32 @@ package Sparrow.IO.Sockets is
    --  Addresses (Sparrow.IO.Addresses), named here too so that users of sockets need only this package.
    subtype IP_Address is Addresses.IP_Address;
    subtype Address_Family is Addresses.Address_Family;
-   function Version_4 return Address_Family renames Addresses.Version_4;
-   function Version_6 return Address_Family renames Addresses.Version_6;
-   function "=" (Left, Right : IP_Address) return Boolean renames Addresses."=";
-   function "=" (Left, Right : Address_Family) return Boolean renames Addresses."=";
+   Version_4 : constant Address_Family := Addresses.Version_4;
+   Version_6 : constant Address_Family := Addresses.Version_6;
+   function "=" (Left, Right : IP_Address) return Boolean is (Addresses."=" (Left, Right));
+   function "=" (Left, Right : Address_Family) return Boolean is (Addresses."=" (Left, Right));
 
-   Any_IPv4      : IP_Address renames Addresses.Any_IPv4;
-   Any_IPv6      : IP_Address renames Addresses.Any_IPv6;
-   Loopback      : IP_Address renames Addresses.Loopback;
-   Loopback_IPv6 : IP_Address renames Addresses.Loopback_IPv6;
+   Any_IPv4      : constant IP_Address := Addresses.Any_IPv4;
+   Any_IPv6      : constant IP_Address := Addresses.Any_IPv6;
+   Loopback      : constant IP_Address := Addresses.Loopback;
+   Loopback_IPv6 : constant IP_Address := Addresses.Loopback_IPv6;
 
-   procedure Parse_Address (Text : Str; Address : out IP_Address; Valid : out Boolean)
-      renames Addresses.Parse_Address;
-   function Image (Address : IP_Address) return Str renames Addresses.Image;
-   function Family_Of (Address : IP_Address) return Address_Family renames Addresses.Family_Of;
+   procedure Parse_Address (Text : Str; Address : in out IP_Address; Valid : in out Boolean);
+   function Image (Address : IP_Address) return Str is (Addresses.Image (Address));
+   function Family_Of (Address : IP_Address) return Address_Family is (Addresses.Family_Of (Address));
 
    type Port_Number is range 0 .. 65_535;
 
    --  An address, or a host name looked up for either family, the system's preferred answer first (this may
    --  block on DNS; call it at start-up or on a worker).
-   procedure Resolve (Host : Str; Address : out IP_Address; Found : out Boolean);
+   procedure Resolve (Host : Str; Address : in out IP_Address; Found : in out Boolean);
 
    type Address_List is array (Positive range <>) of IP_Address;
 
    --  Every address Host stands for (as many as Addresses holds), the system's preferred first; Count is 0 when
    --  it stands for none. A client tries them in turn, so that "localhost" reaches a server on 127.0.0.1 as
    --  well as one on ::1.
-   procedure Resolve_All (Host : Str; Addresses : out Address_List; Count : out Natural);
+   procedure Resolve_All (Host : Str; Addresses : in out Address_List; Count : in out Natural);
 
    ---------------------------------------------------------------------------------------------------------------
    --  servers
@@ -51,20 +50,20 @@ package Sparrow.IO.Sockets is
    procedure Open_Listener
      (Address    : IP_Address;
       Port       : Port_Number;
-      Listener   : out Descriptor;
-      Failure    : out Error;
+      Listener   : in out Descriptor;
+      Failure    : in out Error;
       Share_Port : Boolean := True;
       Backlog    : Positive := 4096);
 
    --  A non-blocking accept: the new connection (itself non-blocking, with Nagle's algorithm off), or
    --  No_Descriptor with Failure (Would_Block when no connection is waiting, which is also what a reactor
    --  sees when another one took the connection first).
-   procedure Accept_Client (Listener : Descriptor; Socket : out Descriptor; Failure : out Error);
+   procedure Accept_Client (Listener : Descriptor; Socket : in out Descriptor; Failure : in out Error);
 
    --  The same, also telling the client's address. An IPv4 client of a dual-stack listener is reported as
    --  IPv4 ("192.0.2.1", not "::ffff:192.0.2.1").
    procedure Accept_Client
-     (Listener : Descriptor; Socket : out Descriptor; Peer : out IP_Address; Failure : out Error);
+     (Listener : Descriptor; Socket : in out Descriptor; Peer : in out IP_Address; Failure : in out Error);
 
    ---------------------------------------------------------------------------------------------------------------
    --  clients
@@ -74,8 +73,8 @@ package Sparrow.IO.Sockets is
    procedure Connect
      (Address : IP_Address;
       Port    : Port_Number;
-      Socket  : out Descriptor;
-      Failure : out Error;
+      Socket  : in out Descriptor;
+      Failure : in out Error;
       Timeout : Milliseconds := 0);
 
    --  Bound every later read and write on a blocking Socket by Timeout (0: no bound). A read or write that
@@ -87,12 +86,12 @@ package Sparrow.IO.Sockets is
 
    --  A read into Into (Into'First .. Into'First + Count - 1). Count is 0 at end of stream, and -1 on a
    --  failure, which Failure then describes (Would_Block on a non-blocking socket with nothing to read).
-   procedure Receive (Socket : Descriptor; Into : in out Str; Count : out Integer; Failure : out Error);
+   procedure Receive (Socket : Descriptor; Into : in out Str; Count : in out Integer; Failure : in out Error);
 
    --  A send of a prefix of From: Count bytes, or -1 with Failure.
-   procedure Send (Socket : Descriptor; From : Str; Count : out Integer; Failure : out Error);
+   procedure Send (Socket : Descriptor; From : Str; Count : in out Integer; Failure : in out Error);
 
    --  One gathered send of Head then Content (a response's head and its body).
-   procedure Send_Pair (Socket : Descriptor; Head, Content : Str; Count : out Integer; Failure : out Error);
+   procedure Send_Pair (Socket : Descriptor; Head, Content : Str; Count : in out Integer; Failure : in out Error);
 
 end Sparrow.IO.Sockets;

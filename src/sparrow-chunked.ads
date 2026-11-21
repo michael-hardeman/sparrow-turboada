@@ -44,6 +44,6 @@ package Sparrow.Chunked is
 
    --  Consumed is how many bytes of Received were used, from its start; Content, when not empty, is body bytes
    --  among them.
-   procedure Decode (This : in out Decoder; Received : Str; Consumed : out Natural; Content : out Span);
+   procedure Decode (This : in out Decoder; Received : Str; Consumed : in out Natural; Content : in out Span);
 
 end Sparrow.Chunked;

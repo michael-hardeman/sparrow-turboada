@@ -135,7 +135,7 @@ package Sparrow.Sqlite is
    --     end loop;
 
    --  The current row of a statement, its columns by name or number as above.
-   type Row is tagged private;
+   type Row is private;
 
    function Number (This : Row) return Positive;   --  1 for the first row
 
@@ -157,36 +157,34 @@ package Sparrow.Sqlite is
    package Row_Iterators is new Ada.Iterator_Interfaces (Row, Has_Element);
 
    --  Steps This through its rows. Leaving the loop early leaves the rest unread: Reset before running it again.
-   function Rows (This : in out Statement) return Row_Iterators.Forward_Iterator'Class;
+   type Row_Walk is new Row_Iterators.Forward_Iterator with private;
+   function Rows (This : in out Statement) return Row_Walk;
 
 private
 
-   --  Components that close or finalize their owner when it goes out of scope. (Not the owners themselves
-   --  controlled: Prepare takes both, and may dispatch on only one tagged type.)
-   type Database_Guard (Owner : not null access Database) is new Ada.Finalization.Limited_Controlled
-      with null record;
-   overriding procedure Finalize (This : in out Database_Guard);
-
-   type Statement_Guard (Owner : not null access Statement) is new Ada.Finalization.Limited_Controlled
-      with null record;
-   overriding procedure Finalize (This : in out Statement_Guard);
-
-   type Database is limited record
+   --  Closed or finalized when it goes out of scope.
+   type Database is new Ada.Finalization.Limited_Controlled with record
       Handle : System.Address := System.Null_Address;   --  sqlite3*
-      Guard  : Database_Guard (Database'Access);
    end record;
+   procedure Finalize (This : in out Database);   --  Close
 
-   type Statement is limited record
+   type Statement is new Ada.Finalization.Limited_Controlled with record
       Handle  : System.Address := System.Null_Address;  --  sqlite3_stmt*
       Has_Row : Boolean := False;
-      Guard   : Statement_Guard (Statement'Access);
    end record;
 
    type Statement_View is access all Statement;
 
-   type Row is tagged record
+   type Row is record
       Source   : Statement_View;
       Position : Natural := 0;   --  0 once the rows are done
    end record;
+
+   type Row_Walk is new Row_Iterators.Forward_Iterator with record
+      Source : Statement_View;
+   end record;
+
+   function First (Object : Row_Walk) return Row;
+   function Next  (Object : Row_Walk; Position : Row) return Row;
 
 end Sparrow.Sqlite;

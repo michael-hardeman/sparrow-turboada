@@ -8,6 +8,7 @@
 --  because the parser checked it.
 --
 --  Writing JSON is Sparrow.Json.Writers.
+with Ada.Finalization;
 with Sparrow.Strings; use Sparrow.Strings;
 package Sparrow.Json is
 
@@ -32,7 +33,7 @@ package Sparrow.Json is
    procedure Parse
      (This    : in out Document;
       Source  : Str;
-      Valid   : out Boolean;
+      Valid   : in out Boolean;
       Options : Parse_Options := Default_Options);
 
    --  Whether the last Parse of This succeeded; False for a document never parsed.
@@ -60,9 +61,9 @@ package Sparrow.Json is
    function Boolean_Value (This : Document; Item : Node_Count) return Boolean;   --  True only for true
 
    --  A number with no fraction or exponent that fits; Valid is False (and Value 0) otherwise.
-   procedure Get_Integer (This : Document; Item : Node_Count; Value : out Long; Valid : out Boolean);
+   procedure Get_Integer (This : Document; Item : Node_Count; Value : in out Long; Valid : in out Boolean);
 
-   procedure Get_Float (This : Document; Item : Node_Count; Value : out Long_Float; Valid : out Boolean);
+   procedure Get_Float (This : Document; Item : Node_Count; Value : in out Long_Float; Valid : in out Boolean);
 
    ---------------------------------------------------------------------------------------------------------------
    --  Paths. A path names a node below From: member names separated by '.', where a decimal step picks an
@@ -169,14 +170,21 @@ private
    end record;
 
    type Node_Array is array (Node_Index range <>) of Node;
+   type Node_Array_Access is access Node_Array;
 
-   type Document (Node_Capacity : Node_Index; Text_Capacity : Positive) is limited record
-      Nodes       : Node_Array (1 .. Node_Capacity);
+   --  Nodes is on the heap and Text the only array inline: this compiler sizes every discriminant-bounded array
+   --  but the last at its largest bound.
+   type Document (Node_Capacity : Node_Index; Text_Capacity : Positive) is
+     new Ada.Finalization.Limited_Controlled with record
+      Nodes       : Node_Array_Access;
       Node_Total  : Node_Count := 0;
       Text        : Str (1 .. Text_Capacity) := (others => ' ');
       Text_Length : Natural := 0;
       Parsed      : Boolean := False;   --  the last Parse succeeded
    end record;
+
+   procedure Initialize (This : in out Document);
+   procedure Finalize (This : in out Document);
 
    function Is_Valid (This : Document) return Boolean is (This.Parsed);
 

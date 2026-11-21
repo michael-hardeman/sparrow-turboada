@@ -1,0 +1,78 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Http.Http_2%b sparrow-http-http_2.adb D0EF7C9F PK @4:14
+FS 1
+SF sparrow__http__http_2__start_s3073844835 R2
+SF sparrow__http__http_2__receive_s2312516371 R2
+SF sparrow__http__http_2__failed_s3105768098 R1
+SF sparrow__http__http_2__going_away_s3105768098 R1
+SF sparrow__http__http_2__open_streams_s4196658564 R1
+SF sparrow__http__http_2__next_event_s2492957547 R2
+SF sparrow__http__http_2__place_of_s2651041160 R2
+SF sparrow__http__http_2__holds_s2538749853 R2
+SF sparrow__http__http_2__head_s2760089970 R2
+SF sparrow__http__http_2__buffer_body_s3014758914 R2
+SF sparrow__http__http_2__stream_body_s3048770294 R2
+SF sparrow__http__http_2__take_request_s3014758914 R2
+SF sparrow__http__http_2__received_s2760089970 R2
+SF sparrow__http__http_2__take_body_s2813422029 R2
+SF sparrow__http__http_2__body_ended_s3335419251 R2
+SF sparrow__http__http_2__body_too_long_s3335419251 R2
+SF sparrow__http__http_2__respond_s3585442641 R2
+SF sparrow__http__http_2__push_s2457566034 R2
+SF sparrow__http__http_2__finish_s3048770294 R2
+SF sparrow__http__http_2__pending_data_s4196658564 R2
+SF sparrow__http__http_2__fill_s3356125458 R2
+SF sparrow__http__http_2__go_away_s2575740067 R2
+SF sparrow__http__http_2__free_s2764815583 R2
+SF sparrow__http__http_2__byte_at_s2845171064 R2
+SF sparrow__http__http_2__number_at_s4141967080 R2
+SF sparrow__http__http_2__append_frame_head_s2270686672 R2
+SF sparrow__http__http_2__append_reset_s3145564745 R2
+SF sparrow__http__http_2__append_window_update_s3205220464 R2
+SF sparrow__http__http_2__append_goaway_s3145564745 R2
+SF sparrow__http__http_2__push_event_s3239838349 R2
+SF sparrow__http__http_2__fail_s4073256807 R2
+SF sparrow__http__http_2__find_s2651041160 R2
+SF sparrow__http__http_2__close_lane_s2308111691 R2
+SF sparrow__http__http_2__reset_stream_s3888295207 R2
+SF sparrow__http__http_2__response_done_s3014758914 R2
+SF sparrow__http__http_2__refuse_s2309721709 R2
+SF sparrow__http__http_2__credit_stream_s2813422029 R2
+SF sparrow__http__http_2__end_request_s3014758914 R2
+SF sparrow__http__http_2__is_name_character_s3819386617 R2
+SF sparrow__http__http_2__is_connection_specific_s3862502820 R2
+SF sparrow__http__http_2__is_clean_value_s3862502820 R2
+SF sparrow__http__http_2__build_head_s3905458397 R2
+SF sparrow__http__http_2__finish_block_s2575740067 R2
+SF sparrow__http__http_2__add_to_block_s3119287863 R2
+SF sparrow__http__http_2__on_headers_s2430064713 R2
+SF sparrow__http__http_2__on_data_s2430064713 R2
+SF sparrow__http__http_2__on_settings_s4045957287 R2
+SF sparrow__http__http_2__on_window_update_s3537626487 R2
+SF sparrow__http__http_2__on_reset_s3579496802 R2
+SF sparrow__http__http_2__encode_lines_s3228682939 R2
+W Interfaces%s interfaces.ads interfaces.ali @1:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @3:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.Chunked
+EL Sparrow.Times
+EL Sparrow.Http
+EL Sparrow.Http.Hpack_Tables
+EL Sparrow.Http.Hpack
+EL Sparrow.Http.Parser
+EL Sparrow.Http.Http_2
+
+D sparrow-http-http_2.adb 00000000 D0EF7C9F
+D interfaces.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

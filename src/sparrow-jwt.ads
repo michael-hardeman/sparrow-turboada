@@ -31,7 +31,7 @@ package Sparrow.Jwt is
       Token          : Str;
       Now            : Unix_Seconds;
       Claims         : in out Json.Document;
-      Valid          : out Boolean;
+      Valid          : in out Boolean;
       Require_Expiry : Boolean := True);
 
    --  The token of an "Authorization: Bearer <token>" (or "Token <token>") header value; "" for anything else.
@@ -49,7 +49,7 @@ private
       Algorithm      : Str;
       Now            : Unix_Seconds;
       Claims         : in out Json.Document;
-      Valid          : out Boolean;
+      Valid          : in out Boolean;
       Require_Expiry : Boolean);
 
    type Key is record

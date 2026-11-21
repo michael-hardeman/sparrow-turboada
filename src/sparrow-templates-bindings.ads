@@ -14,7 +14,7 @@ with Ada.Finalization;
 
 package Sparrow.Templates.Bindings is
 
-   type Binding_Set is limited new Data_Source with private;
+   type Binding_Set is limited private;
 
    Top_Scope : constant Scope := 0;
 
@@ -40,11 +40,26 @@ package Sparrow.Templates.Bindings is
    --  Release the storage (done anyway when it goes out of scope).
    procedure Free (This : in out Binding_Set);
 
-   overriding function Top (This : Binding_Set) return Scope is (Top_Scope);
-   overriding function Kind_Of (This : Binding_Set; Within : Scope; Name : Str_UTF8) return Value_Kind;
-   overriding procedure Append_Value (This : Binding_Set; Within : Scope; Name : Str_UTF8; To : in out Buffer);
-   overriding function Item_Count (This : Binding_Set; Within : Scope; Name : Str_UTF8) return Natural;
-   overriding function Item (This : Binding_Set; Within : Scope; Name : Str_UTF8; Index : Positive) return Scope;
+   --  Database rows as a template list: every row an item, every column a name in it. A list page then sets no
+   --  values by hand:
+   --
+   --
+   --  The formals match Sparrow.Sqlite.Statement as they are, and Sparrow.Postgres.Queries.Result_Reader; any
+   --  other source of rows works the same way. Values become text; a NULL becomes false, so a flag column reads
+   --  as a section when written nullif(flag, 0) (SQLite) or nullif(flag, false) (Postgres). Rows are copied, so
+   --  the statement can be reset or finalized before rendering. Name is bound to an empty list when there are
+   --  no rows.
+   generic
+      type Rows (<>) is limited private;
+      with function Next_Row (From : in out Rows) return Boolean is <>;
+      with function Column_Count (From : Rows) return Natural is <>;
+      with function Column_Name (From : Rows; Column : Positive) return Str is <>;
+      with function Is_Null (From : Rows; Column : Positive) return Boolean is <>;
+      with function Text (From : Rows; Column : Positive) return Str_UTF8 is <>;
+   procedure Add_Rows (This : in out Binding_Set; Name : Str_UTF8; From : in out Rows; Within : Scope := Top_Scope);
+
+   --  The values to render; This must outlive it.
+   function Source (This : Binding_Set) return Data_Source;
 
 private
 
@@ -63,15 +78,13 @@ private
    type Binding_List is array (Positive range <>) of Binding;
    type Binding_List_Access is access Binding_List;
 
-   type Set_Guard (Owner : not null access Binding_Set) is new Ada.Finalization.Limited_Controlled
-      with null record;
-   overriding procedure Finalize (This : in out Set_Guard);   --  frees Owner
 
-   type Binding_Set is limited new Data_Source with record
+   type Binding_Set is new Ada.Finalization.Limited_Controlled with record
       Items       : Binding_List_Access;
       Total       : Natural := 0;
       Scope_Total : Scope := Top_Scope;   --  the last scope handed out
-      Guard       : Set_Guard (Binding_Set'Access);
    end record;
+
+   procedure Finalize (This : in out Binding_Set);   --  Free
 
 end Sparrow.Templates.Bindings;

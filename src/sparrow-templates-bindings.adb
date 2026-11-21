@@ -1,10 +1,12 @@
-with Ada.Unchecked_Deallocation;
+with Unchecked_Conversion;
+with System;
+with Unchecked_Deallocation;
 with Sparrow.Encoding;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Templates.Bindings is
 
-   procedure Free is new Ada.Unchecked_Deallocation (Binding_List, Binding_List_Access);
+   procedure Free is new Unchecked_Deallocation (Binding_List, Binding_List_Access);
 
    function Named (Item : Binding; Within : Scope; Name : Str_UTF8) return Boolean is
      (Item.Owner = Within and then Item.Name /= null and then Item.Name.all = Str (Name));
@@ -113,7 +115,7 @@ package body Sparrow.Templates.Bindings is
       Free (This.Items);
    end Free;
 
-   overriding function Kind_Of (This : Binding_Set; Within : Scope; Name : Str_UTF8) return Value_Kind is
+   function Kind_Of (This : Binding_Set; Within : Scope; Name : Str_UTF8) return Value_Kind is
    begin
       if Name = "." then
          return Object;
@@ -134,7 +136,7 @@ package body Sparrow.Templates.Bindings is
       return Absent;
    end Kind_Of;
 
-   overriding procedure Append_Value (This : Binding_Set; Within : Scope; Name : Str_UTF8; To : in out Buffer) is
+   procedure Append_Value (This : Binding_Set; Within : Scope; Name : Str_UTF8; To : in out Buffer) is
       Index : constant Natural := Find (This, Within, Name);
    begin
       if Index /= 0 and then This.Items (Index).Kind = Text_Binding then
@@ -142,7 +144,7 @@ package body Sparrow.Templates.Bindings is
       end if;
    end Append_Value;
 
-   overriding function Item_Count (This : Binding_Set; Within : Scope; Name : Str_UTF8) return Natural is
+   function Item_Count (This : Binding_Set; Within : Scope; Name : Str_UTF8) return Natural is
       Count : Natural := 0;
    begin
       for Index in 1 .. This.Total loop
@@ -157,7 +159,7 @@ package body Sparrow.Templates.Bindings is
       return Count;
    end Item_Count;
 
-   overriding function Item (This : Binding_Set; Within : Scope; Name : Str_UTF8; Index : Positive) return Scope is
+   function Item (This : Binding_Set; Within : Scope; Name : Str_UTF8; Index : Positive) return Scope is
       Seen : Natural := 0;
    begin
       for Position in 1 .. This.Total loop
@@ -175,8 +177,50 @@ package body Sparrow.Templates.Bindings is
       return Within;
    end Item;
 
-   overriding procedure Finalize (This : in out Set_Guard) is begin
-      Free (This.Owner.all);
+   procedure Finalize (This : in out Binding_Set) is begin
+      Free (This);
    end Finalize;
+
+   procedure Add_Rows (This : in out Binding_Set; Name : Str_UTF8; From : in out Rows; Within : Scope := Top_Scope)
+   is
+      Item : Scope;
+   begin
+      Set_Empty_List (This, Name, Within);
+      while Next_Row (From) loop
+         Item := Add_Item (This, Name, Within);
+         for Column in 1 .. Column_Count (From) loop
+            declare
+               Key : constant Str_UTF8 := Str_UTF8 (Column_Name (From, Column));
+            begin
+               if Is_Null (From, Column) then
+                  Set (This, Key, False, Within => Item);
+               else
+                  Set (This, Key, Text (From, Column), Within => Item);
+               end if;
+            end;
+         end loop;
+      end loop;
+   end Add_Rows;
+
+   type Set_View is access constant Binding_Set;
+   function To_View is new Unchecked_Conversion (System.Address, Set_View);
+
+   function Kind_In (Context : System.Address; Within : Scope; Name : Str_UTF8) return Value_Kind is
+     (Kind_Of (To_View (Context).all, Within, Name));
+   procedure Append_In (Context : System.Address; Within : Scope; Name : Str_UTF8; To : in out Buffer) is begin
+      Append_Value (To_View (Context).all, Within, Name, To);
+   end Append_In;
+   function Count_In (Context : System.Address; Within : Scope; Name : Str_UTF8) return Natural is
+     (Item_Count (To_View (Context).all, Within, Name));
+   function Item_In (Context : System.Address; Within : Scope; Name : Str_UTF8; Index : Positive) return Scope is
+     (Item (To_View (Context).all, Within, Name, Index));
+
+   function Source (This : Binding_Set) return Data_Source is
+     ((Context         => This'Address,
+       Top             => Top_Scope,
+       On_Kind_Of      => Kind_In'Access,
+       On_Append_Value => Append_In'Access,
+       On_Item_Count   => Count_In'Access,
+       On_Item         => Item_In'Access));
 
 end Sparrow.Templates.Bindings;

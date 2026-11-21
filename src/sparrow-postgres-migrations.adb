@@ -9,7 +9,7 @@ package body Sparrow.Postgres.Migrations is
    function Image (Value : Natural) return Str is (Encoding.Decimal_Image (Long (Value)));
 
    --  Run Sql; on failure, roll back and raise Migration_Error with What and the server's reason.
-   procedure Must (This : in out Connection); Sql, What : Str) is
+   procedure Must (This : in out Connection; Sql, What : Str) is
       Result : Statement_Result;
    begin
       Run_Script (This, Sql, Result);
@@ -31,11 +31,11 @@ package body Sparrow.Postgres.Migrations is
       if not Result.Succeeded or else Result.Row_Count = 0 then
          return 0;
       end if;
-      return Natural'Value (Str (Text (This, Field_At (This, Result, 1, 1))));
+      return Natural (Value (Str (Text (This, Field_At (This, Result, 1, 1)))));
    end Scalar;
 
    function Version (This : in out Connection) return Natural is
-     (Scalar (This, "SELECT coalesce((SELECT max(version) FROM schema_migrations), 0)::text"
+     (Scalar (This, Str'("SELECT coalesce((SELECT max(version) FROM schema_migrations), 0)::text")
                     & " WHERE to_regclass('schema_migrations') IS NOT NULL"));
 
    procedure Apply (This : in out Connection; Steps : Step_List) is
@@ -43,7 +43,7 @@ package body Sparrow.Postgres.Migrations is
    begin
       Sparrow.Migrations.Check_Order (Steps);
       Must (This, "BEGIN; SELECT pg_advisory_xact_lock(" & Lock_Key & ")", "migrations: take the lock");
-      Must (This, "CREATE TABLE IF NOT EXISTS schema_migrations"
+      Must (This, Str'("CREATE TABLE IF NOT EXISTS schema_migrations")
                   & " (version bigint PRIMARY KEY, applied timestamptz NOT NULL DEFAULT now())",
             "migrations: create schema_migrations");
       Current := Scalar (This, "SELECT coalesce(max(version), 0)::text FROM schema_migrations");

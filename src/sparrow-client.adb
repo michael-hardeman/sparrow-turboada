@@ -24,11 +24,11 @@ package body Sparrow.Client is
    System_Trust : Tls.Context;
 
    protected Trust_Opening is
-      procedure Open (Opened : out Boolean);
+      procedure Open (Opened : in out Boolean);
    end Trust_Opening;
 
    protected body Trust_Opening is
-      procedure Open (Opened : out Boolean) is begin
+      procedure Open (Opened : in out Boolean) is begin
          if not Tls.Is_Open (System_Trust) then
             Tls.Open_Client (System_Trust);
          end if;
@@ -93,7 +93,7 @@ package body Sparrow.Client is
             end;
          end if;
       end loop;
-      return To_String (Result);
+      return To_Str (Result);
    end Checked_Headers;
 
    function Has_Header (Lines : Str; Name : Str) return Boolean is
@@ -113,7 +113,7 @@ package body Sparrow.Client is
    end Has_Header;
 
    function Image (Port : Client_Wire.Port_Number) return Str is
-      Text : constant Str := Port'Image;
+      Text : constant Str := ' ' & Image (Long (Port));
    begin
       return Text (Text'First + 1 .. Text'Last);
    end Image;
@@ -160,8 +160,8 @@ package body Sparrow.Client is
    --  A redirect's Location, against the URL it answered. Dot segments are left to the server.
    function Resolve (Location : Str; Base : Destination) return Str is
       Scheme    : constant Str := (if Base.Secure then "https:" else "http:");
-      Origin    : constant Str := Scheme & "//" & To_String (Base.Header);
-      Target    : constant Str := To_String (Base.Target);
+      Origin    : constant Str := Scheme & "//" & To_Str (Base.Header);
+      Target    : constant Str := To_Str (Base.Target);
       Path_Last : Natural := Target'Last;   --  before the query
       Slash     : Natural := Target'First;  --  the path's last '/'
       Colon     : Natural := 0;             --  the end of Location's scheme, if it has one
@@ -235,7 +235,7 @@ package body Sparrow.Client is
       Using    : Settings;
       Deadline : Milliseconds)
    is
-      Host      : constant Str := To_String (Where.Host);
+      Host      : constant Str := To_Str (Where.Host);
       Addresses : IO.Sockets.Address_List (1 .. Max_Addresses);
       Found     : Natural;
       Failure   : Error := No_Error;
@@ -257,20 +257,20 @@ package body Sparrow.Client is
          exit when This.Socket /= No_Descriptor;
       end loop;
       if This.Socket = No_Descriptor then
-         raise Request_Error with To_String (Where.Origin) & ": " & Message (Failure);
+         raise Request_Error with To_String (To_Str (Where.Origin) & ": " & Message (Failure));
       end if;
 
       This.Secure := Where.Secure;
       if Where.Secure then
          Tls.Start_Client (This.Session, Trust, Tls.Socket_Handle (This.Socket), Host);
          if not Tls.Is_Active (This.Session) then
-            raise Request_Error with To_String (Where.Origin) & ": TLS did not start";
+            raise Request_Error with To_String (To_Str (Where.Origin) & ": TLS did not start");
          end if;
          Tls.Handshake (This.Session, Result);
          if Result /= Tls.Done then
-            raise Request_Error with To_String (Where.Origin) & ": "
+            raise Request_Error with To_String (To_Str (Where.Origin) & ": "
               & (if Result in Tls.Want_Read | Tls.Want_Write then "the TLS handshake timed out"
-                 else "TLS: " & Tls.Last_Failure (This.Session));
+                 else "TLS: " & Tls.Last_Failure (This.Session)));
          end if;
       end if;
       IO.Sockets.Set_Timeout (This.Socket, Time_Left (Deadline, Host));
@@ -386,7 +386,7 @@ package body Sparrow.Client is
       Head  : Client_Wire.Response_Head;
 
       procedure Too_Large is begin
-         raise Request_Error with "the answer is larger than" & Using.Max_Response'Image & " bytes";
+         raise Request_Error with To_String ("the answer is larger than " & Image (Long (Using.Max_Response)) & " bytes");
       end Too_Large;
    begin
       Open (Link, Where, Trust, Using, Deadline);
@@ -509,7 +509,7 @@ package body Sparrow.Client is
       end;
    end Header;
 
-   overriding procedure Finalize (This : in out Response) is begin
+   procedure Finalize (This : in out Response) is begin
       Free (This.Head);
       Free (This.Content);
    end Finalize;
@@ -517,7 +517,7 @@ package body Sparrow.Client is
    procedure Send
      (Method     : Str;
       Url        : Str;
-      Answer     : out Response;
+      Answer     : in out Response;
       Content    : Str := "";
       Media_Type : Str := "application/json";
       Headers    : Str := "";
@@ -533,18 +533,18 @@ package body Sparrow.Client is
       First_Where : constant Destination := Where;
 
       function Request return Str is
-         Verb_Text    : constant Str := To_String (Verb);
-         Content_Text : constant Str := To_String (Payload);
+         Verb_Text    : constant Str := To_Str (Verb);
+         Content_Text : constant Str := To_Str (Payload);
          Same_Origin  : constant Boolean := Where.Origin = First_Where.Origin;
          Own_Lines    : constant Str := (if Same_Origin then Lines else "");
       begin
-         return Verb_Text & " " & To_String (Where.Target) & " HTTP/1.1" & CR & LF
-           & "Host: " & To_String (Where.Header) & CR & LF
-           & (if Has_Header (Own_Lines, "user-agent") then "" else "User-Agent: Sparrow" & CR & LF)
-           & (if Has_Header (Own_Lines, "accept") then "" else "Accept: */*" & CR & LF)
+         return Verb_Text & " " & To_Str (Where.Target) & " HTTP/1.1" & CR & LF
+           & Str'("Host: ") & To_Str (Where.Header) & CR & LF
+           & (if Has_Header (Own_Lines, "user-agent") then "" else Str'("User-Agent: Sparrow") & CR & LF)
+           & (if Has_Header (Own_Lines, "accept") then "" else Str'("Accept: */*") & CR & LF)
            & (if Content_Text'Length > 0 then "Content-Type: " & Media_Type & CR & LF else "")
            & (if Content_Text'Length > 0 or else Verb_Text in "POST" | "PUT" | "PATCH"
-              then "Content-Length:" & Content_Text'Length'Image & CR & LF else "")
+              then "Content-Length: " & Image (Long (Content_Text'Length)) & CR & LF else "")
            & "Connection: close" & CR & LF
            & Own_Lines
            & CR & LF
@@ -589,9 +589,9 @@ package body Sparrow.Client is
          end if;
          Clear (Answer.Content);
          if Using.Trust_File = null then
-            Exchange (To_String (Verb), Where, Request, Answer, System_Trust, Using, Deadline);
+            Exchange (To_Str (Verb), Where, Request, Answer, System_Trust, Using, Deadline);
          else
-            Exchange (To_String (Verb), Where, Request, Answer, Own_Trust, Using, Deadline);
+            Exchange (To_Str (Verb), Where, Request, Answer, Own_Trust, Using, Deadline);
          end if;
          exit when not Using.Follow_Redirects or else Answer.Status not in 301 | 302 | 303 | 307 | 308;
          declare
@@ -599,7 +599,7 @@ package body Sparrow.Client is
          begin
             exit when Location = "" or else Hop = Max_Redirects;
             Where := Destination_Of (Resolve (Location, Where));
-            if Answer.Status in 301 | 302 | 303 and then To_String (Verb) /= "HEAD" then
+            if Answer.Status in 301 | 302 | 303 and then To_Str (Verb) /= "HEAD" then
                Verb    := To_Str_Unbound ("GET");
                Payload := Null_Str_Unbound;
             end if;
@@ -614,7 +614,7 @@ package body Sparrow.Client is
 
    procedure Get
      (Url      : Str;
-      Answer   : out Response;
+      Answer   : in out Response;
       Headers  : Str := "";
       Using    : Settings := Default_Settings)
    is begin
@@ -624,7 +624,7 @@ package body Sparrow.Client is
    procedure Post
      (Url        : Str;
       Content    : Str;
-      Answer     : out Response;
+      Answer     : in out Response;
       Media_Type : Str := "application/json";
       Headers    : Str := "";
       Using      : Settings := Default_Settings)

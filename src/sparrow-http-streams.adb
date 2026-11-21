@@ -40,9 +40,9 @@ package body Sparrow.Http.Streams is
 
    ---------------------------------------------------------------------------------------------------------------
 
-   protected body Member_List is
+   protected body Group is
 
-      procedure Add (Member : Connection_Id; Added : out Boolean) is begin
+      procedure Add (Member : Connection_Id; Added : in out Boolean) is begin
          Prune;
          for Index in 1 .. Total loop
             if Items (Index) = Member then
@@ -82,33 +82,33 @@ package body Sparrow.Http.Streams is
 
       function Members return Member_Array is (Items (1 .. Total));
 
-   end Member_List;
+   end Group;
 
-   procedure Add (This : in out Group; Member : Connection_Id; Added : out Boolean) is begin
-      This.List.Add (Member, Added);
+   procedure Add (This : in out Group; Member : Connection_Id; Added : in out Boolean) is begin
+      This.Add (Member, Added);
    end Add;
 
    procedure Add (This : in out Group; Member : Connection_Id) is
       Added : Boolean;
    begin
-      This.List.Add (Member, Added);
+      This.Add (Member, Added);
    end Add;
 
    procedure Remove (This : in out Group; Member : Connection_Id) is begin
-      This.List.Remove (Member);
+      This.Remove (Member);
    end Remove;
 
    --  Sent outside the list's lock, from a copy of it.
    procedure Send (This : in out Group; Text : Str_UTF8) is begin
-      This.List.Prune;
-      for Member of This.List.Members loop
+      This.Prune;
+      for Member of This.Members loop
          Send (Member, Text);
       end loop;
    end Send;
 
    procedure Send_Bytes (This : in out Group; Data : Str) is begin
-      This.List.Prune;
-      for Member of This.List.Members loop
+      This.Prune;
+      for Member of This.Members loop
          Send_Bytes (Member, Data);
       end loop;
    end Send_Bytes;
@@ -116,7 +116,7 @@ package body Sparrow.Http.Streams is
    function Count (This : Group) return Natural is
       Open : Natural := 0;
    begin
-      for Member of This.List.Members loop
+      for Member of This.Members loop
          if Is_Live (Member) then
             Open := Open + 1;
          end if;

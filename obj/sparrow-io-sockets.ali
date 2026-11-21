@@ -1,0 +1,62 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.IO.Sockets%b sparrow-io-sockets.adb 46323D6D PK @11:14
+FS 0
+SF sparrow__io__sockets__parse_address_s2468842835 R2
+SF sparrow__io__sockets__resolve_s2468842835 R2
+SF sparrow__io__sockets__resolve_all_s2173208088 R2
+SF sparrow__io__sockets__shares_ports_s2215151940 R1
+SF sparrow__io__sockets__open_listener_s3061630723 R2
+SF sparrow__io__sockets__accept_client_s2627131892 R2
+SF sparrow__io__sockets__connect_s2480532474 R2
+SF sparrow__io__sockets__set_timeout_s3704239990 R2
+SF sparrow__io__sockets__receive_s3252951851 R2
+SF sparrow__io__sockets__send_s3252951851 R2
+SF sparrow__io__sockets__send_pair_s2564543275 R2
+SF sparrow__io__sockets__to_raw_s2420116048 R2
+SF sparrow__io__sockets__family_code_s2166155363 R2
+SF sparrow__io__sockets__enable_s2290119646 R2
+SF sparrow__io__sockets__close_quietly_s3720965720 R2
+SF sparrow__io__sockets__failed_s3628972314 R2
+SF sparrow__io__sockets__bound_waits_s3343153795 R2
+SF sparrow__io__sockets__report_s2425994503 R2
+SD Sparrow
+SV Sparrow sparrow__floor_s2973613743 R2
+SV Sparrow sparrow__ceiling_s2973613743 R2
+SV Sparrow sparrow__truncation_s2973613743 R2
+W Interfaces%s interfaces.ads interfaces.ali @2:6
+W Interfaces.C%s interfaces-c.ads interfaces-c.ali @3:16
+W Sparrow.IO.Platform%s sparrow-io-platform.ads sparrow-io-platform.ali @4:16
+W Sparrow.IO.Addresses%s sparrow-io-addresses.ads sparrow-io-addresses.ali @5:16
+W Sparrow.IO.Posix%s sparrow-io-posix.ads sparrow-io-posix.ali @6:16
+W Sparrow.IO.Socket_Storage%s sparrow-io-socket_storage.ads sparrow-io-socket_storage.ali @7:16
+W System%s system.ads system.ali @8:6
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @10:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.OS
+EL Sparrow.Times
+EL Sparrow.IO.Sockets
+
+D sparrow-io-sockets.adb 00000000 46323D6D
+D interfaces.ads 00000000 00000000
+D interfaces-c.ads 00000000 00000000
+D sparrow-io-platform.ads 00000000 00000000
+D sparrow-io-addresses.ads 00000000 00000000
+D sparrow-io-posix.ads 00000000 00000000
+D sparrow-io-socket_storage.ads 00000000 00000000
+D system.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

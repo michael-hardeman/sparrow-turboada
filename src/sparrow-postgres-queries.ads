@@ -36,9 +36,9 @@ package Sparrow.Postgres.Queries is
    --  (Result.State and Last_Failure say why not). The rows stay readable until the next query on This.
    --  Raises Connection_Error when the connection fails, or when Parameters do not fit the statement.
    procedure Query
-     (This : in out Connection; Prepared : Statement; Parameters : Parameter_List; Result : out Statement_Result);
+     (This : in out Connection; Prepared : Statement; Parameters : Parameter_List; Result : in out Statement_Result);
 
-   procedure Query (This : in out Connection; Prepared : Statement; Result : out Statement_Result);
+   procedure Query (This : in out Connection; Prepared : Statement; Result : in out Statement_Result);
 
    ---------------------------------------------------------------------------------------------------------------
    --  Rows
@@ -46,12 +46,13 @@ package Sparrow.Postgres.Queries is
    --  One row of a result. A column is named as the query names it (use AS for expressions) or numbered from
    --  1; an unknown name raises Constraint_Error. Values are total as in Sparrow.Postgres: a NULL reads as
    --  "", 0 or False.
-   type Row is tagged private;
+   type Row is private;
 
    function Number (This : Row) return Positive;
 
-   function Field (This : Row; Column : Str) return Postgres.Field;
-   function Field (This : Row; Column : Positive) return Postgres.Field;
+   subtype Field_Value is Postgres.Field;
+   function Field (This : Row; Column : Str) return Field_Value;
+   function Field (This : Row; Column : Positive) return Field_Value;
 
    function Is_Null (This : Row; Column : Str) return Boolean;
    function Text (This : Row; Column : Str) return Str_UTF8;
@@ -73,7 +74,8 @@ package Sparrow.Postgres.Queries is
    package Row_Iterators is new Ada.Iterator_Interfaces (Row, Has_Element);
 
    --  The rows of Result, in order, for "for Row in Rows (Db, Result) loop". This must outlive the loop.
-   function Rows (This : Connection; Result : Statement_Result) return Row_Iterators.Forward_Iterator'Class;
+   type Row_Walk is new Row_Iterators.Forward_Iterator with private;
+   function Rows (This : Connection; Result : Statement_Result) return Row_Walk;
 
    ---------------------------------------------------------------------------------------------------------------
    --  Rows read one at a time, as SQLite's are: what Sparrow.Templates.Bindings.Add_Rows takes.
@@ -115,13 +117,21 @@ private
 
    type Connection_View is access constant Connection;
 
-   type Row is tagged record
+   type Row is record
       Db       : Connection_View;
       Result   : Statement_Result;
       Position : Natural := 0;
    end record;
 
-   type Result_Reader is limited record
+   type Row_Walk is new Row_Iterators.Forward_Iterator with record
+      Db     : Connection_View;
+      Result : Statement_Result;
+   end record;
+
+   function First (Object : Row_Walk) return Row;
+   function Next  (Object : Row_Walk; Position : Row) return Row;
+
+   type Result_Reader is record
       Db       : Connection_View;
       Result   : Statement_Result;
       Position : Natural := 0;   --  the current row; 0 before the first

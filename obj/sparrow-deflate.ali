@@ -1,0 +1,37 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Deflate%b sparrow-deflate.adb 28566A0E PK @3:14
+FS 0
+SF sparrow__deflate__compress_s2626417780 R2
+SF sparrow__deflate__make_length_codes_s2881658620 R2
+SF sparrow__deflate__symbol_of_distance_s2598070833 R2
+SF sparrow__deflate__make_near_s2802214345 R2
+SF sparrow__deflate__make_far_s2802214345 R2
+SF sparrow__deflate__distance_code_s2598070833 R2
+SF sparrow__deflate__reversed_s3803206274 R2
+SF sparrow__deflate__make_codes_s2357489256 R2
+SF sparrow__deflate__build_lengths_s3000954169 R2
+SF sparrow__deflate__fixed_litlen_lengths_s2715026171 R2
+SF sparrow__deflate__codes_of_s3462970574 R2
+SF sparrow__deflate__put_s3583677245 R2
+SF sparrow__deflate__align_s4269016510 R2
+SF sparrow__deflate__put_stored_s3549704773 R2
+SF sparrow__deflate__put_block_s3756447709 R2
+SF sparrow__deflate__hash_at_s2715343188 R2
+SF sparrow__deflate__offset_of_s4141967080 R2
+SF sparrow__deflate__insert_s3824201858 R2
+SF sparrow__deflate__find_s2156681900 R2
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @1:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Sparrow
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Deflate
+
+D sparrow-deflate.adb 00000000 28566A0E
+D sparrow-strings.ads 00000000 00000000

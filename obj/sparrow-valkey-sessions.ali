@@ -1,0 +1,48 @@
+V "Ada83 library v5"
+P ZX
+
+RN
+
+U Sparrow.Valkey.Sessions%b sparrow-valkey-sessions.adb 5C37C04E PK @7:14
+FS 28
+SF sparrow__valkey__sessions__table_s3537605759 R2
+SF sparrow__valkey__sessions__read_s3009750785 R2
+SF sparrow__valkey__sessions__write_s3295467566 R2
+SF sparrow__valkey__sessions__delete_s2813789939 R2
+SF sparrow__valkey__sessions__delete_user_s2813789939 R2
+SF sparrow__valkey__sessions__session_key_s3334381628 R2
+SF sparrow__valkey__sessions__user_key_s3334381628 R2
+W Unchecked_Conversion%s unchecked_conversion.ads unchecked_conversion.ali @1:6
+W System%s system.ads system.ali @2:6
+W Sparrow.Valkey.Pools%s sparrow-valkey-pools.ads sparrow-valkey-pools.ali @3:20
+W Sparrow.Strings%s sparrow-strings.ads sparrow-strings.ali @5:13
+
+EL SYSTEM
+EL Interfaces.C
+EL Ada
+EL Sparrow
+EL Interfaces.C.Strings
+EL Ada.Containers
+EL Sparrow.Strings
+EL Sparrow.Encoding
+EL Sparrow.Buffers
+EL Sparrow.IO.Addresses
+EL Sparrow.IO
+EL Sparrow.IO.Socket_Storage
+EL Sparrow.IO.Platform
+EL Sparrow.IO.Posix
+EL Sparrow.OS
+EL Sparrow.Stores
+EL Sparrow.Times
+EL Sparrow.IO.Sockets
+EL Sparrow.Tls
+EL Sparrow.Valkey_Protocol
+EL Sparrow.Valkey
+EL Sparrow.Valkey.Pools
+EL Sparrow.Valkey.Sessions
+
+D sparrow-valkey-sessions.adb 00000000 5C37C04E
+D unchecked_conversion.ads 00000000 00000000
+D system.ads 00000000 00000000
+D sparrow-valkey-pools.ads 00000000 00000000
+D sparrow-strings.ads 00000000 00000000

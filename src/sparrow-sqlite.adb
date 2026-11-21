@@ -1,13 +1,14 @@
-with Interfaces.C; use Interfaces.C;
-with Interfaces.C.Strings;
+with Interfaces.C;
+
 with Sparrow.Encoding;
-with System.Storage_Elements;
+with Unchecked_Conversion;
+with System;
 
 with Sparrow.Strings; use Sparrow.Strings;
 package body Sparrow.Sqlite is
 
-   use type System.Address;
-   use type Strings.chars_ptr;
+   use Interfaces.C;   --  here, not in the context clause, which this compiler lets leak to clients
+
    use type Times.Milliseconds;
 
    SQLITE_OK         : constant := 0;
@@ -25,25 +26,36 @@ package body Sparrow.Sqlite is
    SQLITE_NULL : constant := 5;
 
    --  SQLITE_TRANSIENT: SQLite copies a bound value before the call returns.
-   Transient : constant System.Address := System'To_Address (-1);   --  (sqlite3_destructor_type)-1
+   function To_Address is new Unchecked_Conversion (Long, System.Address);
+   function To_Long    is new Unchecked_Conversion (System.Address, Long);
+   Transient : constant System.Address := To_Address (-1);   --  (sqlite3_destructor_type)-1
 
-   function C_Open (File : Str; Handle : access System.Address; Flags : int; Vfs : System.Address) return int
+   --  The raw imports take addresses: this compiler passes an array's bounds too to a C import.
+   function C_Open_Raw (File : System.Address; Handle : access System.Address; Flags : int; Vfs : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_open_v2";
+   function C_Open (File : Str; Handle : access System.Address; Flags : int; Vfs : System.Address) return int is
+      File_Bytes : aliased constant Str := File;
+   begin
+      return C_Open_Raw (File_Bytes'Address, Handle, Flags, Vfs);
+   end C_Open;
    function C_Close (Handle : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_close_v2";
    function C_Extended_Result_Codes (Handle : System.Address; On : int) return int
       with Import, Convention => C, External_Name => "sqlite3_extended_result_codes";
    function C_Busy_Timeout (Handle : System.Address; Milliseconds : int) return int
       with Import, Convention => C, External_Name => "sqlite3_busy_timeout";
-   function C_Exec
-     (Handle : System.Address; Sql : Str; Callback, Argument : System.Address; Error : access Strings.chars_ptr)
-      return int
+   function C_Exec_Raw (Handle : System.Address; Sql : System.Address; Callback : System.Address; Argument : System.Address; Error : access System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_exec";
-   procedure C_Free (Item : Strings.chars_ptr)
+   function C_Exec (Handle : System.Address; Sql : Str; Callback, Argument : System.Address; Error : access System.Address) return int is
+      Sql_Bytes : aliased constant Str := Sql;
+   begin
+      return C_Exec_Raw (Handle, Sql_Bytes'Address, Callback, Argument, Error);
+   end C_Exec;
+   procedure C_Free (Item : System.Address)
       with Import, Convention => C, External_Name => "sqlite3_free";
-   function C_Errmsg (Handle : System.Address) return Strings.chars_ptr
+   function C_Errmsg (Handle : System.Address) return System.Address
       with Import, Convention => C, External_Name => "sqlite3_errmsg";
-   function C_Errstr (Code : int) return Strings.chars_ptr
+   function C_Errstr (Code : int) return System.Address
       with Import, Convention => C, External_Name => "sqlite3_errstr";
    function C_Last_Insert_Rowid (Handle : System.Address) return Long
       with Import, Convention => C, External_Name => "sqlite3_last_insert_rowid";
@@ -86,7 +98,7 @@ package body Sparrow.Sqlite is
 
    function C_Column_Count (Statement : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_column_count";
-   function C_Column_Name (Statement : System.Address; Column : int) return Strings.chars_ptr
+   function C_Column_Name (Statement : System.Address; Column : int) return System.Address
       with Import, Convention => C, External_Name => "sqlite3_column_name";
    function C_Column_Type (Statement : System.Address; Column : int) return int
       with Import, Convention => C, External_Name => "sqlite3_column_type";
@@ -109,7 +121,7 @@ package body Sparrow.Sqlite is
    --  Raise for Code (not OK), with the connection's message when there is a connection.
    procedure Fail (Handle : System.Address; Code : int; What : Str) is
       Message : constant Str :=
-        (if Handle /= System.Null_Address then Strings.Value (C_Errmsg (Handle)) else Strings.Value (C_Errstr (Code)));
+        (if Handle /= System.Null_Address then From_C (C_Errmsg (Handle)) else From_C (C_Errstr (Code)));
    begin
       if Code mod 256 = SQLITE_CONSTRAINT then
          raise Constraint_Violation with To_String (What & ": " & Message);
@@ -145,7 +157,7 @@ package body Sparrow.Sqlite is
       if Code /= SQLITE_OK then
          declare
             Message : constant Str :=
-              (if Handle = System.Null_Address then "out of memory" else Strings.Value (C_Errmsg (Handle)));
+              (if Handle = System.Null_Address then "out of memory" else From_C (C_Errmsg (Handle)));
          begin
             Code := C_Close (Handle);   --  a failed open still allocates
             raise Database_Error with To_String ("cannot open " & Path & ": " & Message);
@@ -166,11 +178,11 @@ package body Sparrow.Sqlite is
             --  needs released), so the busy timeout does not apply: retry for as long as it would have waited.
             for Attempt in 0 .. Settings.Busy_Timeout / 10 loop
                declare
-                  Error : aliased Strings.chars_ptr := Strings.Null_Ptr;
+                  Error : aliased System.Address := System.Null_Address;
                begin
                   Code := C_Exec (Handle, To_C ("PRAGMA journal_mode = WAL"), System.Null_Address,
                                   System.Null_Address, Error'Access);
-                  if Error /= Strings.Null_Ptr then
+                  if Error /= System.Null_Address then
                      C_Free (Error);
                   end if;
                end;
@@ -196,12 +208,8 @@ package body Sparrow.Sqlite is
       end if;
    end Close;
 
-   overriding procedure Finalize (This : in out Database_Guard) is begin
-      Close (This.Owner.all);
-   end Finalize;
-
-   overriding procedure Finalize (This : in out Statement_Guard) is begin
-      Finalize (This.Owner.all);
+   procedure Finalize (This : in out Database) is begin
+      Close (This);
    end Finalize;
 
    function Is_Open (This : Database) return Boolean is (This.Handle /= System.Null_Address);
@@ -213,7 +221,7 @@ package body Sparrow.Sqlite is
    end Require_Open;
 
    procedure Run_Script (This : in out Database; Sql : Str) is
-      Error : aliased Strings.chars_ptr := Strings.Null_Ptr;
+      Error : aliased System.Address := System.Null_Address;
       Code  : int;
    begin
       Require_Open (This);
@@ -221,7 +229,7 @@ package body Sparrow.Sqlite is
          raise Database_Error with "SQL text cannot hold a NUL character";
       end if;
       Code := C_Exec (This.Handle, To_C (Sql), System.Null_Address, System.Null_Address, Error'Access);
-      if Error /= Strings.Null_Ptr then
+      if Error /= System.Null_Address then
          C_Free (Error);   --  the same text is also the connection's message, which Fail reads
       end if;
       Check (This.Handle, Code, "script");
@@ -268,10 +276,9 @@ package body Sparrow.Sqlite is
 
       --  What follows the first statement must be blank (or a ';'): a second statement would be ignored.
       declare
-         use System.Storage_Elements;
-         Used : constant Storage_Offset := Tail - Sql (Sql'First)'Address;
+         Used : constant Long := To_Long (Tail) - To_Long (Sql (Sql'First)'Address);
       begin
-         if Used in 0 .. Storage_Offset (Sql'Length - 1)
+         if Used in 0 .. Long (Sql'Length - 1)
            and then (for some Symbol of Sql (Sql'First + Integer (Used) .. Sql'Last) =>
                        Symbol not in ' ' | ';' | HT | LF | CR)
          then
@@ -394,7 +401,7 @@ package body Sparrow.Sqlite is
      (if Is_Prepared (This) then Natural (C_Column_Count (This.Handle)) else 0);
 
    function Column_Name (This : Statement; Column : Positive) return Str is
-     (if Column <= Column_Count (This) then Strings.Value (C_Column_Name (This.Handle, int (Column - 1))) else "");
+     (if Column <= Column_Count (This) then From_C (C_Column_Name (This.Handle, int (Column - 1))) else "");
 
    --  Whether Column of the current row can be read.
    function Readable (This : Statement; Column : Positive) return Boolean is
@@ -435,7 +442,7 @@ package body Sparrow.Sqlite is
          Value : constant Str := Copy (Where, C_Column_Bytes (This.Handle, int (Column - 1)));
       begin
          if not Sparrow.Encoding.Valid_Utf8 (Value) then
-            raise Database_Error with "column" & Column'Image & " holds text that is not UTF-8 (read it with Bytes)";
+            raise Database_Error with "column" & Positive'Image (Column) & " holds text that is not UTF-8 (read it with Bytes)";
          end if;
          return Sparrow.Encoding.To_UTF8 (Value);
       end;
@@ -506,27 +513,17 @@ package body Sparrow.Sqlite is
 
    function Has_Element (Position : Row) return Boolean is (Position.Source /= null and then Position.Position > 0);
 
-   --  In a package of its own, so that First and Next are primitive of the iterator only (Row is tagged too).
-   package Walking is
-      type Row_Walk is new Row_Iterators.Forward_Iterator with record
-         Source : Statement_View;
-      end record;
+   function First (Object : Row_Walk) return Row is
+     ((Source => Object.Source, Position => (if Next_Row (Object.Source.all) then 1 else 0)));
 
-      overriding function First (Object : Row_Walk) return Row;
-      overriding function Next (Object : Row_Walk; Position : Row) return Row;
-   end Walking;
+   function Next (Object : Row_Walk; Position : Row) return Row is
+     ((Source   => Object.Source,
+       Position => (if Position.Position > 0 and then Next_Row (Object.Source.all) then Position.Position + 1
+                    else 0)));
 
-   package body Walking is
-      overriding function First (Object : Row_Walk) return Row is
-        ((Source => Object.Source, Position => (if Next_Row (Object.Source.all) then 1 else 0)));
+   function To_View is new Unchecked_Conversion (System.Address, Statement_View);
 
-      overriding function Next (Object : Row_Walk; Position : Row) return Row is
-        ((Source   => Object.Source,
-          Position => (if Position.Position > 0 and then Next_Row (Object.Source.all) then Position.Position + 1
-                       else 0)));
-   end Walking;
-
-   function Rows (This : in out Statement) return Row_Iterators.Forward_Iterator'Class is
-     (Walking.Row_Walk'(Source => This'Unrestricted_Access));   --  Statement is limited: by reference
+   --  Statement is limited: passed by reference.
+   function Rows (This : in out Statement) return Row_Walk is (Source => To_View (This'Address));
 
 end Sparrow.Sqlite;
