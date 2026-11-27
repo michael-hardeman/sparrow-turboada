@@ -63,9 +63,11 @@ body -c "$jar" -b "$jar" localhost:18406/register > "$work/reg.html"
 NAME="smoke$RANDOM"
 check   "forum register"       "$(code -c "$jar" -b "$jar" -X POST localhost:18406/register --data-urlencode "csrf_token=$(tok "$work/reg.html")" --data-urlencode "name=$NAME" --data-urlencode password=longpassword1)" 303
 body -c "$jar" -b "$jar" localhost:18406/boards/1 > "$work/board.html"
-check   "forum thread"         "$(code -c "$jar" -b "$jar" -X POST localhost:18406/boards/1/threads --data-urlencode "csrf_token=$(tok "$work/board.html")" --data-urlencode 'title=Smoke' --data-urlencode 'body=[b]bold[/b]')" 303
+check   "forum thread"         "$(code -c "$jar" -b "$jar" -X POST localhost:18406/boards/1/threads --data-urlencode "csrf_token=$(tok "$work/board.html")" --data-urlencode 'title=Smoke' --data-urlencode 'body=[b]bold[/b] [url=https://example.com/]site[/url]')" 303
 THREAD=$(body -b "$jar" localhost:18406/boards/1 | grep -o 'href="/threads/[0-9]*"' | grep -o '[0-9]*' | sort -n | tail -1)
-contains "forum bbcode"        "$(body -b "$jar" localhost:18406/threads/$THREAD)" "<strong>bold</strong>"
+page=$(body -b "$jar" localhost:18406/threads/$THREAD)
+contains "forum bbcode"        "$page" "<strong>bold</strong>"
+contains "forum bbcode url"    "$page" 'href="https://example.com/"'
 check   "forum members"        "$(code localhost:18406/members)" 200
 
 start blob_game 18407

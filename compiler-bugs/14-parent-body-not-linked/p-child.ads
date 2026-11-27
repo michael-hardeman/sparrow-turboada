@@ -1,3 +1,3 @@
 package P.Child is
-  VALUE : constant := 1;
+   VALUE : constant := 1;
 end;

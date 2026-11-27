@@ -6,26 +6,26 @@ with Ada.Text_IO;
 with Ada.Finalization;
 
 procedure Main is
-  type Doc (Capacity : Positive) is new Ada.Finalization.Limited_Controlled with record
-      Text   : String (1..Capacity);
-      Length : Natural := 0;
-    end record;
+   type Doc (Capacity : Positive) is new Ada.Finalization.Limited_Controlled with record
+         Text   : String (1..Capacity);
+         Length : Natural := 0;
+      end record;
 
-  procedure Fill (This : in out Doc; Content : String) is
-    begin
-      Ada.Text_IO.Put_Line ("length" & Natural'Image (This.Length));
-      for Symbol of Content loop
-        This.Length             := This.Length + 1;
-        This.Text (This.Length) := Symbol;
-      end loop;
-      Ada.Text_IO.Put_Line ("length" & Natural'Image (This.Length) & " " & This.Text (1..This.Length));
-    end;
+   procedure Fill (This : in out Doc; Content : String) is
+      begin
+         Ada.Text_IO.Put_Line ("length" & Natural'Image (This.Length));
+         for Symbol of Content loop
+            This.Length             := This.Length + 1;
+            This.Text (This.Length) := Symbol;
+         end loop;
+         Ada.Text_IO.Put_Line ("length" & Natural'Image (This.Length) & " " & This.Text (1..This.Length));
+      end;
 
-  procedure Run (Capacity : Positive) is
-    D : Doc (Capacity);
-    begin
-      Fill (D, "wxyz");
-    end;
+   procedure Run (Capacity : Positive) is
+      D : Doc (Capacity);
+      begin
+         Fill (D, "wxyz");
+      end;
 begin
-  Run (5);
+   Run (5);
 end;

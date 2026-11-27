@@ -3,12 +3,12 @@
 with Ada.Text_IO;
 
 procedure Main is
-  type Bytes is array (Positive range <>) of Natural;
-  subtype Four is Bytes (1..4);
+   type Bytes is array (Positive range <>) of Natural;
+   subtype Four is Bytes (1..4);
 
-  function Sum (Item : Four) return Natural is (Item (1) + Item (2) + Item (3) + Item (4));
+   function Sum (Item : Four) return Natural is (Item (1) + Item (2) + Item (3) + Item (4));
 
-  DATA : constant Bytes (1..16) := (13 => 1, 14 => 2, 15 => 3, 16 => 4, others => 0);
+   DATA : constant Bytes (1..16) := (13 => 1, 14 => 2, 15 => 3, 16 => 4, others => 0);
 begin
-  Ada.Text_IO.Put_Line (Natural'Image (Sum (DATA (13..16))));
+   Ada.Text_IO.Put_Line (Natural'Image (Sum (DATA (13..16))));
 end;

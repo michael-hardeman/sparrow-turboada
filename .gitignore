@@ -1,3 +1,6 @@
 obj/
 examples/bin/
 examples/obj/
+tests/bin/
+tests/data/*.pem
+tests/data/*.db

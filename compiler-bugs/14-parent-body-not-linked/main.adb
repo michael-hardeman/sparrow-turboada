@@ -4,8 +4,8 @@
 with P.Child;
 
 procedure Main is
-  begin
-    if P.Child.VALUE = 1 then
-      P.Greet;
-    end if;
-  end;
+   begin
+      if P.Child.VALUE = 1 then
+         P.Greet;
+      end if;
+   end;

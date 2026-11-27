@@ -1,3 +1,3 @@
 package P is
-  procedure Greet;
+   procedure Greet;
 end;

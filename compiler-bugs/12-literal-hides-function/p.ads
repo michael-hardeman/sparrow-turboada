@@ -1,4 +1,4 @@
 package P is
-  type Kind is (Text, Number);
-  function Text (A, B : Integer) return String;
+   type Kind is (Text, Number);
+   function Text (A, B : Integer) return String;
 end;

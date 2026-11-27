@@ -1,5 +1,5 @@
 generic
-  Count : Positive;
+   Count : Positive;
 package P.Maker is
-  function Total return Positive;
+   function Total return Positive;
 end;

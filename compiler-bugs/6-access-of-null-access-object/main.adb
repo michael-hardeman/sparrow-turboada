@@ -8,6 +8,6 @@ procedure Main is
       Text_IO.Put_Line (if Into.all = null then "null" else "set");
    end Fill;
    Ptr : aliased Int_Access;
-begin
-   Fill (Ptr'Access);
-end Main;
+   begin
+      Fill (Ptr'Access);
+   end Main;
