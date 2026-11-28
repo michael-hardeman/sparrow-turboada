@@ -7,6 +7,9 @@ package Http_Handlers is
 
    procedure Hello (Request : Http_Request; Response : in out Http_Response);
 
+   -- Serves obj/curl-shrink, then empties it: the reactor finds the file shorter than the length it sent.
+   procedure Shrinking_File (Request : Http_Request; Response : in out Http_Response);
+
    -- Long_Text as text/plain: compressed when the client takes gzip; Kept_Text says Cache-Control: no-transform.
    function Long_Text return Str;
    procedure Long_Text_Route (Request : Http_Request; Response : in out Http_Response);

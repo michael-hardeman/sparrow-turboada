@@ -124,10 +124,11 @@ package body Sparrow.Jwt is
                Magnitude := Magnitude / 10;
             end loop;
          end if;
+         -- Rounded up: against whole seconds, Now < exp and Now >= nbf hold exactly when they hold for the ceiling.
          return (Valid   => True,
                  Seconds => (if    Magnitude >= LIMIT then (if Negative then -LIMIT else LIMIT)
-                             elsif Negative           then Unix_Seconds (-Magnitude - (if Inexact then 1 else 0))
-                             else                          Unix_Seconds (Magnitude)));
+                             elsif Negative           then Unix_Seconds (-Magnitude)
+                             else                          Unix_Seconds (Magnitude + (if Inexact then 1 else 0))));
       end;
 
    ------------
@@ -148,7 +149,9 @@ package body Sparrow.Jwt is
                            Now            : Unix_Seconds;
                            Claims         : in out Json.Document;
                            Valid          : in out Boolean;
-                           Require_Expiry : Boolean) is
+                           Require_Expiry : Boolean;
+                           Audience       : Str;
+                           Issuer         : Str) is
       Segment : Str (1..Base64_Decoded_Length (Token'Length));
 
       procedure Parse_Segment (Encoded : Str; Parsed : in out Boolean) is
@@ -164,6 +167,21 @@ package body Sparrow.Jwt is
              else NO_CLAIM);
 
       function Present (Name : Str_UTF8) return Boolean is (Member (Claims, ROOT, Name) /= NO_NODE);
+
+      function Names (Node : Node_Count; Wanted : Str) return Boolean
+         is (Kind_Of (Claims, Node) = String_Kind and then Str (Value (Claims, Node)) = Wanted);
+
+      function Names_Audience return Boolean is
+         NODE : constant Node_Count := Member (Claims, ROOT, "aud");
+         Item : Node_Count          := (if Kind_Of (Claims, NODE) = Array_Kind then First_Child (Claims, NODE) else NO_NODE);
+         begin
+            if Names (NODE, Audience) then return True; end if;
+            while Item /= NO_NODE loop
+               if Names (Item, Audience) then return True; end if;
+               Item := Next_Sibling (Claims, Item);
+            end loop;
+            return False;
+         end;
 
       Parsed : Boolean;
       begin
@@ -184,7 +202,9 @@ package body Sparrow.Jwt is
             NOT_BEFORE : constant Seconds_Claim := Seconds ("nbf");
          begin
             Valid := (if Present ("exp") then EXPIRES.Valid and then EXPIRES.Seconds > Now else not Require_Expiry)
-                       and then (not Present ("nbf") or else (NOT_BEFORE.Valid and then NOT_BEFORE.Seconds <= Now));
+                       and then (not Present ("nbf") or else (NOT_BEFORE.Valid and then NOT_BEFORE.Seconds <= Now))
+                       and then (Audience = "" or else Names_Audience)
+                       and then (Issuer = "" or else Names (Member (Claims, ROOT, "iss"), Issuer));
          end;
       end;
 
@@ -193,7 +213,9 @@ package body Sparrow.Jwt is
                      Now            : Unix_Seconds;
                      Claims         : in out Json.Document;
                      Valid          : in out Boolean;
-                     Require_Expiry : Boolean := True) is
+                     Require_Expiry : Boolean := True;
+                     Audience       : Str     := "";
+                     Issuer         : Str     := "") is
       MARKS     : constant Dots := Dots_Of (Token);
       Signature : Str (1..MAC_ROOM);
       Last      : Natural;
@@ -206,7 +228,7 @@ package body Sparrow.Jwt is
             and then Crypto.Constant_Time_Equal (Left  => Signature (1..MAC_LENGTH),
                                                  Right => Crypto.Hmac (Using.Mac, Token (Token'First..MARKS.Second - 1)))
          then
-            Check_Signed (Token, MARKS.First, MARKS.Second, "HS256", Now, Claims, Valid, Require_Expiry);
+            Check_Signed (Token, MARKS.First, MARKS.Second, "HS256", Now, Claims, Valid, Require_Expiry, Audience, Issuer);
          end if;
       end;
 
@@ -224,9 +246,6 @@ package body Sparrow.Jwt is
    --------------
    -- Key Sets --
    --------------
-
-   use Sparrow.Json;
-
 
    MAX_JWKS_LENGTH   : constant := 1_048_576;
    MAX_JWKS_NODES    : constant := 100_000;
@@ -375,7 +394,9 @@ package body Sparrow.Jwt is
                      Now            : Unix_Seconds;
                      Claims         : in out Json.Document;
                      Valid          : in out Boolean;
-                     Require_Expiry : Boolean := True) is
+                     Require_Expiry : Boolean := True;
+                     Audience       : Str     := "";
+                     Issuer         : Str     := "") is
       Algorithm, Key_Id : Str_Unbound;
       begin
          Read_Header (Token, Algorithm, Key_Id, Valid);
@@ -397,7 +418,7 @@ package body Sparrow.Jwt is
                   return;
                end if;
                Check_Signed (Slid (Token), MARKS.First - Token'First + 1, MARKS.Second - Token'First + 1, To_Str (Algorithm),
-                             Now, Claims, Valid, Require_Expiry);
+                             Now, Claims, Valid, Require_Expiry, Audience, Issuer);
             end;
          end;
       end;

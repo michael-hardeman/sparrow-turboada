@@ -157,6 +157,15 @@ package Sparrow is
    function Hash_Case_Insensitive  (Key : Str)         return Ada.Containers.Hash_Type;
    function Equal_Case_Insensitive (Left, Right : Str) return Boolean;
 
+   function Starts_With (Text, Prefix : Str; Fold_Case : Boolean := False) return Boolean
+      is (Text'Length >= Prefix'Length
+            and then (if Fold_Case then Equal_Case_Insensitive (Text (Text'First..Text'First + Prefix'Length - 1), Prefix)
+                      else Text (Text'First..Text'First + Prefix'Length - 1) = Prefix));
+   function Ends_With   (Text, Suffix : Str; Fold_Case : Boolean := False) return Boolean
+      is (Text'Length >= Suffix'Length
+            and then (if Fold_Case then Equal_Case_Insensitive (Text (Text'Last - Suffix'Length + 1..Text'Last), Suffix)
+                      else Text (Text'Last - Suffix'Length + 1..Text'Last) = Suffix));
+
    -----------
    -- UTF-8 --
    -----------
@@ -177,6 +186,9 @@ package Sparrow is
    ----------------------
    -- Percent_Encoding --
    ----------------------
+
+   -- Every byte outside A-Z a-z 0-9 - . _ ~ (RFC 3986's unreserved set), and '/' unless Keep_Slash, as %XX.
+   function Percent_Encode (Text : Str; Keep_Slash : Boolean := False) return Str;
 
    procedure Percent_Decode (Source        : Str;
                              Into          : in out Str;
@@ -343,6 +355,8 @@ package Sparrow is
    NO_FILE : constant File_Handle;
 
    function  Create_File (Path : Str)           return File_Handle;
+   function  Open_File   (Path : Str)           return File_Handle;
+   function  Read_Part   (Handle : File_Handle; Offset : Long; Into : System.Address; Count : Natural) return Natural;
    function  Is_Open     (Handle : File_Handle) return Boolean;
    procedure Write_File  (Handle : File_Handle; Data : Str);
    procedure Close_File  (Handle : in out File_Handle);
@@ -577,6 +591,7 @@ private
       function  Delete         (Path : Str)                                                  return Boolean;
       function  Make_Directory (Path : Str)                                                  return Boolean;
       function  Read_At        (Path : Str; Offset : Long; Into : System.Address; Count : Natural) return Integer;
+      function  Read_File_At   (File : Integer; Offset : Long; Into : System.Address; Count : Natural) return Integer;
       function  Open_File      (Path : Str; Create : Boolean)                                return Integer;
       function  Read_File      (File : Integer; Into : System.Address; Count : Natural)      return Integer;
       function  Write_File     (File : Integer; Data : Str)                                  return Boolean;

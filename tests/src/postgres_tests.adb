@@ -5,7 +5,7 @@ with Ada.Exceptions;
 with Sparrow.Postgres; use Sparrow.Postgres;
 with Sparrow.Templates;
 
--- Against the server postgres_server.sh starts; skipped when nothing listens on localhost:15432.
+-- Against the server postgres_server.sh starts on localhost:15432.
 procedure Postgres_Tests is
 
    BASE  : constant Str := "postgres://postgres:sparrow%20p%C3%A4ssword@localhost:15432/sparrow";
@@ -67,8 +67,9 @@ procedure Postgres_Tests is
             Connect (Store, PLAIN);
          exception
             when Connection_Error =>
-               Text_IO.Put_Line (To_String ("postgres: skipped, no test server (run tests/postgres_server.sh): " & Last_Failure (Store)));
+               Check (False, "the test server on localhost:15432 (start it with tests/servers.sh): " & Last_Failure (Store));
                Disconnect (Store);
+               Finish ("postgres");
                return;
          end;
          Check (Is_Connected (Store), "connect with SCRAM, unencrypted");
@@ -312,6 +313,22 @@ procedure Postgres_Tests is
             Check (Schema_Version (Store) = 2, "a failing step leaves the version as it was");
             Run_Script (Store, "SELECT count(*)::text FROM note", Result);
             Check (Text (Store, Field_At (Store, Result, 1, 1)) = "1", "a failing step leaves the data as it was");
+         end;
+
+         declare
+            type Two_Workers is range 1..2;
+            function Location return Str is (PLAIN);
+            package Workers is new Per_Worker (Two_Workers, Location, Statements => (1 => COUNT_ITEMS'Unchecked_Access));   -- the test outlives Workers
+            Result : Statement_Result;
+         begin
+            Workers.Open (2);
+            Check (Workers.Is_Ready (2) and then not Workers.Is_Ready (1), "Per_Worker: Open connects that worker only");
+            Query (Workers.Connection (2), COUNT_ITEMS, Result);
+            Check (Result.Succeeded and then Result.Row_Count = 1, "Per_Worker: the connection has its statements prepared");
+            Workers.Close (2);
+            Query (Workers.Connection (2), COUNT_ITEMS, Result);
+            Check (Workers.Is_Ready (2) and then Result.Succeeded, "Per_Worker: a lost connection is made again, prepared");
+            Workers.Close (2);
          end;
 
          Disconnect (Store);

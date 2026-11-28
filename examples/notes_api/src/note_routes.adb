@@ -4,7 +4,6 @@ with Sparrow.Json;             use Sparrow.Json;
 with Sparrow.Jwt;              use Sparrow.Jwt;
 with Sparrow.Telemetry;
 with Sparrow.Postgres;         use Sparrow.Postgres;
-with Unchecked_Deallocation;
 
 package body Note_Routes is
 
@@ -94,42 +93,21 @@ package body Note_Routes is
    DELETE_NOTE : aliased constant Statement :=
       Define ("delete_note", "DELETE FROM notes WHERE owner = $1 AND id = $2");
 
-   type Connection_Access is access Connection;
-   procedure Free is new Unchecked_Deallocation (Connection, Connection_Access);
+   function Database_Location return Str is (To_Str (Database_Url));
 
-   Connections : array (Worker_Id) of Connection_Access;
+   package Databases is new Sparrow.Postgres.Per_Worker
+      (Worker_Id, Database_Location, Statements => (LIST_NOTES'Access, FIND_NOTE'Access, ADD_NOTE'Access, DELETE_NOTE'Access));
 
-   procedure Open_Connection (Worker : Worker_Id) is
-      begin
-         Connections (Worker) := new Connection;
-         Connect (Connections (Worker).all, To_Str (Database_Url));
-         Prepare (Connections (Worker).all,
-                  Statement_List'(LIST_NOTES'Access, FIND_NOTE'Access, ADD_NOTE'Access, DELETE_NOTE'Access));
-      end;
+   procedure Open_Connection  (Worker : Worker_Id) renames Databases.Open;
+   procedure Close_Connection (Worker : Worker_Id) renames Databases.Close;
 
-   procedure Close_Connection (Worker : Worker_Id) is
-      begin
-         if Connections (Worker) /= null then
-            Disconnect (Connections (Worker).all);
-            Free (Connections (Worker));
-         end if;
-      end;
-
-   function Database (Request : Http_Request) return Connection_Access is
-      WORKER : constant Worker_Id := Sparrow.Http.Worker (Request);
-      begin
-         if Connections (WORKER) = null or else not Is_Connected (Connections (WORKER).all) then
-            Close_Connection (WORKER);
-            Open_Connection (WORKER);
-         end if;
-         return Connections (WORKER);
-      end;
+   function Database (Request : Http_Request) return Databases.Reference is (Databases.Connection (Sparrow.Http.Worker (Request)));
 
    function Database_Ready (Request : Http_Request) return Boolean
       is (declare
             WORKER : constant Worker_Count := Sparrow.Http.Worker (Request);
           begin
-            WORKER in Worker_Id and then Connections (WORKER) /= null and then Is_Connected (Connections (WORKER).all));
+            WORKER in Worker_Id and then Databases.Is_Ready (WORKER));
 
    procedure Start (Issuer, Database : Str) is
       Setup : Connection;
@@ -148,15 +126,6 @@ package body Note_Routes is
    -- Answers --
    -------------
 
-   procedure Send_Error (Response : in out Http_Response; Status : Status_Code; Message : Str_UTF8) is
-      Json : Builder (Response.Content'Access);
-      begin
-         Begin_Content (Response, Status, APPLICATION_JSON);
-         Begin_Object (Json);
-         Member (Json, "error", Message);
-         End_Object (Json);
-      end;
-
    procedure Write_Note (Json : in out Builder; Row : Sparrow.Postgres.Row) is
       begin
          Begin_Object (Json);
@@ -167,19 +136,19 @@ package body Note_Routes is
       end;
 
    procedure Send_Note (Response : in out Http_Response;
-                        Db       : Connection_Access;
+                        Db       : Connection;
                         Result   : Statement_Result;
                         Status   : Status_Code := OK) is
       Json  : Builder (Response.Content'Access);
       Found : Boolean := False;
       begin
-         for Row in Rows (Db.all, Result) loop
+         for Row in Rows (Db, Result) loop
             Begin_Content (Response, Status, APPLICATION_JSON);
             Write_Note (Json, Row);
             Found := True;
          end loop;
          if not Found then
-            Send_Error (Response, NOT_FOUND, "no such note");
+            Fail_Json (Response, NOT_FOUND, "no such note");
          end if;
       end;
 
@@ -199,15 +168,13 @@ package body Note_Routes is
             if not Has_Key (Trusted.Keys, Key_Id_Of (TOKEN)) and then NOW - Trusted.Fetched >= REFETCH_AFTER then
                Fetch_Keys (NOW);
             end if;
-            Verify (Trusted.Keys, TOKEN, NOW, Claims, Valid);
+            Verify (Trusted.Keys, TOKEN, NOW, Claims, Valid, Audience => "notes", Issuer => To_Str (Issuer_Url));
          end if;
-         if Valid and then Str (Text (Claims, "iss")) = To_Str (Issuer_Url)
-            and then Text (Claims, "aud") = "notes" and then Text (Claims, "sub")'Length in 1..64
-         then
+         if Valid and then Text (Claims, "sub")'Length in 1..64 then
             return Str (Text (Claims, "sub"));
          end if;
          Set_Header (Response, "WWW-Authenticate", "Bearer");
-         Send_Error (Response, UNAUTHORIZED, "a valid bearer token from the issuer is required");
+         Fail_Json (Response, UNAUTHORIZED, "a valid bearer token from the issuer is required");
          return "";
       end;
 
@@ -222,14 +189,14 @@ package body Note_Routes is
             return;
          end if;
          declare
-            DB     : constant Connection_Access := Database (Request);
+            DB     : Connection renames Database (Request);
             Result : Statement_Result;
             Json   : Builder (Response.Content'Access);
          begin
-            Query (DB.all, LIST_NOTES, (1 => +Str_UTF8 (USER)), Result);
+            Query (DB, LIST_NOTES, (1 => +Str_UTF8 (USER)), Result);
             Begin_Content (Response, OK, APPLICATION_JSON);
             Begin_Array (Json);
-            for Row in Rows (DB.all, Result) loop
+            for Row in Rows (DB, Result) loop
                Write_Note (Json, Row);
             end loop;
             End_Array (Json);
@@ -246,18 +213,20 @@ package body Note_Routes is
          end if;
          declare
             Fields : Document (Json_Nodes (Request), Json_Text (Request));
-            Db     : Connection_Access;
-            Result : Statement_Result;
          begin
             Parse_Json (Request, Fields);
             if not Is_Valid (Fields) or else Problem (Fields, NOTE_RULES) /= "" then
-               Send_Error (Response, UNPROCESSABLE_CONTENT,
-                           (if Is_Valid (Fields) then Problem (Fields, NOTE_RULES) else "the body is not JSON"));
+               Fail_Json (Response, UNPROCESSABLE_CONTENT,
+                          (if Is_Valid (Fields) then Problem (Fields, NOTE_RULES) else "the body is not JSON"));
                return;
             end if;
-            Db := Database (Request);
-            Query (Db.all, ADD_NOTE, (+Str_UTF8 (USER), +Text (Fields, "text")), Result);
-            Send_Note (Response, Db, Result, CREATED);
+            declare
+               DB     : Connection renames Database (Request);
+               Result : Statement_Result;
+            begin
+               Query (DB, ADD_NOTE, (+Str_UTF8 (USER), +Text (Fields, "text")), Result);
+               Send_Note (Response, DB, Result, CREATED);
+            end;
          end;
       end;
 
@@ -268,10 +237,10 @@ package body Note_Routes is
             return;
          end if;
          declare
-            DB     : constant Connection_Access := Database (Request);
+            DB     : Connection renames Database (Request);
             Result : Statement_Result;
          begin
-            Query (DB.all, FIND_NOTE, (+Str_UTF8 (USER), +Integer_Parameter (Request, "id")), Result);
+            Query (DB, FIND_NOTE, (+Str_UTF8 (USER), +Integer_Parameter (Request, "id")), Result);
             Send_Note (Response, DB, Result);
          end;
       end;
@@ -283,12 +252,12 @@ package body Note_Routes is
             return;
          end if;
          declare
-            DB     : constant Connection_Access := Database (Request);
+            DB     : Connection renames Database (Request);
             Result : Statement_Result;
          begin
-            Query (DB.all, DELETE_NOTE, (+Str_UTF8 (USER), +Integer_Parameter (Request, "id")), Result);
+            Query (DB, DELETE_NOTE, (+Str_UTF8 (USER), +Integer_Parameter (Request, "id")), Result);
             if Result.Affected_Rows = 0 then
-               Send_Error (Response, NOT_FOUND, "no such note");
+               Fail_Json (Response, NOT_FOUND, "no such note");
             else
                Response.Status := NO_CONTENT;
             end if;

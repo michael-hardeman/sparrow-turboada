@@ -1287,14 +1287,8 @@ package body Sparrow.Http is
          return 0;
       end;
 
-   function Trimmed (Text : Str; First : Positive; Last : Natural) return Str is
-      Low  : Positive := First;
-      High : Natural  := Last;
-      begin
-         while Low <= High and then Text (Low) in ' ' | HT  loop Low  := Low + 1;  end loop;
-         while High >= Low and then Text (High) in ' ' | HT loop High := High - 1; end loop;
-         return Text (Low..High);
-      end;
+   function Trimmed (Text : Str; First : Positive; Last : Natural) return Str is (Sparrow.Slice (Text, Trimmed (Text, First, Last)));
+   function Trimmed (Text : Str)                                   return Str is (Trimmed (Text, Text'First, Text'Last));
 
    procedure Set_Header (This : in out Http_Response; Name, Value : Str) is
       begin
@@ -1308,6 +1302,7 @@ package body Sparrow.Http is
 
    procedure Set_Content_Type (This : in out Http_Response; Media_Type : Str) is
       begin
+         Remove_Header (This, "Content-Type");
          Set_Header (This, "Content-Type", Media_Type);
       end;
 
@@ -1372,8 +1367,21 @@ package body Sparrow.Http is
    -- Bodies --
    ------------
 
+   procedure Close_Quietly (Handle : in out File_Handle) is
+      begin
+         if Sparrow.Is_Open (Handle) then Sparrow.Close_File (Handle); end if;
+      exception when Sparrow.Use_Error => null; end;
+
+   procedure Drop_File (This : in out Http_Response) is
+      begin
+         Close_Quietly (This.File);
+         This.File_From := 0;
+         This.File_Left := 0;
+      end;
+
    procedure Begin_Content (This : in out Http_Response; Status : Status_Code; Media_Type : Str) is
       begin
+         Drop_File (This);
          This.Status := Status;
          Set_Content_Type (This, Media_Type);
          Sparrow.Clear (This.Content);
@@ -1402,9 +1410,19 @@ package body Sparrow.Http is
          Send (This, Status, Str_UTF8 (Reason_Phrase (Status)) & Str_UTF8'(1 => LF));
       end;
 
+   procedure Fail_Json (This : in out Http_Response; Status : Status_Code; Message : Str_UTF8) is
+      Writer : Json.Builder (This.Content'Access);
+      begin
+         Begin_Content (This, Status, APPLICATION_JSON);
+         Json.Begin_Object (Writer);
+         Json.Member (Writer, "error", Message);
+         Json.End_Object (Writer);
+      end;
+
    procedure Redirect (This : in out Http_Response; Location : Str; Status : Status_Code := SEE_OTHER) is
       begin
          if Fits_Line (Location) then
+            Drop_File (This);
             This.Status := Status;
             Set_Header (This, "Location", Location);
             Sparrow.Clear (This.Content);
@@ -1415,6 +1433,7 @@ package body Sparrow.Http is
 
    procedure Reset (This : in out Http_Response) is
       begin
+         Drop_File (This);
          This.Status    := OK;
          This.Close     := False;
          This.Mode      := Whole;
@@ -1454,7 +1473,7 @@ package body Sparrow.Http is
             Append (Into, "Transfer-Encoding: chunked" & CRLF);
          elsif This.Status >= 200 and then This.Status not in NO_CONTENT | NOT_MODIFIED then
             Append (Into, "Content-Length: ");
-            Append_Integer (Into, Long (This.Content.Length));
+            Append_Integer (Into, Long (This.Content.Length) + This.File_Left);
             Append (Into, CRLF);
          end if;
          if not Keep_Alive then Append (Into, "Connection: close" & CRLF); end if;
@@ -1713,21 +1732,29 @@ package body Sparrow.Http is
    -- Answer_Kind --
    -----------------
 
-   type Answer_Kind is (Send_Unchanged, Send_Unsatisfiable, Send_Part, Send_Gzip, Send_Missing, Send_Whole);
+   type Answer_Kind is (Send_Unchanged, Send_Unsatisfiable, Send_Part, Send_Gzip, Send_Whole);
 
    ----------
    -- Read --
    ----------
 
-   procedure Read (Response : in out Http.Http_Response; Path : Str; From : Long; Count : Natural) is
+   -- Small files are read whole, so that compression can take them; larger ones are sent as the client reads.
+   MAX_BUFFERED_FILE : constant := 1_048_576;
+
+   procedure Read (Response : in out Http.Http_Response; Path : Str; From : Long; Count : Long) is
       begin
          Sparrow.Clear (Response.Content);
-         if Count = 0 then return; end if;
-         Sparrow.Reserve (Response.Content, Count);
-         if Sparrow.Capacity (Response.Content) < Count then
-            raise Storage_Error with "a file too large for a response";
+         if Count = 0 then
+            return;
+         elsif Count <= MAX_BUFFERED_FILE then
+            Sparrow.Reserve (Response.Content, Natural (Count));
+            Sparrow.Extend (Response.Content,
+                            Sparrow.Read_Part (Path, From, Response.Content.Data (1)'Address, Natural (Count)));
+         else
+            Response.File      := Sparrow.Open_File (Path);
+            Response.File_From := From;
+            Response.File_Left := Count;
          end if;
-         Sparrow.Extend (Response.Content, Sparrow.Read_Part (Path, From, Response.Content.Data (1)'Address, Count));
       end;
 
    --------------------
@@ -1756,8 +1783,7 @@ package body Sparrow.Http is
       HAS_GZIP : constant Boolean :=
          SHRINKS
          and then Compression.Accepts_Gzip (Http.Header (Request, "Accept-Encoding"))
-         and then Sparrow.Is_File (GZIPPED)
-         and then Sparrow.Size (GZIPPED) <= MAX_FILE_SIZE;
+         and then Sparrow.Is_File (GZIPPED);
 
       WANTED : constant Ranges.Byte_Range :=
          (if ASKED'Length > 0
@@ -1773,9 +1799,7 @@ package body Sparrow.Http is
                when Ranges.Unsatisfiable => Send_Unsatisfiable,
                when Ranges.Part          => Send_Part,
                when Ranges.Whole         =>
-                 (if HAS_GZIP then Send_Gzip elsif LENGTH > MAX_FILE_SIZE then Send_Missing else Send_Whole)));
-
-      LAST : constant Long := Long'Min (WANTED.Last, WANTED.First + MAX_FILE_SIZE - 1);
+                 (if HAS_GZIP then Send_Gzip else Send_Whole)));
 
       procedure Set_Tag (Item : Str) is
          begin
@@ -1783,7 +1807,7 @@ package body Sparrow.Http is
             Http.Set_Header    (Response, "ETag", Item);
          end;
 
-      procedure Set_Body (Status : Status_Code; Path : Str; From : Long; Count : Natural) is
+      procedure Set_Body (Status : Status_Code; Path : Str; From : Long; Count : Long) is
          begin
             Response.Status := Status;
             Http.Set_Content_Type (Response, MEDIA_TYPE);
@@ -1808,16 +1832,14 @@ package body Sparrow.Http is
                Http.Set_Header (Response, "Content-Range", "bytes */" & Image (LENGTH));
             when Send_Part =>
                Http.Set_Header (Response, "Content-Range",
-                                     "bytes " & Image (WANTED.First) & "-" & Image (LAST) & "/" & Image (LENGTH));
-               Set_Body (PARTIAL_CONTENT, Full, WANTED.First, Natural (LAST - WANTED.First + 1));
+                                     "bytes " & Image (WANTED.First) & "-" & Image (WANTED.Last) & "/" & Image (LENGTH));
+               Set_Body (PARTIAL_CONTENT, Full, WANTED.First, WANTED.Last - WANTED.First + 1);
             when Send_Gzip =>
                Http.Set_Header (Response, "Content-Encoding", "gzip");
                Set_Tag ("W/" & TAG);
-               Set_Body (OK, GZIPPED, 0, Natural (Sparrow.Size (GZIPPED)));
-            when Send_Missing =>
-               Http.Fail (Response, NOT_FOUND);
+               Set_Body (OK, GZIPPED, 0, Sparrow.Size (GZIPPED));
             when Send_Whole =>
-               Set_Body (OK, Full, 0, Natural (LENGTH));
+               Set_Body (OK, Full, 0, LENGTH);
          end case;
       end;
 
@@ -1891,14 +1913,6 @@ package body Sparrow.Http is
          return Long (Now);
       end;
 
-   function New_Token return Str is
-      Token : Str (1..TOKEN_LENGTH);
-      Last  : Natural;
-      begin
-         Crypto.Random_Token (TOKEN_BYTES, Token, Last);
-         return Token (1..Last);
-      end;
-
    function Random_Bytes (Length : Positive) return Str is
       begin
          return Result : Str (1..Length) do
@@ -1909,10 +1923,18 @@ package body Sparrow.Http is
    function Random_Secret return Str        is (Random_Bytes (SECRET_LENGTH));
    function New_Id        return Session_Id is (Sparrow.Base64_Encode (Random_Bytes (ID_BYTES), Sparrow.Base64_Url_Safe));
 
+   -- A table session with no values has no row: its cookie's id alone must give back its CSRF token.
+   function Token_Of (Id : Session_Id) return Str
+      is (declare
+            DIGEST : constant Str := Crypto.Hash (Crypto.Sha256, "sparrow csrf " & Id);
+          begin
+            Sparrow.Base64_Encode (DIGEST (DIGEST'First..DIGEST'First + TOKEN_BYTES - 1), Sparrow.Base64_Url_Safe));
+
    function Fresh return Session is
       begin
          return Result : Session do
-            Result.Token   := New_Token;
+            Result.Id      := New_Id;
+            Result.Token   := Token_Of (Result.Id);
             Result.Changed := True;
          end return;
       end;
@@ -1947,15 +1969,14 @@ package body Sparrow.Http is
 
    procedure Renew (This : in out Session) is
       begin
-         This.Token   := New_Token;
-         This.Changed := True;
-         if This.Has_Id then
-            if not This.Drop_Old then
-               This.Old_Id   := This.Id;
-               This.Drop_Old := True;
-            end if;
-            This.Has_Id := False;
+         if This.Stored and then not This.Drop_Old then
+            This.Old_Id   := This.Id;
+            This.Drop_Old := True;
          end if;
+         This.Id      := New_Id;
+         This.Token   := Token_Of (This.Id);
+         This.Stored  := False;
+         This.Changed := True;
       end;
 
    procedure Clear (This : in out Session) is
@@ -2124,11 +2145,13 @@ package body Sparrow.Http is
             Found : Session;
             Valid : Boolean;
          begin
-            if DATA = "" then return Fresh; end if;
+            if DATA = "" then
+               return (Id => ID, Token => Token_Of (ID), Issued => Clock, Changed => False, others => <>);
+            end if;
             Deserialize (DATA, Found, Valid);
             if not Valid or else Expired (This, Found) then return Fresh; end if;
             Found.Id     := ID;
-            Found.Has_Id := True;
+            Found.Stored := True;
             return Found;
          end;
       end;
@@ -2183,12 +2206,14 @@ package body Sparrow.Http is
             Delete_Session (This.Table.all, Item.Old_Id);
             Item.Drop_Old := False;
          end if;
-         if not Item.Has_Id then
-            Item.Id     := New_Id;
-            Item.Has_Id := True;
+         if not Item.Values.Is_Empty then
+            Write_Session (This.Table.all, Item.Id, Str (Get (Item, "user")), Serialize (Item),
+                          Expires => Now + Long (This.Max_Age));
+            Item.Stored := True;
+         elsif Item.Stored then
+            Delete_Session (This.Table.all, Item.Id);
+            Item.Stored := False;
          end if;
-         Write_Session (This.Table.all, Item.Id, Str (Get (Item, "user")), Serialize (Item),
-                       Expires => Now + Long (This.Max_Age));
          Set_Cookie (This, Response, Item.Id);
       end;
 
@@ -4844,6 +4869,12 @@ package body Sparrow.Http is
             end if;
          end;
 
+      function Takes_Push (This : Session; Place : Lane) return Boolean
+         is (This.Streams (Place).Id /= 0 and then This.Streams (Place).Responded and then not This.Streams (Place).End_After);
+
+      function Unsent (This : Session; Place : Lane) return Natural
+         is (This.Streams (Place).Output.Length - This.Streams (Place).Output_Sent);
+
       procedure Finish (This : in out Session; Place : Lane) is
          begin
             if This.Streams (Place).Id /= 0 and then This.Streams (Place).Responded then
@@ -5319,15 +5350,6 @@ package body Sparrow.Http is
       REFUSED    : constant := 0;
       TAKEN      : constant := 1;
 
-      function Trimmed (Text : Str) return Str is
-         Low  : Positive := Text'First;
-         High : Natural  := Text'Last;
-         begin
-            while Low <= High and then Text (Low) in ' ' | HT  loop Low  := Low + 1;  end loop;
-            while High >= Low and then Text (High) in ' ' | HT loop High := High - 1; end loop;
-            return Text (Low..High);
-         end;
-
       function Before (Text : Str; Symbol : Char) return Str
          is (declare
                AT_SYMBOL : constant Natural := Index (Text, Symbol);
@@ -5393,18 +5415,15 @@ package body Sparrow.Http is
 
                            function Named (Name : Str) return Boolean is (Sparrow.Equal_Case_Insensitive (KIND, Name));
 
-                           function Ends_With (Suffix : Str) return Boolean is
-                             (KIND'Length > Suffix'Length
-                                and then Sparrow.Equal_Case_Insensitive (KIND (KIND'Last - Suffix'Length + 1..KIND'Last), Suffix));
                          begin
-                           (KIND'Length > 5 and then Sparrow.Equal_Case_Insensitive (KIND (KIND'First..KIND'First + 4), "text/")
+                           (Starts_With (KIND, "text/", Fold_Case => True)
                                             and then not Named ("text/event-stream"))
                              or else Named ("application/json")         or else Named ("application/javascript")
                              or else Named ("application/x-javascript") or else Named ("application/xml")
                              or else Named ("application/wasm")         or else Named ("image/svg+xml")
                              or else Named ("image/x-icon")             or else Named ("font/ttf")
-                             or else Named ("font/otf")                 or else Ends_With ("+json")
-                             or else Ends_With ("+xml")));
+                             or else Named ("font/otf")                 or else Ends_With (KIND, "+json", Fold_Case => True)
+                             or else Ends_With (KIND, "+xml", Fold_Case => True)));
 
       -----------
       -- Apply --
@@ -5500,15 +5519,6 @@ package body Sparrow.Http is
          begin
             while Position <= Text'Last and then Index (Symbols, Text (Position)) /= 0 loop Position := Position + 1; end loop;
             return Position;
-         end;
-
-      function Trimmed (Text : Str; First : Positive; Last : Natural) return Span is
-         Low  : Positive := First;
-         High : Natural  := Last;
-         begin
-            while Low <= High and then Text (Low) = ' '  loop Low  := Low + 1;  end loop;
-            while High >= Low and then Text (High) = ' ' loop High := High - 1; end loop;
-            return (First => Low, Last => High);
          end;
 
       function Same_Folded (Text, Key : Str) return Boolean renames Sparrow.Equal_Case_Insensitive;
@@ -6170,6 +6180,9 @@ package body Sparrow.Http is
             Body_Open   : Boolean          := False;
             Held_First  : Job_Access;
             Held_Last   : Job_Access;
+            Source      : File_Handle      := NO_FILE;
+            Source_From : Long             := 0;
+            Source_Left : Long             := 0;
          end record;
 
       type Lane_State_Array is array (Http_2.Lane) of Lane_State;
@@ -6220,6 +6233,9 @@ package body Sparrow.Http is
             Peer          : IP_Address       := ANY_IPV4;
             Current       : Exchange;
             Link          : Http_2_Access;
+            Source        : File_Handle      := NO_FILE;
+            Source_From   : Long             := 0;
+            Source_Left   : Long             := 0;
          end record;
 
       Open_Connections : array (Connection_Mode) of Telemetry.Gauge;
@@ -6267,6 +6283,7 @@ package body Sparrow.Http is
             Active       : Natural       := 0;
             Accepted     : Natural       := 0;
             Now          : Milliseconds  := 0;
+            Piece        : Buffer;
          end record;
 
       EDGE_TRIGGERED : constant Boolean := Reports_Changes;
@@ -6485,6 +6502,29 @@ package body Sparrow.Http is
       ------------------
 
       HTTP_2_FILL : constant := 65_536;
+      FILE_PIECE  : constant := 65_536;
+
+      -- Appends the next piece of a file being sent; Read is False when the file failed or ended early.
+      procedure Read_Source (Source : in out File_Handle; From, Left : in out Long; Into : in out Buffer; Read : out Boolean) is
+         SIZE : constant Natural := Natural (Long'Min (Left, FILE_PIECE));
+         Got  : Natural;
+         begin
+            Reserve (Into, SIZE);
+            Got  := Sparrow.Read_Part (Source, From, Into.Data (Into.Length + 1)'Address, SIZE);
+            Extend (Into, Got);
+            From := From + Long (Got);
+            Left := Left - Long (Got);
+            Read := Got = SIZE;
+            if Left = 0 or else not Read then
+               Close_Quietly (Source);
+               Left := 0;
+            end if;
+         exception
+            when Sparrow.Use_Error =>
+               Close_Quietly (Source);
+               Left := 0;
+               Read := False;
+         end;
 
       procedure Set_Lane_Live (Owner : Reactor_State; Slot : Positive; Place : Http_2.Lane; Stream : Http_2.Stream_Id) is
          begin
@@ -6514,6 +6554,8 @@ package body Sparrow.Http is
                Lanes (Owner.Id) (Slot).Pipes (Place).Break (CLIENT_CLOSED);
             end if;
             Drop_Held (Item);
+            Close_Quietly (Item.Source);
+            Item.Source_Left := 0;
             Set_Lane_Live (Owner, Slot, Place, 0);
             Item.Stream          := 0;
             Item.Busy            := False;
@@ -6601,6 +6643,8 @@ package body Sparrow.Http is
             This.Message_Open := False;
             Free (This.Message);
             Drop_Held (This);
+            Close_Quietly (This.Source);
+            This.Source_Left := 0;
             Unwatch (Owner.Events, This.Socket);
             Tls.Free (This.Channel);
             Close (This.Socket);
@@ -6617,8 +6661,42 @@ package body Sparrow.Http is
             Owner.Active := Owner.Active - 1;
          end;
 
+      -- Tops up each HTTP/2 lane sending a file once the session has sent most of what it holds.
+      procedure Feed_Files (Owner : in out Reactor_State; Slot : Positive) is
+         This : Connection renames Owner.Slots (Slot).all;
+         Read : Boolean;
+         begin
+            for Place in Http_2.Lane loop
+               declare
+                  Lane : Lane_State renames This.Link.Lanes (Place);
+               begin
+                  if Lane.Source_Left > 0 and then Http_2.Unsent (This.Link.Session, Place) < FILE_PIECE then
+                     if Http_2.Takes_Push (This.Link.Session, Place) then
+                        Clear (Owner.Piece);
+                        Read_Source (Lane.Source, Lane.Source_From, Lane.Source_Left, Owner.Piece, Read);
+                        if not Read then
+                           Close_Connection (Owner, Slot);
+                           return;
+                        end if;
+                        Http_2.Push (This.Link.Session, Place, Owner.Piece.Data (1..Owner.Piece.Length));
+                        Lane.Last_Output   := Owner.Now;
+                        This.Last_Activity := Owner.Now;
+                        if Lane.Source_Left = 0 then
+                           Http_2.Finish (This.Link.Session, Place);
+                           End_Lane (Owner, Slot, Place, Abandoned => False);
+                        end if;
+                     else
+                        End_Lane (Owner, Slot, Place, Abandoned => True);
+                     end if;
+                  end if;
+               end;
+            end loop;
+            if Capacity (Owner.Piece) > KEEP_OUTPUT_CAPACITY + FILE_PIECE then Free (Owner.Piece); end if;
+         end;
+
       procedure Flush_Output (Owner : in out Reactor_State; Slot : Positive) is
          This    : Connection renames Owner.Slots (Slot).all;
+         Read    : Boolean;
          Count   : Integer;
          Done    : Natural;
          Result  : Tls.Outcome;
@@ -6659,12 +6737,25 @@ package body Sparrow.Http is
 
             if not Output_Pending (This) then
                This.Output_Sent := 0;
-               if Capacity (This.Output) > KEEP_OUTPUT_CAPACITY then
+               if Capacity (This.Output) > KEEP_OUTPUT_CAPACITY + FILE_PIECE then
                   Free (This.Output);
                else
                   Clear (This.Output);
                end if;
+               if This.Source_Left > 0 then
+                  Read_Source (This.Source, This.Source_From, This.Source_Left, This.Output, Read);
+                  if not Read then
+                     Close_Connection (Owner, Slot);
+                     return;
+                  end if;
+                  This.Last_Activity := Owner.Now;
+                  goto Refill;
+               end if;
                if This.Mode = Http_2_Mode and then not This.Close_After then
+                  Feed_Files (Owner, Slot);
+                  if not This.Open then
+                     return;
+                  end if;
                   Http_2.Fill (This.Link.Session, This.Output, HTTP_2_FILL);
                   if This.Output.Length > 0 then
                      goto Refill;
@@ -6787,7 +6878,8 @@ package body Sparrow.Http is
          This   : Connection renames Owner.Slots (Slot).all;
          Now    : Sparrow.Unix_Seconds;
          Status : Status_Code := Response.Status;
-         Bytes  : Natural     := (if Is_Head then 0 else Response.Content.Length);
+         Bytes  : Natural     :=
+            (if Is_Head then 0 else Natural (Long'Min (Long (Response.Content.Length) + Response.File_Left, Long (Natural'Last))));
          KIND   : constant Str :=
             (if Response.Mode = STREAM and then not Is_Head then "stream"
              elsif Response.Mode = UPGRADE and then Response.Status = 101 then "websocket" else "");
@@ -6842,6 +6934,10 @@ package body Sparrow.Http is
                Http.Write_Head (Response, This.Output, Now, Keep_Alive => not This.Close_After);
                if not Is_Head then
                   Append (This.Output, Content (Response.Content));
+                  This.Source      := Response.File;
+                  This.Source_From := Response.File_From;
+                  This.Source_Left := Response.File_Left;
+                  Response.File    := NO_FILE;
                end if;
                if This.Mode = Http_Mode then
                   Set_Live (Owner, Slot, False);
@@ -6947,6 +7043,7 @@ package body Sparrow.Http is
          Now       : Sparrow.Unix_Seconds;
          Status    : Status_Code := Response.Status;
          Streaming : Boolean     := Response.Mode = STREAM and then not Lane.Is_Head;
+         Sending   : Boolean     := Response.File_Left > 0 and then not Lane.Is_Head;
          Lines     : Buffer;
          Length    : Long;
          Bytes     : Natural;
@@ -6963,6 +7060,7 @@ package body Sparrow.Http is
                Http.Fail (Response, INTERNAL_SERVER_ERROR);
                Status    := INTERNAL_SERVER_ERROR;
                Streaming := False;
+               Sending   := False;
             end if;
 
             Sparrow.Read_Clock (Now);
@@ -6970,14 +7068,15 @@ package body Sparrow.Http is
             Append (Lines, Sparrow.Http_Date (Now));
             Append (Lines, CRLF);
             Append (Lines, Content (Response.Headers));
-            Bytes  := (if Lane.Is_Head then 0 else Response.Content.Length);
             Length := (if Streaming or else Status < 200 or else Status in NO_CONTENT | NOT_MODIFIED then -1
-                       else Long (Response.Content.Length));
+                       else Long (Response.Content.Length) + Response.File_Left);
+            Bytes  := (if Lane.Is_Head then 0
+                       else Natural (Long'Min (Long (Response.Content.Length) + Response.File_Left, Long (Natural'Last))));
             if Lane.Is_Head then
                Clear (Response.Content);
             end if;
             Http_2.Respond (This.Link.Session, Place, Status, Content (Lines), Response.Content, Length,
-                            Finished => not Streaming, Output => This.Output);
+                            Finished => not (Streaming or else Sending), Output => This.Output);
             Free (Lines);
             if Lane.Log.Pending_Log then
                Access_Log (Lane.Log, Status, Bytes, (if Streaming then "stream" else ""));
@@ -6985,7 +7084,12 @@ package body Sparrow.Http is
             This.Last_Activity := Owner.Now;
             Lane.Busy := False;
 
-            if Streaming then
+            if Sending then
+               Lane.Source      := Response.File;
+               Lane.Source_From := Response.File_From;
+               Lane.Source_Left := Response.File_Left;
+               Response.File    := NO_FILE;
+            elsif Streaming then
                Lane.Streaming   := True;
                Lane.Heartbeat   := Response.Heartbeat;
                Lane.Last_Output := Owner.Now;
@@ -8601,15 +8705,12 @@ package body Sparrow.Http is
       function Is_Host_Name (Symbol : Char) return Boolean is (Symbol in 'a'..'z' | 'A'..'Z' | '0'..'9' | '-' | '.' | '_');
       function Is_Address   (Symbol : Char) return Boolean is (Is_Hexadecimal_Digit (Symbol) or else Symbol in ':' | '.');
 
-      function Starts_With (Text, Prefix : Str) return Boolean
-         is (Text'Length >= Prefix'Length and then Sparrow.Equal_Case_Insensitive (Text (Text'First..Text'First + Prefix'Length - 1), Prefix));
-
       ----------
       -- URLs --
       ----------
 
       function Split_Url (Url : Str) return Url_Parts is
-         SECURE         : constant Boolean  := Starts_With (Url, "https://");
+         SECURE         : constant Boolean  := Starts_With (Url, "https://", Fold_Case => True);
          REST           : constant Positive := Url'First + (if SECURE then 8 else 7);
          Authority_Last : Natural;
          Host_First     : Positive;
@@ -8619,7 +8720,7 @@ package body Sparrow.Http is
          Port           : Port_Number := (if SECURE then HTTPS_PORT else HTTP_PORT);
          Target_Last    : Natural;
          begin
-            if not (SECURE or else Starts_With (Url, "http://")) or else REST > Url'Last then return REJECTED; end if;
+            if not (SECURE or else Starts_With (Url, "http://", Fold_Case => True)) or else REST > Url'Last then return REJECTED; end if;
             Authority_Last := REST - 1;
             while Authority_Last < Url'Last and then Url (Authority_Last + 1) not in '/' | '?' | '#' loop
                if Url (Authority_Last + 1) = '@' then return REJECTED; end if;
@@ -8866,7 +8967,6 @@ package body Sparrow.Http is
    LONGEST_WAIT    : constant := 3_600_000;
    CHUNK_FRAMING   : constant := 8;
    FRAMING_SLACK   : constant := 65_536;
-   HEX             : constant Str := "0123456789ABCDEF";
 
    type Destination is record
          Secure : Boolean;
@@ -9397,22 +9497,6 @@ package body Sparrow.Http is
                    Using      : Client_Settings := DEFAULT_CLIENT_SETTINGS) is
       begin
          Send ("POST", Url, Answer, Content, Media_Type, Headers, Using);
-      end;
-
-   function Url_Encode (Text : Str) return Str is
-      Result : Str (1..Text'Length * 3);
-      Last   : Natural := 0;
-      begin
-         for Symbol of Text loop
-            if Symbol in 'A'..'Z' | 'a'..'z' | '0'..'9' | '-' | '.' | '_' | '~' then
-               Last          := Last + 1;
-               Result (Last) := Symbol;
-            else
-               Result (Last + 1..Last + 3) := ('%', HEX (Char'Pos (Symbol) / 16 + 1), HEX (Char'Pos (Symbol) mod 16 + 1));
-               Last                        := Last + 3;
-            end if;
-         end loop;
-         return Result (1..Last);
       end;
 
 

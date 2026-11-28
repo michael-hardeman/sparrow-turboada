@@ -855,6 +855,16 @@ package body Sparrow.Http.Http_2_Checks is
          Close_File (File);
       end;
 
+   -- This process's open descriptors, once a second has let the server close what its clients closed.
+   function Open_Descriptors return Natural is
+      Count : Long;
+      Valid : Boolean;
+      begin
+         if not Shell ("sleep 1; ls /proc/$PPID/fd | wc -l | tr -d ' \n' > " & SCRATCH & "descriptors") then return 0; end if;
+         Parse_Decimal (File_Text (SCRATCH & "descriptors"), Count, Valid);
+         return (if Valid then Natural (Count) else 0);
+      end;
+
    function Curl_Has_Http_2 return Boolean
       is (Shell ("curl --version > " & SCRATCH & "version 2>&1")
           and then Sparrow.Index (File_Text (SCRATCH & "version"), " HTTP2") > 0);
@@ -935,6 +945,40 @@ package body Sparrow.Http.Http_2_Checks is
             Checks.Check (Answer.Status = 200 and then Length (Answer.Content) > 8
                and then Slice (Answer.Content, 1, 8) = "3000000 ",
                "a streamed upload, read as it comes" & KIND);
+            Answer := Curl (BASE & "/obj/curl-large", Secure);
+            Checks.Check (Answer.Status = 200 and then To_Str (Answer.Content) = Large, "a 3 MB file, sent in pieces" & KIND);
+            Answer := Curl (BASE & "/obj/curl-large", Secure, Http_2 => False);
+            Checks.Check (Answer.Status = 200 and then To_Str (Answer.Content) = Large,
+               "a 3 MB file, sent in pieces over HTTP/1.1" & KIND);
+            Answer := Curl (BASE & "/obj/curl-large", Secure, "-H 'Range: bytes=65530-200000'");
+            Checks.Check (Answer.Status = 206 and then To_Str (Answer.Content) = Large (65_531..200_001),
+               "a range across pieces" & KIND);
+            Answer := Curl (BASE & "/obj/curl-large", Secure, "-I", Http_2 => False);
+            Checks.Check (Answer.Status = 200 and then Sparrow.Index (To_Str (Answer.Head), "Content-Length: 3000000") > 0,
+               "HEAD of a file: its whole length" & KIND);
+            declare
+               BEFORE : constant Natural := Open_Descriptors;
+            begin
+               Write_Whole_File (SCRATCH & "shrink", Large (1..2_000_000));
+               Answer := Curl (BASE & "/shrink", Secure, Http_2 => False);
+               Checks.Check (Length (Answer.Content) < 2_000_000, "a file that shrinks while sent ends its connection" & KIND);
+               Write_Whole_File (SCRATCH & "shrink", Large (1..2_000_000));
+               Answer := Curl (BASE & "/shrink", Secure);
+               Checks.Check (Length (Answer.Content) < 2_000_000, "a file that shrinks while sent, over HTTP/2" & KIND);
+               Answer := Curl (BASE & "/obj/curl-large", Secure, "--limit-rate 200K --max-time 1");
+               Checks.Check (Length (Answer.Content) < Large'Length, "a download given up halfway" & KIND);
+               Answer := Curl (BASE & "/hello", Secure);
+               Checks.Check (Answer.Status = 200 and then BEFORE > 0 and then Open_Descriptors = BEFORE,
+                  "after those, the server still answers and holds no file open" & KIND);
+            end;
+            declare
+               STYLE : constant Str := (1..20_000 => 'a') & "{color:red}";
+            begin
+               Write_Whole_File (SCRATCH & "style.css", STYLE);
+               Answer := Curl (BASE & "/obj/curl-style.css", Secure, "--compressed");
+               Checks.Check (Answer.Status = 200 and then Has_Header (Answer.Head, "content-encoding")
+                  and then To_Str (Answer.Content) = STYLE, "a small static file is gzipped on the way" & KIND);
+            end;
          end;
          Answer := Curl (BASE & "/count", Secure);
          Checks.Check (To_Str (Answer.Content) = "one;two;three;", "a streamed response, pushes held until its head" & KIND);
@@ -1042,6 +1086,8 @@ package body Sparrow.Http.Http_2_Checks is
          Sparrow.Http.Add (Routes, Get, "/count", Count_Up'Access);
          Sparrow.Http.Add (Routes, Get, "/text", Long_Text_Route'Access);
          Sparrow.Http.Add (Routes, Get, "/files/*file", Sparrow.Http.Folder ("data"));
+         Sparrow.Http.Add (Routes, Get, "/obj/*file", Sparrow.Http.Folder ("obj"));
+         Sparrow.Http.Add (Routes, Get, "/shrink", Shrinking_File'Access);
          Sparrow.Http.Add (Routes, Post, "/upload", Upload_Sum'Access,
                            Body_Mode => Sparrow.Http.Streamed);
 

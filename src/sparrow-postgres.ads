@@ -46,6 +46,8 @@ package Sparrow.Postgres is
    type Statement_Access is access constant Statement;
    type Statement_List   is array (Positive range <>) of Statement_Access;
 
+   NO_STATEMENTS : constant Statement_List := (1..0 => null);
+
    type Statement_Result is record
          Succeeded     : Boolean   := False;
          State         : Sql_State := NO_STATE;
@@ -208,11 +210,35 @@ package Sparrow.Postgres is
    type Migration_Step is private;
    type Step_List      is array (Positive range <>) of Migration_Step;
 
-   NO_STEPS : constant Step_List;
+   -- TODO: BUG-47 a deferred constant as a generic formal's default reads its address as its value; completed here.
+   NO_STEPS : constant Step_List (1..0) := (others => <>);
 
    function  Step             (Version : Positive; Sql : Str) return Migration_Step;
    function  Schema_Version   (This : in out Connection) return Natural;
    procedure Apply_Migrations (This : in out Connection; Steps : Step_List);
+
+   ----------------
+   -- Per_Worker --
+   ----------------
+
+   -- One connection per worker task, for Run's workers: Open (Worker) connects, migrates and prepares Statements;
+   -- Connection (Worker) is it, connected again first when it was lost.
+   generic
+      type Worker_Index is range <>;
+      with function Url return Str;
+      Steps      : Step_List      := NO_STEPS;
+      Statements : Statement_List := NO_STATEMENTS;
+   package Per_Worker is
+
+      type Reference (Element : not null access Connection) is limited null record
+         with Implicit_Dereference => Element;
+
+      procedure Open       (Worker : Worker_Index);
+      procedure Close      (Worker : Worker_Index);
+      function  Connection (Worker : Worker_Index) return Reference;
+      function  Is_Ready   (Worker : Worker_Index) return Boolean;
+
+   end;
 
 private
 
@@ -332,6 +358,5 @@ private
          Sql     : Migration_Text;
       end record;
 
-   NO_STEPS : constant Step_List (1..0) := (others => <>);
 
 end;

@@ -48,15 +48,6 @@ package body Bookmark_Api is
    -- Answers --
    -------------
 
-   procedure Send_Error (Response : in out Http_Response; Status : Status_Code; Message : Str_UTF8) is
-      Json : Builder (Response.Content'Access);
-      begin
-         Begin_Content (Response, Status, APPLICATION_JSON);
-         Begin_Object (Json);
-         Member (Json, "error", Message);
-         End_Object (Json);
-      end;
-
    procedure Write_Bookmark (Json : in out Builder; Row : Statement) is
       CREATED : constant Unix_Seconds := Unix_Seconds (Integer_Value (Row, "created"));
       begin
@@ -73,7 +64,7 @@ package body Bookmark_Api is
       Json : Builder (Response.Content'Access);
       begin
          if not Next_Row (Query) then
-            Send_Error (Response, NOT_FOUND, "no such bookmark");
+            Fail_Json (Response, NOT_FOUND, "no such bookmark");
             return;
          end if;
          Begin_Content (Response, Status, APPLICATION_JSON);
@@ -95,7 +86,7 @@ package body Bookmark_Api is
                              Valid);
          if not Valid then
             Set_Header (Response, "WWW-Authenticate", "Bearer");
-            Send_Error (Response, UNAUTHORIZED, "a valid bearer token is required");
+            Fail_Json (Response, UNAUTHORIZED, "a valid bearer token is required");
          end if;
          return Valid;
       end;
@@ -105,23 +96,20 @@ package body Bookmark_Api is
        Required ("title", Text_Shape, Shortest => 1, Longest => 200),
        Optional ("note",  Text_Shape, Longest => 2000));
 
-   function Starts (Text, Prefix : Str_UTF8) return Boolean
-      is (Text'Length >= Prefix'Length and then Text (Text'First..Text'First + Prefix'Length - 1) = Prefix);
-
    function Acceptable (Request : Http_Request; Response : in out Http_Response; Fields : Document) return Boolean is
       URL : constant Str_UTF8 := Text (Fields, "url");
       begin
          if not Has_Content_Type (Request, "application/json") then
-            Send_Error (Response, UNSUPPORTED_MEDIA_TYPE, "send application/json");
+            Fail_Json (Response, UNSUPPORTED_MEDIA_TYPE, "send application/json");
             return False;
          elsif not Is_Valid (Fields) then
-            Send_Error (Response, BAD_REQUEST, "the body is not JSON");
+            Fail_Json (Response, BAD_REQUEST, "the body is not JSON");
             return False;
          elsif Problem (Fields, BOOKMARK_RULES) /= "" then
-            Send_Error (Response, UNPROCESSABLE_CONTENT, Problem (Fields, BOOKMARK_RULES));
+            Fail_Json (Response, UNPROCESSABLE_CONTENT, Problem (Fields, BOOKMARK_RULES));
             return False;
-         elsif URL'Length <= 7 or else not (Starts (URL, "http://") or else Starts (URL, "https://")) then
-            Send_Error (Response, UNPROCESSABLE_CONTENT, "url: must be an http or https URL");
+         elsif URL'Length <= 7 or else not (Starts_With (Str (URL), "http://") or else Starts_With (Str (URL), "https://")) then
+            Fail_Json (Response, UNPROCESSABLE_CONTENT, "url: must be an http or https URL");
             return False;
          end if;
          return True;
@@ -233,7 +221,7 @@ package body Bookmark_Api is
          Bind (Delete, 1, Integer_Parameter (Request, "id"));
          Run (Delete);
          if Changes (Db) = 0 then
-            Send_Error (Response, NOT_FOUND, "no such bookmark");
+            Fail_Json (Response, NOT_FOUND, "no such bookmark");
          else
             Response.Status := NO_CONTENT;
          end if;

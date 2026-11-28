@@ -579,23 +579,26 @@ package body IO is
    function Write_File (File : Integer; Data : Str) return Boolean is (Write_All (int (File), Data));
    function Close_File (File : Integer)             return Boolean is (C_Close (int (File)) = 0);
 
-   function Read_At (Path : Str; Offset : Long; Into : System.Address; Count : Natural) return Integer is
-      FILE : constant Integer := Open_File (Path, Create => False);
-      Done : Natural          := 0;
+   function Read_File_At (File : Integer; Offset : Long; Into : System.Address; Count : Natural) return Integer is
+      Done : Natural := 0;
       Got  : long;
       begin
-         if FILE < 0 then return -1; end if;
          while Done < Count loop
-            Got := C_Pread (int (FILE), Address_Plus (Into, Done), size_t (Count - Done), long (Offset) + long (Done));
+            Got := C_Pread (int (File), Address_Plus (Into, Done), size_t (Count - Done), long (Offset) + long (Done));
             exit when Got = 0;
-            if Got < 0 then
-               if not Close_File (FILE) then null; end if;
-               return -1;
-            end if;
+            if Got < 0 then return -1; end if;
             Done := Done + Natural (Got);
          end loop;
-         if not Close_File (FILE) then null; end if;
          return Done;
+      end;
+
+   function Read_At (Path : Str; Offset : Long; Into : System.Address; Count : Natural) return Integer is
+      FILE : constant Integer := Open_File (Path, Create => False);
+      begin
+         if FILE < 0 then return -1; end if;
+         return GOT : constant Integer := Read_File_At (FILE, Offset, Into, Count) do
+            if not Close_File (FILE) then null; end if;
+         end return;
       end;
 
    procedure List_Files (Directory : Str; Names : in out Str_Unbound; Opened : in out Boolean) is

@@ -750,6 +750,20 @@ package body Sparrow.Http.Server_Checks is
                Checks.Check (Count (TABLE) = 1 and then not Has (Loaded (Content (Second_Id)), "user")
                   and then Get (Loaded (Content (First_Id)), "user") = "8",
                   "table: Revoke_User ends every session of that user, and only those");
+               declare
+                  Visitor : Session_State := Loaded ("");
+                  ID      : constant Str  := Saved (Visitor);
+                  Again   : Session_State := Loaded (ID);
+               begin
+                  Checks.Check (ID'Length = 43 and then Count (TABLE) = 1,
+                     "table: a session with no values sets its cookie but stores no row");
+                  Checks.Check (Csrf_Token (Again) = Csrf_Token (Visitor),
+                     "table: the cookie alone gives back an empty session's CSRF token");
+                  Set (Again, "cart", "1 pear");
+                  Checks.Check (Saved (Again) = ID and then Count (TABLE) = 2, "table: a value stores the row");
+                  Remove (Again, "cart");
+                  Checks.Check (Saved (Again) = ID and then Count (TABLE) = 1, "table: an emptied session loses its row");
+               end;
                begin
                   Revoke_User (VISITS, "7");
                   Checks.Check (False, "a cookie store cannot revoke");
@@ -759,6 +773,72 @@ package body Sparrow.Http.Server_Checks is
                end;
                Free (First_Id);
                Free (Second_Id);
+            end;
+
+            -- Serve_File: which answer each request gets. A small file comes whole in the response; a large one is
+            -- left open for the reactor to send as the client reads.
+            declare
+               ROOT : constant Str := "obj/serve";
+               BIG  : constant     := 2_000_000;
+               File : File_Handle;
+               Tag  : Str_Unbound;
+
+               procedure Write (Path, Text : Str) is
+                  begin
+                     File := Create_File (Path);
+                     Write_File (File, Text);
+                     Close_File (File);
+                  end;
+
+               -- Content_Is: the answer in memory; From and Left: the part of the file left to send.
+               procedure Serve (Relative : Str; Extra : Str; Status : Status_Code; Name : Str;
+                                Content_Is : Str := ""; From, Left : Long := 0; Any_Content : Boolean := False) is
+                  Response : Http_Response;
+                  begin
+                     Load (Get_Text ("/" & Relative, Extra));
+                     Serve_File (Request, Response, ROOT, Relative);
+                     Checks.Check (Response.Status = Status
+                                     and then (Any_Content or else Sparrow.Content (Response.Content) = Content_Is)
+                                     and then Response.File_From = From and then Response.File_Left = Left
+                                     and then (Left = 0) = not Is_Open (Response.File),
+                                   "Serve_File: " & Name);
+                     if Tag = NULL_STR_UNBOUND then Tag := To_Str_Unbound (Header (Response, "ETag")); end if;
+                     Free (Response);
+                  end;
+            begin
+               Create_Path (ROOT & "/folder");
+               Write (ROOT & "/page.txt", "0123456789");
+               Write (ROOT & "/page.txt.gz", "GZ");
+               Write (ROOT & "/big.bin", (1..BIG => 'b'));
+               Serve ("page.txt", "", OK, "a small file, whole", Content_Is => "0123456789");
+               Serve ("page.txt", "If-None-Match: " & To_Str (Tag) & CRLF, NOT_MODIFIED, "unchanged");
+               Serve ("page.txt", "Range: bytes=2-5" & CRLF, PARTIAL_CONTENT, "a range", Content_Is => "2345");
+               Serve ("page.txt", "Range: bytes=50-" & CRLF, RANGE_NOT_SATISFIABLE, "a range past the end",
+                      Any_Content => True);
+               Serve ("page.txt", "Range: bytes=2-5" & CRLF & "If-Range: ""other""" & CRLF, OK,
+                      "a range of a changed file is the whole file", Content_Is => "0123456789");
+               Serve ("page.txt", "Accept-Encoding: gzip" & CRLF, OK, "the gzip twin", Content_Is => "GZ");
+               Serve ("big.bin", "", OK, "a large file, left to send", From => 0, Left => BIG);
+               Serve ("big.bin", "Range: bytes=10-1999999" & CRLF, PARTIAL_CONTENT, "a large range, left to send",
+                      From => 10, Left => BIG - 10);
+               Serve ("../serve/page.txt", "", NOT_FOUND, "a parent segment", Any_Content => True);
+               Serve ("missing.txt", "", NOT_FOUND, "a missing file", Any_Content => True);
+               Serve ("folder", "", MOVED_PERMANENTLY, "a folder without its slash");
+               declare
+                  Response : Http_Response;
+               begin
+                  Load (Get_Text ("/big.bin"));
+                  Serve_File (Request, Response, ROOT, "big.bin");
+                  Fail (Response, FORBIDDEN);
+                  Checks.Check (Response.File_Left = 0 and then not Is_Open (Response.File)
+                                  and then Response.Status = FORBIDDEN,
+                                "Serve_File, then Fail: the file is not sent");
+                  Fail_Json (Response, NOT_FOUND, "no ""such"" note");
+                  Checks.Check (Response.Status = NOT_FOUND and then Header (Response, "Content-Type") = APPLICATION_JSON
+                                  and then Sparrow.Content (Response.Content) = "{""error"":""no \""such\"" note""}",
+                                "Fail_Json: an error object, quoted");
+                  Free (Response);
+               end;
             end;
 
             -- CORS.

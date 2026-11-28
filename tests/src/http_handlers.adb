@@ -8,6 +8,14 @@ package body Http_Handlers is
          Sparrow.Http.Send (Response, OK, "hello");
       end;
 
+   procedure Shrinking_File (Request : Http_Request; Response : in out Http_Response) is
+      File : File_Handle;
+      begin
+         Serve_File (Request, Response, "obj", "curl-shrink");
+         File := Create_File ("obj/curl-shrink");
+         Close_File (File);
+      end;
+
    function Long_Text return Str is
       Result : Str (1..20_000);
       begin

@@ -1204,6 +1204,62 @@ package body Sparrow.Postgres is
          Must (This, "COMMIT", "migrations: commit");
       end;
 
+   ----------------
+   -- Per_Worker --
+   ----------------
+
+   package body Per_Worker is
+
+      Connections : array (Worker_Index) of aliased Sparrow.Postgres.Connection;
+
+      protected Gate is
+         entry     Seize;
+         procedure Release;
+      private
+         Busy : Boolean := False;
+      end;
+
+      protected body Gate is
+         entry     Seize when not Busy is begin Busy := True;  end;
+         procedure Release              is begin Busy := False; end;
+      end;
+
+      procedure Link (Worker : Worker_Index) is
+         begin
+            Connect (Connections (Worker), Url);
+            if Statements'Length > 0 then Prepare (Connections (Worker), Statements); end if;
+         end;
+
+      procedure Open (Worker : Worker_Index) is
+         begin
+            Link (Worker);
+            if Steps'Length > 0 then
+               Gate.Seize;
+               begin
+                  Apply_Migrations (Connections (Worker), Steps);
+               exception when others =>
+                  Gate.Release;
+                  raise;
+               end;
+               Gate.Release;
+            end if;
+         end;
+
+      procedure Close (Worker : Worker_Index) is begin Disconnect (Connections (Worker)); end;
+
+      function Connection (Worker : Worker_Index) return Reference is
+         begin
+            if not Is_Connected (Connections (Worker)) then
+               Disconnect (Connections (Worker));
+               Link (Worker);
+            end if;
+            return (Element => Connections (Worker)'Access);
+         end;
+
+      function Is_Ready (Worker : Worker_Index) return Boolean is (Is_Connected (Connections (Worker)));
+
+   end;
+
 begin
    if PQlibVersion < MINIMUM_LIBPQ then
       Sparrow.Write_Error ("sparrow: Sparrow needs libpq 16 or later, and this program loaded libpq " & Version_Image (PQlibVersion)

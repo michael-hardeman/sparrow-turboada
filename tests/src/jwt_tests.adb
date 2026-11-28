@@ -51,6 +51,54 @@ procedure Jwt_Tests is
 
       Verify (SECRET, Sign (SECRET, "{""exp"":2000,""nbf"":1500}"), 1000, Claims, Valid);
       Check (not Valid, "not yet valid");
+
+      declare
+         -- At Now = 1000 a token is valid while Now < exp and once Now >= nbf (RFC 7519 4.1.4, 4.1.5).
+         procedure Expect (Text : Str_UTF8; Wanted : Boolean) is
+            begin
+               Verify (SECRET, Sign (SECRET, Text), 1000, Claims, Valid);
+               Check (Valid = Wanted, "time claims " & Str (Text));
+            end;
+      begin
+         Expect ("{""exp"":1000}",                       False);
+         Expect ("{""exp"":1000.5}",                     True);
+         Expect ("{""exp"":1e3}",                        False);
+         Expect ("{""exp"":1.0005E+3}",                  True);
+         Expect ("{""exp"":10005e-1}",                   True);
+         Expect ("{""exp"":999.99999999999999999999}",   False);
+         Expect ("{""exp"":1000.00000000000000000001}",  True);
+         Expect ("{""exp"":-0.5}",                       False);
+         Expect ("{""exp"":1e400}",                      True);
+         Expect ("{""exp"":-1e400}",                     False);
+         Expect ("{""exp"":""2000""}",                   False);
+         Expect ("{""exp"":2000,""nbf"":1000.5}",        False);
+         Expect ("{""exp"":2000,""nbf"":999.5}",         True);
+         Expect ("{""exp"":2000,""nbf"":1000}",          True);
+         Expect ("{""exp"":2000,""nbf"":-0.5}",          True);
+         Expect ("{""exp"":2000,""nbf"":""0""}",         False);
+      end;
+
+      declare
+         -- Audience "notes" and Issuer "https://id.example" asked for.
+         procedure Expect (Text : Str_UTF8; Wanted : Boolean; Name : Str) is
+            begin
+               Verify (SECRET, Sign (SECRET, Text), 1000, Claims, Valid, Audience => "notes", Issuer => "https://id.example");
+               Check (Valid = Wanted, "aud and iss: " & Name);
+            end;
+         ISS : constant Str_UTF8 := ",""iss"":""https://id.example""";
+      begin
+         Expect ("{""exp"":2000,""aud"":""notes""" & ISS & "}",              True,  "both match");
+         Expect ("{""exp"":2000,""aud"":[""mail"",""notes""]" & ISS & "}",   True,  "notes among several audiences");
+         Expect ("{""exp"":2000,""aud"":""billing""" & ISS & "}",            False, "another audience");
+         Expect ("{""exp"":2000,""aud"":[""mail""]" & ISS & "}",             False, "notes not among them");
+         Expect ("{""exp"":2000,""aud"":[]" & ISS & "}",                     False, "no audience at all");
+         Expect ("{""exp"":2000" & ISS & "}",                                False, "aud missing");
+         Expect ("{""exp"":2000,""aud"":7" & ISS & "}",                      False, "aud a number");
+         Expect ("{""exp"":2000,""aud"":""notes"",""iss"":""https://evil""}", False, "another issuer");
+         Expect ("{""exp"":2000,""aud"":""notes""}",                          False, "iss missing");
+         Verify (SECRET, Sign (SECRET, "{""exp"":2000}"), 1000, Claims, Valid);
+         Check (Valid, "aud and iss: not checked when not asked for");
+      end;
       Verify (SECRET, "", 1000, Claims, Valid);
       Check (not Valid, "empty token");
       Verify (SECRET, "a.b", 1000, Claims, Valid);

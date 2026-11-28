@@ -164,7 +164,12 @@ package Sparrow.Http is
          Mode      : Response_Mode := Whole;
          Heartbeat : Boolean       := False;
          Endpoint  : Natural       := 0;
+         File      : File_Handle   := NO_FILE;
+         File_From : Long          := 0;
+         File_Left : Long          := 0;
       end record;
+
+   -- Content is sent first, then File_Left bytes of File from File_From, read as the client takes them.
 
    function Valid (This : Http_Response) return Boolean is (Valid (This.Headers) and then Valid (This.Content));
 
@@ -196,6 +201,7 @@ package Sparrow.Http is
    procedure Begin_Content (This : in out Http_Response; Status : Status_Code; Media_Type : Str);
    procedure Begin_Stream  (This : in out Http_Response; Media_Type : Str; Status : Status_Code := OK);
    procedure Fail          (This : in out Http_Response; Status : Status_Code);
+   procedure Fail_Json     (This : in out Http_Response; Status : Status_Code; Message : Str_UTF8);   -- {"error":Message}
    procedure Redirect      (This : in out Http_Response; Location : Str; Status : Status_Code := SEE_OTHER);
    procedure Clear         (This : in out Http_Response);
    procedure Free          (This : in out Http_Response);
@@ -358,8 +364,6 @@ package Sparrow.Http is
    ----------------
    -- Serve_File --
    ----------------
-
-   MAX_FILE_SIZE : constant := 64 * 1024 * 1024;
 
    procedure Serve_File (Request  : Http_Request;
                          Response : in out Http_Response;
@@ -754,7 +758,7 @@ package Sparrow.Http is
                    Headers    : Str      := "";
                    Using      : Client_Settings := DEFAULT_CLIENT_SETTINGS);
 
-   function Url_Encode (Text : Str)         return Str;
+   function Url_Encode (Text : Str)         return Str is (Percent_Encode (Text));
    function Form_Pair  (Name, Value : Str) return Str is (Url_Encode (Name) & "=" & Url_Encode (Value));
 
 private
@@ -941,7 +945,7 @@ private
          Issued   : Long                  := 0;
          Changed  : Boolean               := True;
          Id       : Session_Id            := (others => ' ');
-         Has_Id   : Boolean               := False;
+         Stored   : Boolean               := False;
          Old_Id   : Session_Id            := (others => ' ');
          Drop_Old : Boolean               := False;
       end record;
@@ -1506,6 +1510,8 @@ private
                               Finished       : Boolean;
                               Output         : in out Buffer);
       procedure Push         (This : in out Session; Place : Lane; Data : Str);
+      function  Takes_Push   (This : Session; Place : Lane) return Boolean;
+      function  Unsent       (This : Session; Place : Lane) return Natural;
       procedure Finish       (This : in out Session; Place : Lane);
       procedure Fill         (This : in out Session; Output : in out Buffer; Limit : Natural);
       function  Pending_Data (This : Session) return Natural;

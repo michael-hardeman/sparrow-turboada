@@ -6,8 +6,6 @@ package body Sparrow.Crypto is
 
    use Interfaces.C;
 
-   use Interfaces.C;
-
    HEX_DIGITS : constant Str (1..16) := "0123456789abcdef";
 
    function CRYPTO_memcmp       (Left, Right : System.Address; Length : size_t) return int
@@ -636,9 +634,6 @@ package body Sparrow.Crypto is
          Next  : Integer := 0;
          Valid : Boolean := False;
       end record;
-
-   function Starts_With (Text, Prefix : Str) return Boolean
-      is (Text'Length > Prefix'Length and then Text (Text'First..Text'First + Prefix'Length - 1) = Prefix);
 
    function Digit_End (Stored : Str; From : Integer) return Integer
       is (if From <= Stored'Last and then Stored (From) in '0'..'9' then Digit_End (Stored, From + 1) else From);

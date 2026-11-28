@@ -376,6 +376,23 @@ package body Sparrow is
    -- Percent_Encoding --
    ----------------------
 
+   function Percent_Encode (Text : Str; Keep_Slash : Boolean := False) return Str is
+      HEX    : constant Str := "0123456789ABCDEF";
+      Result : Str (1..Text'Length * 3);
+      Last   : Natural := 0;
+      begin
+         for Symbol of Text loop
+            if Symbol in 'A'..'Z' | 'a'..'z' | '0'..'9' | '-' | '.' | '_' | '~' or else (Keep_Slash and then Symbol = '/') then
+               Last          := Last + 1;
+               Result (Last) := Symbol;
+            else
+               Result (Last + 1..Last + 3) := ('%', HEX (Char'Pos (Symbol) / 16 + 1), HEX (Char'Pos (Symbol) mod 16 + 1));
+               Last                        := Last + 3;
+            end if;
+         end loop;
+         return Result (1..Last);
+      end;
+
    procedure Percent_Decode (Source        : Str;
                              Into          : in out Str;
                              Last          : in out Natural;
@@ -907,6 +924,18 @@ package body Sparrow is
             FILE : constant Integer := IO.Open_File (Path, Create => True);
           begin
             (if FILE < 0 then raise Use_Error else (Descriptor => FILE)));
+
+   function Open_File (Path : Str) return File_Handle
+      is (declare
+            FILE : constant Integer := IO.Open_File (Path, Create => False);
+          begin
+            (if FILE < 0 then raise Use_Error else (Descriptor => FILE)));
+
+   function Read_Part (Handle : File_Handle; Offset : Long; Into : System.Address; Count : Natural) return Natural
+      is (declare
+            GOT : constant Integer := IO.Read_File_At (Handle.Descriptor, Offset, Into, Count);
+          begin
+            (if GOT < 0 then raise Use_Error else GOT));
 
    function Is_Open (Handle : File_Handle) return Boolean is (Handle.Descriptor >= 0);
 

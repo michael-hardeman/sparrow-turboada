@@ -103,7 +103,8 @@ package Sparrow.Sqlite is
    type Migration_Step is private;
    type Step_List      is array (Positive range <>) of Migration_Step;
 
-   NO_STEPS : constant Step_List;
+   -- TODO: BUG-47 a deferred constant as a generic formal's default reads its address as its value; completed here.
+   NO_STEPS : constant Step_List (1..0) := (others => <>);
 
    function  Step             (Version : Positive; Sql : Str) return Migration_Step;
    function  Schema_Version   (This : in out Database) return Natural;
@@ -162,6 +163,5 @@ private
          Sql     : Migration_Text;
       end record;
 
-   NO_STEPS : constant Step_List (1..0) := (others => <>);
 
 end;

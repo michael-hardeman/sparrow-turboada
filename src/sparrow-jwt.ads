@@ -8,7 +8,8 @@ package Sparrow.Jwt is
    -- Shared Secrets --
    --------------------
 
-   -- HS256 tokens.
+   -- HS256 tokens. Verify checks the signature, exp and nbf, and, when they are given, that the token names Audience
+   -- in its aud (a string, or an array of them) and Issuer as its iss.
 
    MAX_TOKEN_LENGTH : constant := 4096;
 
@@ -24,7 +25,9 @@ package Sparrow.Jwt is
                      Now            : Unix_Seconds;
                      Claims         : in out Json.Document;
                      Valid          : in out Boolean;
-                     Require_Expiry : Boolean := True);
+                     Require_Expiry : Boolean := True;
+                     Audience       : Str     := "";
+                     Issuer         : Str     := "");
 
    --------------
    -- Key Sets --
@@ -51,7 +54,9 @@ package Sparrow.Jwt is
                      Now            : Unix_Seconds;
                      Claims         : in out Json.Document;
                      Valid          : in out Boolean;
-                     Require_Expiry : Boolean := True);
+                     Require_Expiry : Boolean := True;
+                     Audience       : Str     := "";
+                     Issuer         : Str     := "");
 
 private
 
@@ -72,7 +77,9 @@ private
                            Now            : Unix_Seconds;
                            Claims         : in out Json.Document;
                            Valid          : in out Boolean;
-                           Require_Expiry : Boolean);
+                           Require_Expiry : Boolean;
+                           Audience       : Str;
+                           Issuer         : Str);
 
    type Entry_Of_Set is record
          Key_Id    : Str_Unbound;

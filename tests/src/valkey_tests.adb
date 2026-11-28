@@ -7,8 +7,7 @@ with Sparrow.Http.Test_Requests;
 with Sparrow.Valkey; use Sparrow.Valkey;
 with Sparrow.Valkey.Protocol_Checks;
 
--- The protocol on its own, then against the server valkey_server.sh starts (skipped when nothing listens on
--- localhost:16379).
+-- The protocol on its own, then against the server valkey_server.sh starts on localhost:16379.
 procedure Valkey_Tests is
 
    CRLF : constant Str := (CR, LF);
@@ -73,8 +72,8 @@ procedure Valkey_Tests is
             Connect (Link, Server_At (PLAIN, Timeout => 2_000));
          exception
             when Problem : Connection_Error =>
-               Text_IO.Put_Line (To_String ("valkey: skipped, no test server (run tests/valkey_server.sh): "
-                      & To_Str (Ada.Exceptions.Exception_Message (Problem))));
+               Check (False, "the test server on localhost:16379 (start it with tests/servers.sh): "
+                      & To_Str (Ada.Exceptions.Exception_Message (Problem)));
                Finish ("valkey");
                return;
          end;

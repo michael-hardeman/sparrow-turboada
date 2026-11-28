@@ -11,7 +11,6 @@ package body Sparrow.S3 is
 
       use Sparrow.Crypto;
 
-      HEX_DIGITS  : constant Str := "0123456789ABCDEF";
       ALGORITHM   : constant Str := "AWS4-HMAC-SHA256";
       TERMINATION : constant Str := "aws4_request";
       DAY_LENGTH  : constant     := 8;
@@ -19,21 +18,6 @@ package body Sparrow.S3 is
       type Text_Array is array (Positive range <>) of Str_Unbound;
 
       procedure Sort is new Ada.Containers.Generic_Array_Sort (Positive, Str_Unbound, Text_Array);
-
-      function Uri_Encode (Text : Str; Keep_Slash : Boolean := False) return Str is
-         Result : Str_Unbound;
-         begin
-            for Item of Text loop
-               if Item in 'A'..'Z' | 'a'..'z' | '0'..'9' | '-' | '.' | '_' | '~'
-                  or else (Keep_Slash and then Item = '/')
-               then
-                  Append (Result, Item);
-               else
-                  Append (Result, Str'('%', HEX_DIGITS (Char'Pos (Item) / 16 + 1), HEX_DIGITS (Char'Pos (Item) mod 16 + 1)));
-               end if;
-            end loop;
-            return To_Str (Result);
-         end;
 
       function Amz_Date (Time : Sparrow.Unix_Seconds) return Str
          is (declare
@@ -163,9 +147,6 @@ package body Sparrow.S3 is
          Read_Clock (Result);
          return Result;
       end;
-
-   function Ends_With (Text, Suffix : Str) return Boolean
-      is (Text'Length >= Suffix'Length and then Text (Text'Last - Suffix'Length + 1..Text'Last) = Suffix);
 
    function Unless_Empty (Text, Prefix : Str; Suffix : Str := "") return Str
       is (if Text = "" then "" else Prefix & Text & Suffix);

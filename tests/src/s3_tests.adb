@@ -7,8 +7,7 @@ with Checks;     use Checks;
 with Sparrow.S3; use Sparrow.S3;
 with Sparrow.S3.Signature_Checks;
 
--- Signature V4 against AWS's own examples, then against the MinIO that s3_server.sh starts (skipped when
--- nothing listens on localhost:19000).
+-- Signature V4 against AWS's own examples, then against the store s3_server.sh starts on localhost:19000.
 procedure S3_Tests is
 
    STORE : constant Bucket :=
@@ -40,8 +39,8 @@ procedure S3_Tests is
             Put (STORE, "hello.txt", "hello", Media_Type => "text/plain");
          exception
             when Problem : Sparrow.Http.Request_Error =>
-               Text_IO.Put_Line (To_String ("s3: skipped, no test server (run tests/s3_server.sh): "
-                              & To_Str (Ada.Exceptions.Exception_Message (Problem))));
+               Check (False, "the test server on localhost:19000 (start it with tests/servers.sh): "
+                              & To_Str (Ada.Exceptions.Exception_Message (Problem)));
                Finish ("s3");
                return;
          end;

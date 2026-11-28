@@ -124,9 +124,6 @@ package body Sparrow.Valkey is
    -- Server --
    ------------
 
-   function Starts (Url, Prefix : Str) return Boolean
-      is (Url'Length >= Prefix'Length and then Url (Url'First..Url'First + Prefix'Length - 1) = Prefix);
-
    function Decoded (Text : Str) return Str is
       Into  : Str (1..Text'Length);
       Last  : Natural;
@@ -194,10 +191,10 @@ package body Sparrow.Valkey is
       First  : Positive;
       Last   : Natural := Url'Last;
       begin
-         if Starts (Url, "valkey://") or else Starts (Url, "redis://") then
-            First := Url'First + (if Starts (Url, "valkey://") then 9 else 8);
-         elsif Starts (Url, "valkeys://") or else Starts (Url, "rediss://") then
-            First          := Url'First + (if Starts (Url, "valkeys://") then 10 else 9);
+         if Starts_With (Url, "valkey://") or else Starts_With (Url, "redis://") then
+            First := Url'First + (if Starts_With (Url, "valkey://") then 9 else 8);
+         elsif Starts_With (Url, "valkeys://") or else Starts_With (Url, "rediss://") then
+            First          := Url'First + (if Starts_With (Url, "valkeys://") then 10 else 9);
             Result.Use_Tls := True;
          else
             raise Constraint_Error with "a server URL starts with valkey:// or valkeys://";

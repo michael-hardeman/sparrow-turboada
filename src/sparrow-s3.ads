@@ -47,7 +47,7 @@ private
    -- AWS Signature Version 4.
    package Signatures is
 
-      function Uri_Encode     (Text : Str; Keep_Slash : Boolean := False) return Str;
+      function Uri_Encode     (Text : Str; Keep_Slash : Boolean := False) return Str is (Percent_Encode (Text, Keep_Slash));
       function Amz_Date       (Time : Sparrow.Unix_Seconds)                 return Str;
       function Payload_Hash   (Content : Str)                             return Str;
       function Signed_Headers (Headers : Str)                             return Str;

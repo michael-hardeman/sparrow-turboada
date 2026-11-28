@@ -9,6 +9,7 @@ open ones stay here: 8, 34 and 46, each with a `NOTES.md` (the RM rules, how Tur
 conflicts with TurboAda's own tests, the ways forward), a candidate `fix.patch` against today's turboada.c, and
 `tests/` in TurboAda's repro format. `c-variadic-convention/` is not a bug but a proposal: GNAT's `C_Variadic_N`
 convention, and refusing unknown convention names, with patches and notes.
+`47-deferred-constant-as-generic-default/` is open too, so far only its repro.
 
 The last column of each table says what Sparrow does now: the original code restored once the compiler was
 fixed, or the workaround kept where it reads better.
@@ -85,6 +86,7 @@ Build `fixed/14-*` with `ta -P main.gpr` and `fixed/15-*` with `ta -P lib.gpr` i
 | 44 | A protected type with entries, allocated in another unit of a project build, left that unit referring to an undeclared entry table: "use of undefined value '@__prot.q__box.entries'". Build with `ta -P t.gpr`. | `New_Mailboxes` and `New_Pipe` allocated in their own unit. | `new Mailbox_Array (...)`, `new Body_Pipe` at the call sites. |
 | 45 | An array of tasks with dynamic bounds created and activated none of its tasks; the first entry call hung. | The server's worker and reactor tasks were each allocated. | `array (1..Settings.Workers) of Worker`. |
 | 46 | `procedure Add is new P.Add (R);` is refused: "'Add' is hidden within its own declaration". `P.Add` names P's generic child by selection, a different entity. Open. | Probing the templates workaround. | Not used by Sparrow. |
+| 47 | A deferred constant of an unconstrained array type, used as a generic formal object's default, is read as its value where its address is: the instance gets invalid IR, "global variable reference must have pointer type". Passing the constant as the actual works. Open. | Adding `Postgres.Per_Worker`, whose `Steps` defaults to `NO_STEPS`. | `NO_STEPS` is completed in the visible part of sparrow-postgres.ads and sparrow-sqlite.ads (`TODO: BUG-47`). |
 
 ## Worked around while porting, without a numbered repro
 
