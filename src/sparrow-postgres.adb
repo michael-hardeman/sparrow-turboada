@@ -29,12 +29,11 @@ package body Sparrow.Postgres is
       function Short (Data : Str; Position : Positive) return Natural
          is (Natural (Byte (Data, Position)) * 256 + Natural (Byte (Data, Position + 1)));
 
-      -- TODO: BUG-36: the conditional is qualified; unqualified, its 2 ** 32 is cut to 32 bits.
       function Signed_Word (Data : Str; Position : Positive) return Long
          is (declare
                VALUE : constant Unsigned_32 := Word (Data, Position);
              begin
-               Long (VALUE) - Long'(if VALUE >= 2 ** 31 then 2 ** 32 else 0));
+               Long (VALUE) - (if VALUE >= 2 ** 31 then 2 ** 32 else 0));
 
       procedure Next_Column (Data     : Str;
                              Last     : Natural;
@@ -182,7 +181,6 @@ package body Sparrow.Postgres is
    -- Libpq --
    -----------
 
-   -- TODO: BUG-1: query text and names are addresses; a C import of an unconstrained array also passes its bounds.
    function PQlibVersion        return int
       with Import, Convention => C, External_Name => "PQlibVersion";
    function PQconnectdbParams   (Keywords, Values : System.Address; Expand_Dbname : int)                return Handle
@@ -191,10 +189,9 @@ package body Sparrow.Postgres is
       with Import, Convention => C, External_Name => "PQstatus";
    function PQerrorMessage      (Connection : Handle)                                                   return System.Address
       with Import, Convention => C, External_Name => "PQerrorMessage";
-   function PQprepare           (Connection : Handle; Name, Query : System.Address; Count : int; Types : System.Address)
-                                return Handle
+   function PQprepare           (Connection : Handle; Name, Query : Str; Count : int; Types : System.Address) return Handle
       with Import, Convention => C, External_Name => "PQprepare";
-   function PQexec              (Connection : Handle; Query : System.Address)                           return Handle
+   function PQexec              (Connection : Handle; Query : Str)                                      return Handle
       with Import, Convention => C, External_Name => "PQexec";
    function PQenterPipelineMode (Connection : Handle)                                                   return int
       with Import, Convention => C, External_Name => "PQenterPipelineMode";
@@ -222,7 +219,7 @@ package body Sparrow.Postgres is
       with Import, Convention => C, External_Name => "PQnfields";
    function PQfname             (Result : Handle; Column : int)                                         return System.Address
       with Import, Convention => C, External_Name => "PQfname";
-   function PQdescribePrepared  (Connection : Handle; Name : System.Address)                            return Handle
+   function PQdescribePrepared  (Connection : Handle; Name : Str)                                       return Handle
       with Import, Convention => C, External_Name => "PQdescribePrepared";
    function PQnparams           (Result : Handle)                                                       return int
       with Import, Convention => C, External_Name => "PQnparams";
@@ -404,8 +401,8 @@ package body Sparrow.Postgres is
          if not Outcome.Succeeded then Fail (This, "prepare " & Name & ": " & Last_Failure (This)); end if;
       end;
 
-   procedure Learn_Types (This : in out Connection; Name : Str; C_Name : System.Address) is
-      ANSWER : constant Handle := PQdescribePrepared (This.Handle, C_Name);
+   procedure Learn_Types (This : in out Connection; Name : Str) is
+      ANSWER : constant Handle := PQdescribePrepared (This.Handle, Name & NUL);
       Count  : Natural;
       begin
          if ANSWER = System.Null_Address then Fail_From_Library (This, "describe " & Name); end if;
@@ -423,8 +420,6 @@ package body Sparrow.Postgres is
       end;
 
    procedure Prepare (This : in out Connection; Query : Statement) is
-      NAME  : aliased constant Str := Query.Name & NUL;
-      TEXT  : aliased constant Str := Query.Text & NUL;
       Types : aliased Oid_Array (1..Natural'Max (1, Query.Parameter_Count)) := (others => 0);
       begin
          Require_Connection (This);
@@ -433,9 +428,9 @@ package body Sparrow.Postgres is
          end if;
          for I in 1..Query.Parameter_Count loop Types (I) := unsigned (Query.Parameter_Types (I)); end loop;
          Check_Prepared (This,
-                         PQprepare (This.Handle, NAME'Address, TEXT'Address, int (Query.Parameter_Count), Types'Address),
+                         PQprepare (This.Handle, Query.Name & NUL, Query.Text & NUL, int (Query.Parameter_Count), Types'Address),
                          Query.Name);
-         if Query.Parameter_Count = 0 then Learn_Types (This, Query.Name, NAME'Address); end if;
+         if Query.Parameter_Count = 0 then Learn_Types (This, Query.Name); end if;
       end;
 
    procedure Prepare (This : in out Connection; Queries : Statement_List) is
@@ -476,13 +471,12 @@ package body Sparrow.Postgres is
    procedure Take_Rows (This : in out Connection; Source : Handle; Result : in out Statement_Result);
 
    procedure Run_Script (This : in out Connection; Sql : Str; Result : in out Statement_Result) is
-      TEXT   : aliased constant Str := Sql & NUL;
       Answer : Handle;
       begin
          Result := (others => <>);
          Require_Connection (This);
          if Has_Nul (Sql) then Fail (This, "the script holds a NUL"); end if;
-         Answer := PQexec (This.Handle, TEXT'Address);
+         Answer := PQexec (This.Handle, Sql & NUL);
          if Answer = System.Null_Address then Fail_From_Library (This, "run script"); end if;
          Clear (This.Incoming);
          This.Field_Count := 0;
@@ -1188,7 +1182,7 @@ package body Sparrow.Postgres is
 
    function Schema_Version (This : in out Connection) return Natural
       is (Scalar (This, "SELECT coalesce((SELECT max(version) FROM schema_migrations), 0)::text"
-                        & Str'(" WHERE to_regclass('schema_migrations') IS NOT NULL")));
+                        & " WHERE to_regclass('schema_migrations') IS NOT NULL"));
 
    procedure Apply_Migrations (This : in out Connection; Steps : Step_List) is
       Current : Natural;

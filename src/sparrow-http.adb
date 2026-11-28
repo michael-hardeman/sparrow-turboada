@@ -2271,11 +2271,10 @@ package body Sparrow.Http is
 
    function Read_Memory (Context : System.Address; Id : Str) return Str is (To_Guard (Context).Read (Id, Clock));
 
-   -- TODO: BUG-4: Slid rebases User and Data; the Saved aggregate does not slide them.
    procedure Write_Memory (Context : System.Address; Id, User, Data : Str; Expires : Long) is
       begin
          To_Guard (Context).Write (Id, (User_Length => User'Length, Data_Length => Data'Length,
-                                        User        => Slid (User),  Data        => Slid (Data),
+                                        User        => User,         Data        => Data,
                                         Expires     => Expires), Clock);
       end;
 
@@ -2591,22 +2590,21 @@ package body Sparrow.Http is
    -- Parts --
    -----------
 
-   -- TODO: BUG-4: Slid rebases each array component of Part_Of and Completed; the aggregate does not slide them.
    function Part_Of (Head : Str; Content : Str := ""; Path : Str := ""; Size : Long := 0) return Part
       is (declare
             FOUND     : constant Scanning.Part_Head := Scanning.Read_Head (Head);
-            NAME      : constant Str                := Slid (Text_At (Head, FOUND.Name));
-            FILE_NAME : constant Str                := Slid (Text_At (Head, FOUND.File_Name));
-            KIND      : constant Str                := Slid (Text_At (Head, FOUND.Kind));
+            NAME      : constant Str                := Text_At (Head, FOUND.Name);
+            FILE_NAME : constant Str                := Text_At (Head, FOUND.File_Name);
+            KIND      : constant Str                := Text_At (Head, FOUND.Kind);
           begin
             (Name_Length => NAME'Length, File_Length => FILE_NAME'Length, Type_Length => KIND'Length,
              Content_Length => Content'Length, Path_Length => Path'Length, Name => NAME, File_Name => FILE_NAME,
-             Content_Type => KIND, Content => Slid (Content), Path => Slid (Path), Size => Size));
+             Content_Type => KIND, Content => Content, Path => Path, Size => Size));
 
    function Completed (Item : Part; Content : Str := ""; Path : Str := ""; Size : Long := 0) return Part
       is (Name_Length => Item.Name_Length, File_Length => Item.File_Length, Type_Length => Item.Type_Length,
           Content_Length => Content'Length, Path_Length => Path'Length, Name => Item.Name, File_Name => Item.File_Name,
-          Content_Type => Item.Content_Type, Content => Slid (Content), Path => Slid (Path), Size => Size);
+          Content_Type => Item.Content_Type, Content => Content, Path => Path, Size => Size);
 
    procedure Parse (Request : Http.Http_Request; Into : in out Form; Valid : in out Boolean) is
       BOUNDARY : constant Str := Boundary_Of (Http.Header (Request, "Content-Type"));
@@ -4988,8 +4986,6 @@ package body Sparrow.Http is
 
       end;
 
-      function New_Mailboxes (Count : Reactor_Index) return Mailbox_Array_Access is (new Mailbox_Array (1..Count));
-
       procedure Post (Item : in out Job_Access) is
          BOXES  : constant Mailbox_Array_Access := Mailboxes;
          ALARMS : constant Waker_Array_Access   := Wakers;
@@ -5122,8 +5118,6 @@ package body Sparrow.Http is
             end;
 
       end;
-
-      function New_Pipe return Pipe_Access is (new Body_Pipe);
 
    end;
 
@@ -6919,7 +6913,7 @@ package body Sparrow.Http is
          Lane_Pipes : Lane_Record renames Lanes (Owner.Id) (Slot).all;
          begin
             if Lane_Pipes.Pipes (Place) = null then
-               Lane_Pipes.Pipes (Place) := New_Pipe;
+               Lane_Pipes.Pipes (Place) := new Body_Pipe;
             end if;
             return Lane_Pipes.Pipes (Place);
          end;
@@ -7417,7 +7411,7 @@ package body Sparrow.Http is
                Pipes (Owner.Id) := new Pipe_Array'(Owner.Slots'Range => null);
             end if;
             if Pipes (Owner.Id) (Slot) = null then
-               Pipes (Owner.Id) (Slot) := New_Pipe;
+               Pipes (Owner.Id) (Slot) := new Body_Pipe;
             end if;
             Pipes (Owner.Id) (Slot).Open (Owner.Slots (Slot).Generation);
          end;
@@ -8075,7 +8069,7 @@ package body Sparrow.Http is
                               End_Stream (Owner, Slot);
                            elsif This.Heartbeat and then Owner.Now - This.Last_Output > Active_Settings.Idle_Timeout / 2
                            then
-                              Append_Chunk (This.Output, Str'(":") & LF & LF);
+                              Append_Chunk (This.Output, ":" & LF & LF);
                               This.Last_Output := Owner.Now;
                               Flush_Output (Owner, Slot);
                            end if;
@@ -8098,7 +8092,7 @@ package body Sparrow.Http is
                                     elsif Lane.Streaming and then Lane.Heartbeat
                                        and then Owner.Now - Lane.Last_Output > Active_Settings.Idle_Timeout / 2
                                     then
-                                       Http_2.Push (Link.Session, Place, Str'(":") & LF & LF);
+                                       Http_2.Push (Link.Session, Place, ":" & LF & LF);
                                        Lane.Last_Output := Owner.Now;
                                     end if;
                                  end;
@@ -8364,7 +8358,7 @@ package body Sparrow.Http is
             end loop;
 
             Wakers    := new Waker_Array (1..REACTOR_TOTAL);
-            Mailboxes := New_Mailboxes (REACTOR_TOTAL);
+            Mailboxes := new Mailbox_Array (1..REACTOR_TOTAL);
             Live      := new Live_Table (1..REACTOR_TOTAL);
             Pipes     := new Pipe_Table'(1..Reactor_Total => null);
             Lanes     := new Lane_Table'(1..Reactor_Total => null);
@@ -8387,12 +8381,9 @@ package body Sparrow.Http is
 
             Startup.Reset (Natural (Settings.Workers));
             declare
-               -- TODO: TurboAda: an array of tasks with dynamic bounds never activates, so each task is allocated.
-               type Worker_Access is access Worker;
-               Worker_Tasks : array (1..Settings.Workers) of Worker_Access;
+               Worker_Tasks : array (1..Settings.Workers) of Worker;
             begin
                for Id in Worker_Tasks'Range loop
-                  Worker_Tasks (Id) := new Worker;
                   Worker_Tasks (Id).Start (Id);
                end loop;
                Startup.Wait (All_Started);
@@ -8408,12 +8399,9 @@ package body Sparrow.Http is
                                          Long (REACTOR_TOTAL) * Long (Settings.Max_Connections) * SLOT_TABLE_BYTES / 1024)
                              & Telemetry.Field ("bytes_per_connection", Long (Connection'Size / 8)));
                   declare
-                     -- TODO: TurboAda: an array of tasks with dynamic bounds never activates, so each task is allocated.
-                     type Reactor_Access is access Reactor;
-                     Reactor_Tasks : array (1..REACTOR_TOTAL) of Reactor_Access;
+                     Reactor_Tasks : array (1..REACTOR_TOTAL) of Reactor;
                   begin
                      for Id in Reactor_Tasks'Range loop
-                        Reactor_Tasks (Id) := new Reactor;
                         Reactor_Tasks (Id).Start (Id);
                      end loop;
                   end;
@@ -9331,9 +9319,9 @@ package body Sparrow.Http is
          OWN_LINES    : constant Str := (if Where.Origin = FIRST_WHERE.Origin then LINES else "");
          begin
             return VERB_TEXT & " " & To_Str (Where.Target) & " HTTP/1.1" & CR & LF
-               & Str'("Host: ") & To_Str (Where.Header) & CR & LF
-               & (if Has_Header (OWN_LINES, "user-agent") then "" else Str'("User-Agent: Sparrow") & CR & LF)
-               & (if Has_Header (OWN_LINES, "accept") then "" else Str'("Accept: */*") & CR & LF)
+               & "Host: " & To_Str (Where.Header) & CR & LF
+               & (if Has_Header (OWN_LINES, "user-agent") then "" else "User-Agent: Sparrow" & CR & LF)
+               & (if Has_Header (OWN_LINES, "accept") then "" else "Accept: */*" & CR & LF)
                & (if CONTENT_TEXT'Length > 0 then "Content-Type: " & Media_Type & CR & LF else "")
                & (if CONTENT_TEXT'Length > 0 or else VERB_TEXT in "POST" | "PUT" | "PATCH"
                   then "Content-Length: " & Image (Long (CONTENT_TEXT'Length)) & CR & LF
@@ -9680,8 +9668,7 @@ package body Sparrow.Http is
          begin
             Write_Request (Text, Items);
             begin
-               -- TODO: BUG-26: through the prefix, Post is taken for the Method literal.
-               Post (To_Str (Url), Content (Text), Answer, Headers => To_Str (Header_Lines));
+               Http.Post (To_Str (Url), Content (Text), Answer, Headers => To_Str (Header_Lines));
                if Http.Status (Answer) not in 200..299 then
                   Problem := To_Str_Unbound ("the collector answered " & Image (Http.Status (Answer)));
                end if;

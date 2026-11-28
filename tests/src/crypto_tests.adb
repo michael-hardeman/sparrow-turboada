@@ -33,13 +33,13 @@ procedure Crypto_Tests is
          Equal (To_Hex (Hash (Sha384, "abc")),
             "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7", "sha384");
          Equal (To_Hex (Hash (Sha512, "abc")),
-            Str'("ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a")
+            "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
             & "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f", "sha512");
          Equal (To_Hex (Hash (Sha1, "abc")), "a9993e364706816aba3e25717850c26c9cd0d89d", "SHA-1 (legacy, for WebSockets)");
          Equal (To_Hex (Hash (Sha3_256, "abc")), "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532",
             "sha3-256");
          Equal (To_Hex (Hash (Blake2b_512, "abc")),
-            Str'("ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d1")
+            "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d1"
             & "7d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923", "blake2b-512");
 
          -- RFC 4231 cases 1, 2 and 6 (a key longer than the block)
@@ -48,7 +48,7 @@ procedure Crypto_Tests is
          Equal (To_Hex (Hmac (Sha256, "Jefe", "what do ya want for nothing?")),
             "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", "hmac-sha256 2");
          Equal (To_Hex (Hmac (Sha512, "Jefe", "what do ya want for nothing?")),
-            Str'("164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea250554")
+            "164b7a7bfcf819e2e395fbe73b56e0a387bd64222e831fd610270cd7ea250554"
             & "9758bf75c05a994a6d034f65f8f0e6fdcaeab1a34d4a6b4b636e070a38bce737", "hmac-sha512 2");
          Equal (To_Hex (Hmac (Sha256, (1..131 => Char'Val (16#AA#)),
                        "Test Using Larger Than Block-Size Key - Hash Key First")),
@@ -74,7 +74,7 @@ procedure Crypto_Tests is
          Equal (To_Hex (Hkdf (Sha256, (1..22 => Char'Val (16#0B#)), Run (0, 12), Run (16#F0#, 16#F9#), 42)),
             "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865", "hkdf");
          Equal (To_Hex (Scrypt ("password", "NaCl", 64, Cost => 10, Block_Size => 8, Parallelism => 16)),
-            Str'("fdbabe1c9d3472007856e7190d01e9fe7c6ad7cbc8237830e77376634b373162")
+            "fdbabe1c9d3472007856e7190d01e9fe7c6ad7cbc8237830e77376634b373162"
             & "2eaf30d92e22a3886ff109279d9830dac727afb94a83ee6d8360cbdfa2cc0640", "scrypt");
 
          -- stored passwords: scrypt everywhere, Argon2id where OpenSSL has it (3.2 or later)
@@ -100,7 +100,7 @@ procedure Crypto_Tests is
             Check (not Verify_Password ("x", "not a hash"), "malformed hash");
             Sparrow.Crypto.Fill_Random (Salt);
             declare
-               UNICODE : constant Str := Str'("p" & A_UMLAUT & "ssword");
+               UNICODE : constant Str := "p" & A_UMLAUT & "ssword";
             begin
                Check (Verify_Password (UNICODE, Hash_Password (UNICODE, Salt, CHEAP, CHEAP_SCRYPT)), "password round trip");
             end;
@@ -134,7 +134,7 @@ procedure Crypto_Tests is
             KEY   : constant Key_Bytes   := Run (16#80#, 16#9F#);
             NONCE : constant Nonce_Bytes := Bytes ("070000004041424344454647");
             DATA  : constant Str         := Bytes ("50515253c0c1c2c3c4c5c6c7");
-            PLAIN  : constant Str := Str'("Ladies and Gentlemen of the class of '99: If I could offer you only one tip for ")
+            PLAIN  : constant Str := "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for "
                                & "the future, sunscreen would be it.";
             SEALED : constant Str := Seal (Chacha20_Poly1305, KEY, NONCE, PLAIN, DATA);
             Opened : Str (1..PLAIN'Length);
@@ -188,7 +188,7 @@ procedure Crypto_Tests is
             SIGNED : constant Ed25519_Signature := Ed25519_Sign (SECRET, "");
          begin
             Equal (To_Hex (PUBLIC), "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "ed25519 public");
-            Equal (To_Hex (SIGNED), Str'("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc")
+            Equal (To_Hex (SIGNED), "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc"
                             & "61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b", "ed25519 signature");
             Check (Ed25519_Verify (PUBLIC, "", SIGNED), "ed25519 verifies");
             Check (not Ed25519_Verify (PUBLIC, "x", SIGNED) and then not Ed25519_Verify (PUBLIC, "", SIGNED (1..63)),

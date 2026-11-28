@@ -10,14 +10,14 @@ package body Sparrow.S3.Signature_Checks is
 
    procedure Run is
       HEADERS   : constant Str :=
-         Str'("Host: examplebucket.s3.amazonaws.com") & LF & "Range: bytes=0-9" & LF
+         "Host: examplebucket.s3.amazonaws.com" & LF & "Range: bytes=0-9" & LF
          & "x-amz-content-sha256:" & EMPTY_HASH & LF & "x-amz-date:20130524T000000Z";
       CANONICAL : constant Str := Canonical_Request ("GET", "/test.txt", "", HEADERS, EMPTY_HASH);
       begin
          Equal (Amz_Date (1_369_353_600), "20130524T000000Z", "the date of a signature");
          Equal (Payload_Hash (""), EMPTY_HASH, "the hash of no payload");
          Equal (CANONICAL,
-            Str'("GET") & LF & "/test.txt" & LF & LF & "host:examplebucket.s3.amazonaws.com" & LF & "range:bytes=0-9" & LF
+            "GET" & LF & "/test.txt" & LF & LF & "host:examplebucket.s3.amazonaws.com" & LF & "range:bytes=0-9" & LF
             & "x-amz-content-sha256:" & EMPTY_HASH & LF & "x-amz-date:20130524T000000Z" & LF & LF
             & "host;range;x-amz-content-sha256;x-amz-date" & LF & EMPTY_HASH,
             "AWS's example: the canonical request");
@@ -27,13 +27,13 @@ package body Sparrow.S3.Signature_Checks is
                (EXAMPLE_SECRET, "us-east-1", "s3", "20130524T000000Z",
                 Canonical_Request
                  ("GET", "/test.txt",
-                  Str'("X-Amz-SignedHeaders=host&X-Amz-Expires=86400&X-Amz-Date=20130524T000000Z")
+                  "X-Amz-SignedHeaders=host&X-Amz-Expires=86400&X-Amz-Date=20130524T000000Z"
                   & "&X-Amz-Credential=AKIAIOSFODNN7EXAMPLE%2F20130524%2Fus-east-1%2Fs3%2Faws4_request"
                   & "&X-Amz-Algorithm=AWS4-HMAC-SHA256",
                   "host:examplebucket.s3.amazonaws.com", "UNSIGNED-PAYLOAD")),
               "aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404",
               "AWS's example: a presigned URL (query in any order)");
-         Equal (Uri_Encode (Str'("a b/" & U_UMLAUT & "~*")) & " " & Uri_Encode ("a b/c", Keep_Slash => True),
+         Equal (Uri_Encode ("a b/" & U_UMLAUT & "~*") & " " & Uri_Encode ("a b/c", Keep_Slash => True),
                 "a%20b%2F%C3%BC~%2A a%20b/c", "URI encoding");
          begin
             Checks.Check (Exists (Bucket_At ("ftp://x", "us-east-1", "bucket", "a", "b"), "k"), "a bad endpoint is refused");

@@ -12,7 +12,7 @@ procedure Jwt_Tests is
 
    -- The example token of jwt.io (HS256, secret "your-256-bit-secret"), which has no exp.
    KNOWN : constant Str :=
-      Str'("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.")
+      "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
       & "eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ."
       & "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
    begin
@@ -41,7 +41,7 @@ procedure Jwt_Tests is
       declare
          -- {"alg":"none"} header with a valid-looking body
          NONE   : constant Str := Sign (SECRET, "{""exp"":99999999999}");
-         FORGED : constant Str := Str'("eyJhbGciOiJub25lIn0") & NONE (37..NONE'Last);
+         FORGED : constant Str := "eyJhbGciOiJub25lIn0" & NONE (37..NONE'Last);
       begin
          Verify (SECRET, NONE, 1000, Claims, Valid);
          Check (Valid, "plain claims verify");
@@ -149,7 +149,7 @@ procedure Jwt_Tests is
                   Check (Is_Valid (SIGNER) and then Verifies (TOKEN, Using => Mine)
                      and then Str (Value (Claims, Member (Claims, ROOT, "sub"))) = "7"
                      and then not Verifies (TOKEN),
-                     Str'("sign and verify with ") & Algorithm_Of (Sparrow.Crypto.Kind (SIGNER)));
+                     "sign and verify with " & Algorithm_Of (Sparrow.Crypto.Kind (SIGNER)));
                end;
          begin
             Round_Trip (Rsa_Private_Pem);

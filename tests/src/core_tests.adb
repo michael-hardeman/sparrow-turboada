@@ -1,8 +1,6 @@
 with Checks;  use Checks;
 with Interfaces;
 with Sparrow; use Sparrow;
--- TODO: BUG-14: with the parent explicitly; a project link drops a parent body reached only through a child.
-with Sparrow.Http;
 with Sparrow.Http.Compression_Checks;
 
 procedure Core_Tests is
@@ -17,10 +15,10 @@ procedure Core_Tests is
       Append (Bytes, "abc");
       Append (Bytes, '-');
       Append_Integer (Bytes, -42);
-      Append_Text (Bytes, Str_UTF8 (Str'(" " & E_ACUTE)));
-      Equal (Content (Bytes), Str'("abc--42 " & E_ACUTE), "buffer appends");
+      Append_Text (Bytes, Str_UTF8 (" " & E_ACUTE));
+      Equal (Content (Bytes), "abc--42 " & E_ACUTE, "buffer appends");
       Consume (Bytes, 4);
-      Equal (Content (Bytes), Str'("-42 " & E_ACUTE), "buffer consume");
+      Equal (Content (Bytes), "-42 " & E_ACUTE, "buffer consume");
       Clear (Bytes);
       Append_Big_Endian (Bytes, Interfaces.Unsigned_32'(16#01020304#));
       Check (Content (Bytes) = (Char'Val (1), Char'Val (2), Char'Val (3), Char'Val (4)), "big endian");
@@ -49,7 +47,7 @@ procedure Core_Tests is
 
       -- UTF-8
       Check (Valid_Utf8 (""), "utf8 empty");
-      Check (Valid_Utf8 (Str'("h" & E_ACUTE & "llo " & EURO & G_CLEF)), "utf8 valid");
+      Check (Valid_Utf8 ("h" & E_ACUTE & "llo " & EURO & G_CLEF), "utf8 valid");
       Check (not Valid_Utf8 ((Char'Val (16#C0#), Char'Val (16#80#))), "utf8 overlong");
       Check (not Valid_Utf8 ((Char'Val (16#ED#), Char'Val (16#A0#), Char'Val (16#80#))), "utf8 surrogate");
       Check (not Valid_Utf8 ((Char'Val (16#E2#), Char'Val (16#82#))), "utf8 cut short");
@@ -59,7 +57,7 @@ procedure Core_Tests is
       Check (To_Bytes (To_UTF8 ("abc")) = "abc", "to_utf8 round trip");
       Check (Str (From_Unicode ((16#E9#, 16#20AC#, 16#1D11E#))) = Str'(E_ACUTE & EURO & G_CLEF), "from_unicode");
       Check (Str (Encode_Latin_1 ((1 => Char'Val (16#E9#)))) = Str'(E_ACUTE), "latin-1 encode");
-      Decode_Latin_1 (Str_UTF8 (Str'("n" & E_ACUTE)), Into, Last, Valid);
+      Decode_Latin_1 (Str_UTF8 ("n" & E_ACUTE), Into, Last, Valid);
       Check (Valid and then Into (1..Last) = ('n', Char'Val (16#E9#)), "latin-1 decode");
       Decode_Latin_1 (Str_UTF8 (EURO), Into, Last, Valid);
       Check (not Valid, "latin-1 decode out of range");

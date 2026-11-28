@@ -4,7 +4,6 @@
 -- UNTESTED at run time: type-checked on Linux; the full build under Wine stops at the link (2026-11-27).
 -- Windows is LLP64: a C long is 32 bits, so DWORD, ULONG and long parameters are Unsigned_32 or Integer_32 below.
 
-with System;
 with Unchecked_Conversion;
 with Unchecked_Deallocation;
 
@@ -212,8 +211,10 @@ package body IO is
          Next           : Address_Info_Access;
       end record with Convention => C;
 
-   -- TODO: BUG-1: the host is passed by address; a C import of an unconstrained array also passes its bounds.
-   function  C_Getaddrinfo  (Node, Service, Hints, Result : System.Address) return int
+   function  C_Getaddrinfo  (Node    : Str;
+                             Service : System.Address;
+                             Hints   : access constant Address_Info;
+                             Result  : access Address_Info_Access) return int
       with Import, Convention => C, External_Name => "getaddrinfo";
    procedure C_Freeaddrinfo (Result : Address_Info_Access)
       with Import, Convention => C, External_Name => "freeaddrinfo";
@@ -253,7 +254,6 @@ package body IO is
       end;
 
    procedure Resolve_All (Host : Str; Addresses : in out Address_List; Count : in out Natural) is
-      C_HOST    : aliased constant Str := Host & NUL;
       Hints     : aliased Address_Info := (Family => AF_UNSPEC, Socket_Type => SOCK_STREAM, others => <>);
       Result    : aliased Address_Info_Access;
       Entry_Now : Address_Info_Access;
@@ -264,8 +264,7 @@ package body IO is
          Parse_Address (Host, Addresses (Addresses'First), Found);
          if Found then Count := 1; return; end if;
          if Host'Length = 0 or else Index (Host, NUL) /= 0 then return; end if;
-         -- TODO: BUG-6: Result'Access raises CONSTRAINT_ERROR when Result is null, so the pointer is passed by address.
-         if C_Getaddrinfo (C_HOST'Address, System.Null_Address, Hints'Address, Result'Address) /= 0 or else Result = null then
+         if C_Getaddrinfo (Host & NUL, System.Null_Address, Hints'Access, Result'Access) /= 0 or else Result = null then
             return;
          end if;
          Entry_Now := Result;

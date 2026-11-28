@@ -10,7 +10,7 @@ package body Bookmark_Api is
    Signing_Key : Sparrow.Jwt.Key;
 
    STEPS : constant Sparrow.Sqlite.Step_List :=
-      (1 => Sparrow.Sqlite.Step (1, Str'("CREATE TABLE IF NOT EXISTS bookmarks (")
+      (1 => Sparrow.Sqlite.Step (1, "CREATE TABLE IF NOT EXISTS bookmarks ("
                                                & "  id      INTEGER PRIMARY KEY,"
                                                & "  url     TEXT NOT NULL,"
                                                & "  title   TEXT NOT NULL,"

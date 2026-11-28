@@ -119,7 +119,7 @@ package body Sparrow.Tls_Checks is
          Checks.Check (not Is_Open (Missing) and then Last_Failure (Missing)'Length > 0, "a missing certificate is reported");
 
          Open_Server (Server_Side, "data/cert.pem", "data/key.pem");
-         Checks.Check (Is_Open (Server_Side), Str'("server context: ") & Last_Failure (Server_Side));
+         Checks.Check (Is_Open (Server_Side), "server context: " & Last_Failure (Server_Side));
          Open_Client (Trusting, Verify => Full, Trust_File => "data/cert.pem");
          Checks.Check (Is_Open (Trusting), "client context trusting the test certificate");
          Open_Client (Strict_System, Verify => Full);

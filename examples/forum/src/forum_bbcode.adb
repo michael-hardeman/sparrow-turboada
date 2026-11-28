@@ -87,8 +87,7 @@ package body Forum_BBCode is
          NAME   : constant Str (INSIDE'Range) := To_Lower (INSIDE);
          EQUALS : constant Natural            := Index (INSIDE, "=");
          VALUE  : constant Str                := (if EQUALS = 0 then "" else Without_Quotes (INSIDE (EQUALS + 1..INSIDE'Last)));
-         -- TODO: BUG-27: a conditional with a slice branch yields the whole NAME, so the condition picks the bound.
-         HEAD   : constant Str                := NAME (NAME'First..(if EQUALS = 0 then NAME'Last else EQUALS - 1));
+         HEAD   : constant Str                := (if EQUALS = 0 then NAME else NAME (NAME'First..EQUALS - 1));
          Ending : Natural;
          begin
             if NAME = "code" then

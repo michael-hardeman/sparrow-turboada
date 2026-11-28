@@ -10,7 +10,7 @@ procedure Sqlite_Tests is
    Store  : Database;
    Insert : Statement;
    Query  : Statement;
-   NAME   : constant Str_UTF8 := Str_UTF8 (Str'("Gr" & U_UMLAUT & SHARP_S & "e, " & CHINESE_WORLD));
+   NAME   : constant Str_UTF8 := Str_UTF8 ("Gr" & U_UMLAUT & SHARP_S & "e, " & CHINESE_WORLD);
    Id     : Long;
 
    function Raises_Violation (Value : Str_UTF8) return Boolean is
@@ -25,7 +25,7 @@ procedure Sqlite_Tests is
       begin
          Open (Store, IN_MEMORY);
          Check (Is_Open (Store), "open in memory");
-         Run_Script (Store, Str'("create table item (id integer primary key, name text unique not null, size integer, ")
+         Run_Script (Store, "create table item (id integer primary key, name text unique not null, size integer, "
                  & "ratio real, flag integer, blob blob, owner integer references item (id))");
 
          Prepare (Store, Insert, "insert into item (name, size, ratio, flag, blob) values (?, ?, ?, ?, ?);  ");
@@ -33,7 +33,7 @@ procedure Sqlite_Tests is
          Bind (Insert, 2, Long'(-9_000_000_000));
          Bind (Insert, 3, Long_Float'(2.5));
          Bind (Insert, 4, True);
-         Bind_Blob (Insert, 5, Str'("a") & NUL & Char'Val (255));
+         Bind_Blob (Insert, 5, "a" & NUL & Char'Val (255));
          Run (Insert);
          Id := Last_Insert_Id (Store);
          Check (Id = 1 and then Changes (Store) = 1, "insert, rowid, changes");
@@ -46,7 +46,7 @@ procedure Sqlite_Tests is
          Check (Integer_Value (Query, 2) = -9_000_000_000, "int64");
          Check (Float_Value (Query, 3) = 2.5, "real");
          Check (Boolean_Value (Query, 4), "boolean");
-         Check (Bytes (Query, 5) = Str'("a") & NUL & Char'Val (255), "blob");
+         Check (Bytes (Query, 5) = "a" & NUL & Char'Val (255), "blob");
          Check (Is_Null (Query, 6) and then not Is_Null (Query, 1), "NULL");
          Check (Is_Null (Query, 7) and then Text (Query, 7) = "", "past the last column");
          Check (not Next_Row (Query), "one row only");
@@ -69,11 +69,11 @@ procedure Sqlite_Tests is
          end;
 
          Begin_Transaction (Store);
-         Bind (Insert, 1, Str_UTF8'("rolled back"));
+         Bind (Insert, 1, "rolled back");
          Run (Insert);
          Rollback (Store);
          Begin_Transaction (Store);
-         Bind (Insert, 1, Str_UTF8'("kept"));
+         Bind (Insert, 1, "kept");
          Run (Insert);
          Commit (Store);
          Prepare (Store, Query, "select count(*), sum(name = 'kept') from item");
@@ -89,7 +89,7 @@ procedure Sqlite_Tests is
             declare
                VALUE : constant Str_UTF8 := Text (Query, 1);
             begin
-               Check (False, Str'("text that is not UTF-8 is refused, not") & Image (Integer'(VALUE'Length)) & " bytes");
+               Check (False, "text that is not UTF-8 is refused, not" & Image (Integer'(VALUE'Length)) & " bytes");
             end;
          exception
             when Database_Error => Check (True, "text that is not UTF-8 is refused");
@@ -177,9 +177,9 @@ procedure Sqlite_Tests is
             Rows  : Statement;
             STEPS : constant Step_List :=
                (Step (1, "CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT NOT NULL)"),
-               Step (2, Str'("ALTER TABLE note ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;")
+               Step (2, "ALTER TABLE note ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;"
                     & " INSERT INTO note (body) VALUES ('first')"));
-            BROKEN : constant Step_List := (STEPS (1), STEPS (2), Step (3, Str'("INSERT INTO note (body) VALUES ('third');")
+            BROKEN : constant Step_List := (STEPS (1), STEPS (2), Step (3, "INSERT INTO note (body) VALUES ('third');"
                                                      & " ALTER TABLE nowhere ADD COLUMN x"));
          begin
             Open (Fresh, IN_MEMORY);
@@ -236,7 +236,7 @@ procedure Sqlite_Tests is
             Reset (Rows);
             Bind (Rows, 1, Long'(100));
             for Row in Sparrow.Sqlite.Rows (Rows) loop
-               Check (False, Str'("no rows: no iterations ") & Str (Text (Row, 1)));
+               Check (False, "no rows: no iterations " & Str (Text (Row, 1)));
             end loop;
             Finalize (Rows);
 

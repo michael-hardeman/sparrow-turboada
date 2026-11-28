@@ -2,7 +2,6 @@
 -- layouts that differ between them, and the Poll subunit (src/os/linux or src/os/bsd) the readiness polling.
 
 with Unchecked_Conversion;
--- TODO: BUG-21: the root spec's with of System does not count for an address clause here.
 with System;
 with Sparrow_Platform; use Sparrow_Platform;
 
@@ -35,7 +34,6 @@ package body IO is
 
    STANDARD_ERROR : constant := 2;
 
-   -- TODO: BUG-1: paths and names are addresses; a C import of an unconstrained array also passes its bounds.
    function C_Read      (File : int; Into : System.Address; Count : size_t)                   return long
       with Import, Convention => C, External_Name => "read";
    function C_Write     (File : int; From : System.Address; Count : size_t)                   return long
@@ -44,6 +42,7 @@ package body IO is
       with Import, Convention => C, External_Name => "pread";
    function C_Close     (File : int)                                                          return int
       with Import, Convention => C, External_Name => "close";
+   -- TurboAda has no C_Variadic_N convention and takes it as Ada, which would pass a Str's bounds too: Path is an address.
    function C_Open      (Path : System.Address; Flags : int; Mode : int)                      return int
       with Import, Convention => C_Variadic_2, External_Name => "open";
    function C_Pipe      (Ends : System.Address)                                               return int
@@ -52,17 +51,17 @@ package body IO is
       with Import, Convention => C, External_Name => "signal";
    function C_Fcntl     (File : int; Command : int; Argument : int)                           return int
       with Import, Convention => C_Variadic_2, External_Name => "fcntl";
-   function C_Getenv    (Name : System.Address)                                               return System.Address
+   function C_Getenv    (Name : Str)                                                          return System.Address
       with Import, Convention => C, External_Name => "getenv";
    function C_Strerror  (Code : int)                                                          return System.Address
       with Import, Convention => C, External_Name => "strerror";
    function C_Sysconf   (Name : int)                                                          return long
       with Import, Convention => C, External_Name => "sysconf";
-   function C_Unlink    (Path : System.Address)                                               return int
+   function C_Unlink    (Path : Str)                                                          return int
       with Import, Convention => C, External_Name => "unlink";
-   function C_Mkdir     (Path : System.Address; Mode : int)                                   return int
+   function C_Mkdir     (Path : Str; Mode : int)                                              return int
       with Import, Convention => C, External_Name => "mkdir";
-   function C_Rename    (From, To : System.Address)                                           return int
+   function C_Rename    (From, To : Str)                                                      return int
       with Import, Convention => C, External_Name => "rename";
    function C_Closedir  (Directory : System.Address)                                          return int
       with Import, Convention => C, External_Name => "closedir";
@@ -154,9 +153,7 @@ package body IO is
       begin
          Length                               := (if RAW'Length = 4 then INET_LENGTH else INET6_LENGTH);
          Into                                 := (others => 0);
-         -- TODO: BUG-9: qualify each branch; a positional aggregate in a conditional is not slid onto a slice.
-         Into (1..2)                          := (if SOCKADDR_LENGTH_BYTE then Byte_Array'(Unsigned_8 (Length), FAMILY)
-                                                  else Byte_Array'(FAMILY, 0));
+         Into (1..2)                          := (if SOCKADDR_LENGTH_BYTE then (Unsigned_8 (Length), FAMILY) else (FAMILY, 0));
          Into (3..4)                          := (Unsigned_8 (Shift_Right (Port, 8)), Unsigned_8 (Port and 255));
          Into (FIRST..FIRST + RAW'Length - 1) := RAW;
       end;
@@ -213,7 +210,10 @@ package body IO is
       with Import, Convention => C, External_Name => "connect";
    function  C_Writev       (Socket : int; Vectors : System.Address; Count : int)       return long
       with Import, Convention => C, External_Name => "writev";
-   function  C_Getaddrinfo  (Node, Service, Hints, Result : System.Address)             return int
+   function  C_Getaddrinfo  (Node   : Str;
+                             Service : System.Address;
+                             Hints   : access constant Address_Info;
+                             Result  : access Address_Info_Access)                  return int
       with Import, Convention => C, External_Name => "getaddrinfo";
    procedure C_Freeaddrinfo (Result : Address_Info_Access)
       with Import, Convention => C, External_Name => "freeaddrinfo";
@@ -240,7 +240,6 @@ package body IO is
       end;
 
    procedure Resolve_All (Host : Str; Addresses : in out Address_List; Count : in out Natural) is
-      C_HOST    : aliased constant Str := Terminated (Host);
       Hints     : aliased Address_Info := (Family => AF_UNSPEC, Socket_Type => SOCK_STREAM, others => <>);
       Result    : aliased Address_Info_Access;
       Entry_Now : Address_Info_Access;
@@ -251,8 +250,7 @@ package body IO is
          Parse_Address (Host, Addresses (Addresses'First), Found);
          if Found then Count := 1; return; end if;
          if Host'Length = 0 or else Index (Host, NUL) /= 0 then return; end if;
-         -- TODO: BUG-6: Result'Access raises CONSTRAINT_ERROR when Result is null, so the pointer is passed by address.
-         if C_Getaddrinfo (C_HOST'Address, System.Null_Address, Hints'Address, Result'Address) /= 0 or else Result = null then
+         if C_Getaddrinfo (Terminated (Host), System.Null_Address, Hints'Access, Result'Access) /= 0 or else Result = null then
             return;
          end if;
          Entry_Now := Result;
@@ -504,11 +502,7 @@ package body IO is
          if not Write_Standard_Error (Message & LF) then null; end if;
       end;
 
-   function Environment_Value (Name : Str) return Str is
-      C_NAME : aliased constant Str := Terminated (Name);
-      begin
-         return From_C (C_Getenv (C_NAME'Address));
-      end;
+   function Environment_Value (Name : Str) return Str is (From_C (C_Getenv (Terminated (Name))));
 
    function Processor_Count return Positive is (Positive (long'Max (1, C_Sysconf (SC_NPROCESSORS_ONLN))));
 
@@ -570,25 +564,9 @@ package body IO is
          end;
       end;
 
-   function Rename (From, To : Str) return Boolean is
-      C_FROM : aliased constant Str := Terminated (From);
-      C_TO   : aliased constant Str := Terminated (To);
-      begin
-         return C_Rename (C_FROM'Address, C_TO'Address) = 0;
-      end;
-
-   function Delete (Path : Str) return Boolean is
-      C_PATH : aliased constant Str := Terminated (Path);
-      begin
-         return C_Unlink (C_PATH'Address) = 0;
-      end;
-
-   function Make_Directory (Path : Str) return Boolean is
-      C_PATH : aliased constant Str := Terminated (Path);
-      begin
-         return C_Mkdir (C_PATH'Address, 8#755#) = 0;
-      end;
-
+   function Rename         (From, To : Str)              return Boolean is (C_Rename (Terminated (From), Terminated (To)) = 0);
+   function Delete         (Path : Str)                  return Boolean is (C_Unlink (Terminated (Path)) = 0);
+   function Make_Directory (Path : Str)                  return Boolean is (C_Mkdir (Terminated (Path), 8#755#) = 0);
    function Open_File (Path : Str; Create : Boolean) return Integer is
       C_PATH : aliased constant Str := Terminated (Path);
       begin

@@ -28,7 +28,7 @@ procedure Postgres_Tests is
                     REASON (Position..Position + Expected'Length - 1) = Expected);
             begin
                if not FOUND then
-                  Text_IO.Put_Line (To_String (Str'("   refused for another reason: " & REASON)));
+                  Text_IO.Put_Line (To_String ("   refused for another reason: " & REASON));
                end if;
                Disconnect (Store);
                return Found;
@@ -37,7 +37,7 @@ procedure Postgres_Tests is
 
    INSERT_ITEM : aliased constant Statement := Define
       ("insert_item",
-      Str'("insert into item (small, medium, large, name, flag, ratio, single, stamp, blob, numbers, words) ")
+      "insert into item (small, medium, large, name, flag, ratio, single, stamp, blob, numbers, words) "
       & "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id",
       (Int2_Oid, Int4_Oid, Int8_Oid, Text_Oid, Bool_Oid, Float8_Oid, Float4_Oid, Timestamptz_Oid, Bytea_Oid,
        Int4_Array_Oid, Text_Array_Oid));
@@ -60,14 +60,14 @@ procedure Postgres_Tests is
    Result  : Statement_Result;
    Results : Result_Array (1..3);
    STAMP   : constant Unix_Microseconds := 1_700_000_000_123_456;
-   NAME    : constant Str_UTF8 := Str_UTF8 (Str'("Gr" & U_UMLAUT & SHARP_S & "e, " & CHINESE_WORLD));
+   NAME    : constant Str_UTF8 := Str_UTF8 ("Gr" & U_UMLAUT & SHARP_S & "e, " & CHINESE_WORLD);
    Id      : Long;
       begin
          begin
             Connect (Store, PLAIN);
          exception
             when Connection_Error =>
-               Text_IO.Put_Line (To_String (Str'("postgres: skipped, no test server (run tests/postgres_server.sh): " & Last_Failure (Store))));
+               Text_IO.Put_Line (To_String ("postgres: skipped, no test server (run tests/postgres_server.sh): " & Last_Failure (Store)));
                Disconnect (Store);
                return;
          end;
@@ -95,10 +95,10 @@ procedure Postgres_Tests is
             "verify-full: the session is encrypted");
          Check (Text (Store, Field_At (Store, Result, 1, 2)) = "sparrow-tests", "URL options become session settings");
 
-         Run_Script (Store, Str'("drop table if exists item; create table item (id bigserial primary key, small int2, ")
+         Run_Script (Store, "drop table if exists item; create table item (id bigserial primary key, small int2, "
                  & "medium int4, large int8, name text unique, flag bool, ratio float8, single float4, "
                  & "stamp timestamptz, blob bytea, numbers int4[], words text[])", Result);
-         Check (Result.Succeeded, Str'("run a script: ") & Last_Failure (Store));
+         Check (Result.Succeeded, "run a script: " & Last_Failure (Store));
 
          -- The statements are local to this test program, which outlives the connection: the accesses do not dangle.
          Prepare (Store, Statement_List'(INSERT_ITEM'Unchecked_Access, SELECT_ITEM'Unchecked_Access,
@@ -114,7 +114,7 @@ procedure Postgres_Tests is
          Add_Parameter (Store, Long_Float'(2.5));
          Add_Parameter (Store, Long_Float'(-0.25));
          Add_Timestamp (Store, STAMP);
-         Add_Bytes (Store, Str'("a") & NUL & Char'Val (255));
+         Add_Bytes (Store, "a" & NUL & Char'Val (255));
          Begin_Array (Store, Int4_Oid, 3);
          Add_Element (Store, Long'(1));
          Add_Element (Store, Long'(-2));
@@ -124,7 +124,7 @@ procedure Postgres_Tests is
          End_Array (Store);
          Execute (Store);
          Fetch (Store, Result);
-         Check (Result.Succeeded and then Result.Row_Count = 1, Str'("insert every parameter type: ") & Last_Failure (Store));
+         Check (Result.Succeeded and then Result.Row_Count = 1, "insert every parameter type: " & Last_Failure (Store));
          Id := Integer_Value (Store, Field_At (Store, Result, 1, 1));
          Check (Id >= 1, "returning id");
 
@@ -141,7 +141,7 @@ procedure Postgres_Tests is
          Check (Float_Value (Store, Field_At (Store, Result, 1, 6)) = 2.5, "float8");
          Check (Float_Value (Store, Field_At (Store, Result, 1, 7)) = -0.25, "float4");
          Check (Timestamp_Value (Store, Field_At (Store, Result, 1, 8)) = STAMP, "timestamptz");
-         Check (Bytes (Store, Field_At (Store, Result, 1, 9)) = Str'("a") & NUL & Char'Val (255), "bytea");
+         Check (Bytes (Store, Field_At (Store, Result, 1, 9)) = "a" & NUL & Char'Val (255), "bytea");
          declare
             NUMBERS : constant Sparrow.Postgres.Field := Field_At (Store, Result, 1, 10);
          begin
@@ -155,9 +155,9 @@ procedure Postgres_Tests is
             "outside the result reads as NULL");
 
          -- A pipeline: three groups sent at once, read in order. The second fails and leaves the others alone.
-         Bind (Store, INSERT_NAME); Add_Parameter (Store, Str_UTF8'("second")); Execute (Store); Sync (Store);
+         Bind (Store, INSERT_NAME); Add_Parameter (Store, "second"); Execute (Store); Sync (Store);
          Bind (Store, INSERT_NAME); Add_Parameter (Store, NAME); Execute (Store);
-         Bind (Store, INSERT_NAME); Add_Parameter (Store, Str_UTF8'("skipped")); Execute (Store); Sync (Store);
+         Bind (Store, INSERT_NAME); Add_Parameter (Store, "skipped"); Execute (Store); Sync (Store);
          Bind (Store, COUNT_ITEMS); Execute (Store); Sync (Store);
          Flush (Store);
          Read_Results (Store, Results (1..1));
@@ -225,7 +225,7 @@ procedure Postgres_Tests is
             Query (Store, INSERT_SMALL, (+"inferred one", +Long'(7), +Long_Float'(0.25)), Result);
             Check (Result.Succeeded and then Result.Affected_Rows = 1, "a one-call insert with inferred int2 and float4");
             Query (Store, INSERT_SMALL, (+"inferred two", +Integer'(9), Null_Value), Result);
-            Check (Result.Succeeded, Str'("a one-call insert with a NULL: ") & Last_Failure (Store));
+            Check (Result.Succeeded, "a one-call insert with a NULL: " & Last_Failure (Store));
             Query (Store, FIND_SMALL, (1 => +"inferred%"), Result);
             Check (Result.Succeeded and then Result.Row_Count = 2, "a one-call select");
             Check (Column_Of (Store, Result, "label") = 2 and then Column_Of (Store, Result, "name") = 0,
@@ -288,7 +288,7 @@ procedure Postgres_Tests is
          declare
             STEPS  : constant Step_List :=
                (Step (1, "DROP TABLE IF EXISTS note; CREATE TABLE note (id bigserial PRIMARY KEY, body text NOT NULL)"),
-               Step (2, Str'("ALTER TABLE note ADD COLUMN pinned bool NOT NULL DEFAULT false;")
+               Step (2, "ALTER TABLE note ADD COLUMN pinned bool NOT NULL DEFAULT false;"
                      & " INSERT INTO note (body) VALUES ('first')"));
             BROKEN : constant Step_List :=
                (STEPS (1), STEPS (2), Step (3, "INSERT INTO note (body) VALUES ('third'); ALTER TABLE nowhere ADD x int"));

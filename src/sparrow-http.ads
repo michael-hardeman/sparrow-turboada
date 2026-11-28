@@ -91,8 +91,7 @@ package Sparrow.Http is
    type Request_Limits is record
          Max_Head_Length     : Positive  := 16_384;
          Max_Body_Length     : Natural   := 1_048_576;
-         -- TODO: TurboAda raises CONSTRAINT_ERROR on 16 * 2 ** 30 as a component default, so this is 2 ** 34.
-         Max_Streamed_Length : Body_Size := 2 ** 34;
+         Max_Streamed_Length : Body_Size := 16 * 2 ** 30;
       end record;
 
    DEFAULT_LIMITS : constant Request_Limits := (others => <>);
@@ -976,7 +975,6 @@ private
 
    type Member_Array is array (Positive range <>) of Connection_Id;
 
-   -- TODO: BUG-5: a protected component declared in another unit is given too little storage, so Group is the protected type.
    protected type Group (Capacity : Positive) is
       procedure Add     (Member : Connection_Id; Added : in out Boolean);
       procedure Remove  (Member : Connection_Id);
@@ -1446,8 +1444,7 @@ private
 
    package Http_2 is
 
-      -- TODO: BUG-23: a function, not a constant: a constant read from a child is left undeclared in its module.
-      function PREFACE return Str is ("PRI * HTTP/2.0" & CR & LF & CR & LF & "SM" & CR & LF & CR & LF);
+      PREFACE     : constant Str := "PRI * HTTP/2.0" & CR & LF & CR & LF & "SM" & CR & LF & CR & LF;
       MAX_STREAMS : constant     := 100;
       FRAME_SIZE  : constant     := 16_384;
 
@@ -1627,9 +1624,6 @@ private
       type Waker_Array          is array (Reactor_Index range <>) of IO.Waker;
       type Waker_Array_Access   is access Waker_Array;
 
-      -- TODO: TurboAda: a protected object with entries, allocated outside its unit, has no entry table.
-      function New_Mailboxes (Count : Reactor_Index) return Mailbox_Array_Access;
-
       Mailboxes : Mailbox_Array_Access;
       Wakers    : Waker_Array_Access;
 
@@ -1709,9 +1703,6 @@ private
       type Pipe_Array_Access is access Pipe_Array;
       type Pipe_Table        is array (Reactor_Index range <>) of Pipe_Array_Access;
       type Pipe_Table_Access is access Pipe_Table;
-
-      -- TODO: TurboAda: a protected object with entries, allocated outside its unit, has no entry table.
-      function New_Pipe return Pipe_Access;
 
       Pipes : Pipe_Table_Access;
 

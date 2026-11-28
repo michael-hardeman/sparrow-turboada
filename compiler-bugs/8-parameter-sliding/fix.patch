@@ -1,0 +1,123 @@
+--- a/turboada.c
++++ b/turboada.c
+@@ -10968,6 +10968,9 @@
+ void Emit_Endpoints_Differ_Check            (u32 a_lo, u32 b_lo,
+                                              u32 a_hi, u32 b_hi,
+                                              Rep rep, const char *message);
++void Emit_Formal_Conformance_Check (u32 actual_low, u32 formal_low,
++                                    u32 actual_high, u32 formal_high,
++                                    Rep rep, const char *message);
+ void Emit_Float_Finite_Check                (u32 reg, Rep float_rep,
+                                              const char *comment);
+ void Emit_Storage_Error_If_Oversized_Static (u64 bytes);
+@@ -12136,6 +12139,8 @@
+ u32 Emit_Packed_Bit_Count (Type *array_type,
+                                        u32 length_reg,
+                                        Rep bound_rep);
++bool Static_Ranges_Conform (i128 actual_low, i128 actual_high,
++                            i128 formal_low, i128 formal_high);
+ void Emit_Static_Array_Conformance_Check (Type *formal_type,
+                                                  Node *actual);
+ void Emit_Dynamic_Slice_Conformance_Check (Type *formal_type,
+@@ -70143,6 +70148,24 @@
+   Emit_Raise_Constraint_Error_When ((I1){ differ }, message);
+ }
+ 
++void Emit_Formal_Conformance_Check (u32 actual_low, u32 formal_low,
++                                    u32 actual_high, u32 formal_high,
++                                    Rep rep, const char *message) {
++  if (not Language_Extensions) {
++    Emit_Endpoints_Differ_Check (actual_low, formal_low, actual_high,
++                                 formal_high, rep, message);
++    return;
++  }
++  Rep length_rep    = Pick_Length_Rep (rep);
++  u32 actual_length = Emit_Length_From_Bounds (actual_low, actual_high, rep,
++                                               length_rep).reg;
++  u32 formal_length = Emit_Length_From_Bounds (formal_low, formal_high, rep,
++                                               length_rep).reg;
++  Emit_Raise_Constraint_Error_When (
++    Emit_Icmp ("ne", length_rep, actual_length, formal_length),
++    "actual array length vs constrained formal");
++}
++
+ void Emit_Component_Constraint_Check (Type *sct, Type *dct) {
+   if (not sct or not dct or sct == dct) return;
+   Rep work = Pick_Arith_Rep ();
+@@ -76031,6 +76054,15 @@
+     I128_Decimal ((count < 0 ? 0 : count) * packed_width));
+ }
+ 
++bool Static_Ranges_Conform (i128 actual_low, i128 actual_high,
++                            i128 formal_low, i128 formal_high) {
++  if (not Language_Extensions)
++    return actual_low == formal_low and actual_high == formal_high;
++  i128 actual_length = actual_high < actual_low ? 0 : actual_high - actual_low + 1;
++  i128 formal_length = formal_high < formal_low ? 0 : formal_high - formal_low + 1;
++  return actual_length == formal_length;
++}
++
+ void Emit_Static_Array_Conformance_Check (Type *formal_type,
+                                           Node *actual) {
+   Type *actual_type = actual ? actual->type : NULL;
+@@ -76047,10 +76079,11 @@
+         not Is_Static_Int_Node (slice_range->range.low) or
+         not Is_Static_Int_Node (slice_range->range.high))
+       return;
+-    if (Eval_Static_Int (slice_range->range.low) !=
+-        Eval_Bound (formal_type->array.indices[0].low_bound) or
+-        Eval_Static_Int (slice_range->range.high) !=
+-        Eval_Bound (formal_type->array.indices[0].high_bound))
++    if (not Static_Ranges_Conform (
++          Eval_Static_Int (slice_range->range.low),
++          Eval_Static_Int (slice_range->range.high),
++          Eval_Bound (formal_type->array.indices[0].low_bound),
++          Eval_Bound (formal_type->array.indices[0].high_bound)))
+       Emit_Raise_And_Continue (
+         "actual array bounds vs constrained formal");
+     return;
+@@ -76061,10 +76094,11 @@
+            actual_type->array.index_count > 0))
+     return;
+   for (u32 d = 0; d < formal_type->array.index_count; d++)
+-    if (Eval_Bound (actual_type->array.indices[d].low_bound)  !=
+-        Eval_Bound (formal_type->array.indices[d].low_bound) or
+-        Eval_Bound (actual_type->array.indices[d].high_bound) !=
+-        Eval_Bound (formal_type->array.indices[d].high_bound)) {
++    if (not Static_Ranges_Conform (
++          Eval_Bound (actual_type->array.indices[d].low_bound),
++          Eval_Bound (actual_type->array.indices[d].high_bound),
++          Eval_Bound (formal_type->array.indices[d].low_bound),
++          Eval_Bound (formal_type->array.indices[d].high_bound))) {
+       Emit_Raise_And_Continue (
+         "actual array bounds vs constrained formal");
+       return;
+@@ -76093,8 +76127,8 @@
+     &formal_type->array.indices[0].low_bound, bound_rep).reg;
+   u32 formal_high = Emit_Single_Bound (
+     &formal_type->array.indices[0].high_bound, bound_rep).reg;
+-  Emit_Endpoints_Differ_Check (actual_low, formal_low,
+-                               actual_high, formal_high, bound_rep, message);
++  Emit_Formal_Conformance_Check (actual_low, formal_low,
++                                 actual_high, formal_high, bound_rep, message);
+ }
+ 
+ void Emit_Fat_Actual_Conformance_Check (u32 actual_fat,
+@@ -76110,7 +76144,7 @@
+     u32 f_hi = Emit_Single_Bound (&formal_type->array.indices[d].high_bound, abt).reg;
+     if (exact_bounds) {
+       Bound_Temps actual = Emit_Fat_Pointer_Bounds (actual_fat, abt, d);
+-      Emit_Endpoints_Differ_Check (actual.low_temp, f_lo, actual.high_temp, f_hi, abt,
++      Emit_Formal_Conformance_Check (actual.low_temp, f_lo, actual.high_temp, f_hi, abt,
+         "actual array bounds vs constrained formal");
+     } else {
+       Rep lrep = Pick_Length_Rep (abt);
+@@ -77731,7 +77765,7 @@
+       }
+       u32 flo_reg = Emit_Int_Const (Eval_Bound (flo), bound_rep).reg;
+       u32 fhi_reg = Emit_Int_Const (Eval_Bound (fhi), bound_rep).reg;
+-      Emit_Endpoints_Differ_Check (alo, flo_reg, ahi, fhi_reg,
++      Emit_Formal_Conformance_Check (alo, flo_reg, ahi, fhi_reg,
+         bound_rep, "array actual bounds vs constrained formal");
+     }
+   }

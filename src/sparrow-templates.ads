@@ -78,7 +78,6 @@ package Sparrow.Templates is
    function Add_Item   (This : in out Binding_Set; Name : Str_UTF8; Within : Scope := TOP_SCOPE) return Scope;
    function Add_Object (This : in out Binding_Set; Name : Str_UTF8; Within : Scope := TOP_SCOPE) return Scope;
 
-   -- TODO: TurboAda: a generic subprogram that is its own library unit does not see its formals, so Add_Rows is nested here.
    generic
       type Rows (<>) is limited private;
       with function Next_Row     (From : in out Rows)                return Boolean  is <>;

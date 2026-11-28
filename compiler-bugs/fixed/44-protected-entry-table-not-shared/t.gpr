@@ -1,0 +1,5 @@
+project T is
+ for Object_Dir use "obj";
+ for Main use ("main.adb");
+ for Create_Missing_Dirs use "True";
+end T;

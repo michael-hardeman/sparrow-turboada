@@ -6,8 +6,7 @@ with System;
 
 package body Zlib is
 
-   -- TODO: BUG-10: Interfaces.C is not use-visible here: the clause leaks into the units that with Zlib, where
-   -- its long and char then clash with Sparrow's.
+   -- Interfaces.C is not use-visible here: its long and char would clash with Sparrow's Long and Char.
    subtype unsigned      is Interfaces.C.unsigned;
    subtype unsigned_long is Interfaces.C.unsigned_long;
    subtype int           is Interfaces.C.int;

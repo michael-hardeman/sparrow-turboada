@@ -41,9 +41,9 @@ package body Sparrow.Telemetry is
    function Milliseconds_Image (Value : Duration) return Str
       is (declare
             MICROS : constant Long := Long (Value * MICRO);
-            PART   : constant Str  := Sparrow.Image (Long'(abs MICROS mod 1000 + 1000));
+            PART   : constant Str  := Sparrow.Image (abs MICROS mod 1000 + 1000);
           begin
-            (if MICROS < 0 then "-" else "") & Sparrow.Image (Long'(abs MICROS / 1000)) & "." & PART (PART'First + 1..PART'Last));
+            (if MICROS < 0 then "-" else "") & Sparrow.Image (abs MICROS / 1000) & "." & PART (PART'First + 1..PART'Last));
 
    function Field (Name : Str; Value : Str)      return Fields is (Make (Name, 's', Value));
    function Field (Name : Str; Value : Long)     return Fields is (Make (Name, 'n', Sparrow.Image (Value)));
@@ -66,8 +66,8 @@ package body Sparrow.Telemetry is
    procedure Flush_Logs is null;
 
    procedure Configure_Log_Output (Buffered       : Boolean         := True;
-                               Flush_Interval : Duration        := 0.05;
-                               On_Overflow    : Overflow_Policy := Wait) is null;
+                                   Flush_Interval : Duration        := 0.05;
+                                   On_Overflow    : Overflow_Policy := Wait) is null;
 
    ----------------
    -- Formatting --
@@ -594,7 +594,7 @@ package body Sparrow.Telemetry is
 
    function Decimal_Image (Millionths : Long) return Str is
       SIZE     : constant Long := abs Millionths;
-      FRACTION : constant Str  := Image (Long'(MILLION + SIZE mod MILLION));
+      FRACTION : constant Str  := Image (MILLION + SIZE mod MILLION);
       Last     : Natural       := FRACTION'Last;
       begin
          while Last > FRACTION'First and then FRACTION (Last) = '0' loop Last := Last - 1; end loop;

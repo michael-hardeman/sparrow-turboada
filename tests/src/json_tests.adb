@@ -10,19 +10,19 @@ procedure Json_Tests is
    procedure Accepts (Source : Str; Name : Str) is
       begin
          Parse (Tree, Source, Valid);
-         Check (Valid, Str'("accepts ") & Name);
+         Check (Valid, "accepts " & Name);
       end;
 
    procedure Refuses (Source : Str; Name : Str) is
       begin
          Parse (Tree, Source, Valid);
-         Check (not Valid, Str'("refuses ") & Name);
+         Check (not Valid, "refuses " & Name);
       end;
       begin
-         Parse (Tree, Str'("{""name"": ""Ada " & E_ACUTE & G_CLEF & "\n"", ""n"": [1, -2.5e3, true, null], ""o"": {}}"), Valid);
+         Parse (Tree, "{""name"": ""Ada " & E_ACUTE & G_CLEF & "\n"", ""n"": [1, -2.5e3, true, null], ""o"": {}}", Valid);
          Check (Valid, "parse object");
          Check (Kind_Of (Tree, ROOT) = Object_Kind, "root kind");
-         Equal (Str (Value (Tree, Member (Tree, ROOT, "name"))), Str'("Ada " & E_ACUTE & G_CLEF & LF),
+         Equal (Str (Value (Tree, Member (Tree, ROOT, "name"))), "Ada " & E_ACUTE & G_CLEF & LF,
                 "string with escapes");
          declare
             LIST  : constant Node_Count := Member (Tree, ROOT, "n");
@@ -61,10 +61,10 @@ procedure Json_Tests is
          Refuses ("{a:1}", "bare key");
          Refuses ("[1] 2", "trailing value");
          Refuses ("""abc", "unclosed string");
-         Refuses (Str'("""") & HT & """", "raw control character");
+         Refuses ("""" & HT & """", "raw control character");
          Refuses ("""\ud834""", "lone surrogate");
          Refuses ("""\u0000""", "NUL by default");
-         Refuses (Str'("""") & Char'Val (16#FF#) & """", "invalid UTF-8");
+         Refuses ("""" & Char'Val (16#FF#) & """", "invalid UTF-8");
          Refuses ("nul", "cut literal");
          Refuses (Str'(1..70 => '[') & (1..70 => ']'), "too deep");
          Parse (Tree, """\u0000""", Valid, (Allow_Nul => True));
@@ -84,25 +84,24 @@ procedure Json_Tests is
             Key (Json, "tags");
             Begin_Array (Json);
             Value (Json, "ada");
-            Value (Json, Str_UTF8'("q""\" & LF & SOH));
+            Value (Json, "q""\" & LF & SOH);
             End_Array (Json);
             Member (Json, "ok", True);
             Key (Json, "x");
             Null_Value (Json);
             Key (Json, "f");
             Begin_Array (Json);
-            -- TODO: BUG-32: real literals are not rounded to the nearest double, so the numbers are read with 'Value.
-            Value (Json, Long_Float'Value ("0.1"));
-            Value (Json, Long_Float'Value ("-2.0"));
-            Value (Json, Long_Float'Value ("1.5E300"));
-            Value (Json, Long_Float'Value ("1.0E-7"));
-            Value (Json, Long_Float'Value ("123456.789"));
+            Value (Json, 0.1);
+            Value (Json, -2.0);
+            Value (Json, 1.5E300);
+            Value (Json, 1.0E-7);
+            Value (Json, 123456.789);
             End_Array (Json);
             Key (Json, "raw");
             Raw_Value (Json, "{}");
             End_Object (Json);
             Equal (Content (Page),
-               Str'("{""id"":42,""tags"":[""ada"",""q\""\\\n\u0001""],""ok"":true,""x"":null,")
+               "{""id"":42,""tags"":[""ada"",""q\""\\\n\u0001""],""ok"":true,""x"":null,"
                & """f"":[0.1,-2,1.5e300,1e-7,123456.789],""raw"":{}}", "writer output");
             Check (Well_Formed (Json) and then Complete (Json), "writer well formed");
             Parse (Tree, Content (Page), Valid);
@@ -132,7 +131,7 @@ procedure Json_Tests is
          end;
 
          -- paths and rules
-         Parse (Tree, Str'("{""title"": ""Ada"", ""page"": {""count"": 3, ""ratio"": 0.5, ""last"": true},")
+         Parse (Tree, "{""title"": ""Ada"", ""page"": {""count"": 3, ""ratio"": 0.5, ""last"": true},"
                  & " ""items"": [{""id"": 7}, {""id"": 8}], ""a.b"": 1, ""none"": null}", Valid);
          Check (Valid, "parse for paths");
          Equal (Str (Text (Tree, "title")), "Ada", "text by path");
@@ -167,7 +166,7 @@ procedure Json_Tests is
          Equal (Str (Problem (Tree, (1 => Optional ("x", Any_Shape)))), "the body must be a JSON object", "not an object");
 
          -- validity, iteration, integer bounds
-         Parse (Tree, Str'("{""items"": [{""n"": 1}, {""n"": 2}, {""n"": 3}], ""labels"": {""a"": ""x"", ""b"": ""y""},")
+         Parse (Tree, "{""items"": [{""n"": 1}, {""n"": 2}, {""n"": 3}], ""labels"": {""a"": ""x"", ""b"": ""y""},"
                  & " ""count"": 7}", Valid);
          Check (Valid and then Is_Valid (Tree), "a parsed document is valid");
          declare

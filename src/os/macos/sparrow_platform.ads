@@ -85,7 +85,7 @@ package Sparrow_Platform is
    O_RDONLY        : constant := 0;
    O_WRONLY_CREATE : constant := 16#601#;   -- O_WRONLY | O_CREAT | O_TRUNC
 
-   -- TODO: BUG-22: the symbol names are literals here, the one place each system's are written. These are arm64's;
+   -- The one place each system's symbol names are written. These are arm64's;
    -- x86-64 needs "stat$INODE64", "opendir$INODE64" and "readdir$INODE64" for this layout.
    function C_Stat    (Path : System.Address; Into : System.Address) return int
       with Import, Convention => C, External_Name => "stat";

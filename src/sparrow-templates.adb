@@ -516,7 +516,6 @@ package body Sparrow.Templates is
    type Set_View is access constant Binding_Set;
 
    procedure Free    is new Unchecked_Deallocation (Binding_List, Binding_List_Access);
-   -- TODO: BUG-29: not To_View: an overloaded call under .all is not resolved by the type its caller needs.
    function  To_Set is new Unchecked_Conversion (System.Address, Set_View);
 
    -------------

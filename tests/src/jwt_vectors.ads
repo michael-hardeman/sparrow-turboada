@@ -5,7 +5,7 @@ with Sparrow; use Sparrow;
 package Jwt_Vectors is
 
    JWKS : constant Str :=
-      Str'("{""keys"":[{""kty"":""RSA"",""kid"":""rsa1"",""use"":""sig"",""alg"":""RS256"",""n"":""n9CL")
+      "{""keys"":[{""kty"":""RSA"",""kid"":""rsa1"",""use"":""sig"",""alg"":""RS256"",""n"":""n9CL"
       & "o34XeXorf7C7sHNv1SrjPG8lIjk6zPysbRrAyL54wyzEyVu6W5bYrZMtQ0gNFYctjQcqCB"
       & "NWHaDa2X47jKrw0czottVW5U5FUO9k5jl6TUgD8R0lRKoaT6q-Lz8FbDBsuh1aqwWGxNcg"
       & "LofYAtcwtM6HYkWoGE1Thfsr7-zIALVrUwz7yHoHdQGWkIp0Bdsc-qRw-b98gacIsFNROh"
@@ -26,7 +26,7 @@ package Jwt_Vectors is
       & ":""AQAB""},{""kty"":""oct"",""kid"":""secret"",""k"":""c2VjcmV0""}]}";
 
    RS256_TOKEN : constant Str :=
-      Str'("eyJhbGciOiJSUzI1NiIsImtpZCI6InJzYTEiLCJ0eXAiOiJKV1QifQ.eyJzdWIiOiI0MiI")
+      "eyJhbGciOiJSUzI1NiIsImtpZCI6InJzYTEiLCJ0eXAiOiJKV1QifQ.eyJzdWIiOiI0MiI"
       & "sImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QiLCJhdWQiOiJjbGllbnQiLCJleHAiOjQxM"
       & "DI0NDQ4MDAsImlhdCI6MTcwMDAwMDAwMCwibm9uY2UiOiJuMSJ9.DS0N4OZ-RIwi5jnwS7"
       & "Tlvic0GNdARxT0-WBn5iVHndtQmjxg6JyAgsV0ch1avfYpnYPeHKcwmhSdFiQIzBDuWx-v"
@@ -36,19 +36,19 @@ package Jwt_Vectors is
       & "3mj8Q2w83I6AYbPA41d7hJ0D3L8cPXjEsv6JDqyTohyg";
 
    ES256_TOKEN : constant Str :=
-      Str'("eyJhbGciOiJFUzI1NiIsImtpZCI6ImVjMSIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsI")
+      "eyJhbGciOiJFUzI1NiIsImtpZCI6ImVjMSIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsI"
       & "mlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QiLCJhdWQiOiJjbGllbnQiLCJleHAiOjQxMDI"
       & "0NDQ4MDAsImlhdCI6MTcwMDAwMDAwMCwibm9uY2UiOiJuMSJ9.BP39rroxIvxABnXRO0-R"
       & "0AQDg5dQJeHXISz98pxfGL8hXV_8WMLCb8RC4hqD0_NJ-x24fUQWocKhSDY6435srw";
 
    EDDSA_TOKEN : constant Str :=
-      Str'("eyJhbGciOiJFZERTQSIsImtpZCI6ImVkMSIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsI")
+      "eyJhbGciOiJFZERTQSIsImtpZCI6ImVkMSIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsI"
       & "mlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QiLCJhdWQiOiJjbGllbnQiLCJleHAiOjQxMDI"
       & "0NDQ4MDAsImlhdCI6MTcwMDAwMDAwMCwibm9uY2UiOiJuMSJ9.l1TOi8vKxmuKn6dTK3Db"
       & "cASYwQ4YjqymI118t92J51rHqqH0xGbC34JiLJ7R_w3Y12R68HOoXv9_PQ-acG6jDQ";
 
    SMALL_RSA_TOKEN : constant Str :=
-      Str'("eyJhbGciOiJSUzI1NiIsImtpZCI6InNtYWxsIiwidHlwIjoiSldUIn0.eyJzdWIiOiI0Mi")
+      "eyJhbGciOiJSUzI1NiIsImtpZCI6InNtYWxsIiwidHlwIjoiSldUIn0.eyJzdWIiOiI0Mi"
       & "IsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QiLCJhdWQiOiJjbGllbnQiLCJleHAiOjQx"
       & "MDI0NDQ4MDAsImlhdCI6MTcwMDAwMDAwMCwibm9uY2UiOiJuMSJ9.oGrTcdOaMoVoZbYum"
       & "FdhsWS8-sR21FYhE0ZZFHmDP_1XsAnqG8P-MTjNffLChhg2x-vtR2HTIi8TEaTvG3845QW"
@@ -56,7 +56,7 @@ package Jwt_Vectors is
       & "FZg9bUs_m7wAC8";
 
    WRONG_KID_TOKEN : constant Str :=
-      Str'("eyJhbGciOiJSUzI1NiIsImtpZCI6ImVjMSIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsI")
+      "eyJhbGciOiJSUzI1NiIsImtpZCI6ImVjMSIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsI"
       & "mlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QiLCJhdWQiOiJjbGllbnQiLCJleHAiOjQxMDI"
       & "0NDQ4MDAsImlhdCI6MTcwMDAwMDAwMCwibm9uY2UiOiJuMSJ9.mDHmWtwbyfiNuPdGQPJ9"
       & "ags4m_lWh_xH_HY28-tugpwR_8JHJ3J7cIVHGX-DKlkrXxE-XEi7PyL8y3wWbob4-c1fb5"
@@ -66,7 +66,7 @@ package Jwt_Vectors is
       & "EDuMFot1094eX2rnrNSQTaZlDtyz_Yy5D4AlJBDONA";
 
    RSA_PRIVATE_PEM : constant Str :=
-      Str'("-----BEGIN PRIVATE KEY-----") & LF
+      "-----BEGIN PRIVATE KEY-----" & LF
       & "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCf0Iujfhd5eit/" & LF
       & "sLuwc2/VKuM8byUiOTrM/KxtGsDIvnjDLMTJW7pbltitky1DSA0Vhy2NByoIE1Yd" & LF
       & "oNrZfjuMqvDRzOi21VblTkVQ72TmOXpNSAPxHSVEqhpPqr4vPwVsMGy6HVqrBYbE" & LF
@@ -97,7 +97,7 @@ package Jwt_Vectors is
       & "";
 
    EC_PRIVATE_PEM : constant Str :=
-      Str'("-----BEGIN PRIVATE KEY-----") & LF
+      "-----BEGIN PRIVATE KEY-----" & LF
       & "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg3KWLljGduuJXKdbY" & LF
       & "K185oiDT9mPbqC0Cs37NQdg760OhRANCAASCvPTxnDLNlvbdwSJGyr2TBR/foRPg" & LF
       & "qGN0bxKzjmLQ4dBKyOT8IyHfKKYamRu62kjSAGUpPPqkt+n4t6FrGdcW" & LF
@@ -105,13 +105,13 @@ package Jwt_Vectors is
       & "";
 
    ED25519_PRIVATE_PEM : constant Str :=
-      Str'("-----BEGIN PRIVATE KEY-----") & LF
+      "-----BEGIN PRIVATE KEY-----" & LF
       & "MC4CAQAwBQYDK2VwBCIEIM74j0dn2DlEmnGEUsFrAeMOPjsesLX8HFM16R8lK+eq" & LF
       & "-----END PRIVATE KEY-----" & LF
       & "";
 
    RSA_PUBLIC_PEM : constant Str :=
-      Str'("-----BEGIN PUBLIC KEY-----") & LF
+      "-----BEGIN PUBLIC KEY-----" & LF
       & "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn9CLo34XeXorf7C7sHNv" & LF
       & "1SrjPG8lIjk6zPysbRrAyL54wyzEyVu6W5bYrZMtQ0gNFYctjQcqCBNWHaDa2X47" & LF
       & "jKrw0czottVW5U5FUO9k5jl6TUgD8R0lRKoaT6q+Lz8FbDBsuh1aqwWGxNcgLofY" & LF

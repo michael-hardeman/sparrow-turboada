@@ -168,7 +168,7 @@ package body Http_Handlers is
       Last : Natural;
       begin
          Read_Body (Request, Part, Last);
-         Sparrow.Http.Send (Response, OK, Str_UTF8 (Str'("part ") & Part (1..Last)));
+         Sparrow.Http.Send (Response, OK, Str_UTF8 ("part " & Part (1..Last)));
       end;
 
    procedure Upload_All (Request : Http_Request; Response : in out Http_Response) is
@@ -197,7 +197,7 @@ package body Http_Handlers is
             Save (Upload, "file", "obj/upload-moved.bin");
             Discard (Upload);
             Sparrow.Http.Send
-               (Response, OK, Field (Upload, "title") & Str_UTF8 (Str'(" " & Image (Long (Part_Count (Upload)))) & " " & Image (SIZE)
+               (Response, OK, Field (Upload, "title") & Str_UTF8 (" " & Image (Long (Part_Count (Upload))) & " " & Image (SIZE)
                                                    & " " & File_Name (Upload, INDEX)));
          end;
       end;

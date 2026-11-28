@@ -633,7 +633,6 @@ package body Sparrow.Valkey is
       RESULT : constant Pool_Access := new Pool (Size);
       begin
          RESULT.Where := Where;
-         RESULT.Guard := new Lender (Size);
          return RESULT;
       end;
 

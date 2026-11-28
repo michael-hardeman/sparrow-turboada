@@ -16,10 +16,10 @@ procedure Telemetry_Tests is
 
    procedure Metric_Checks is
       use Sparrow.Telemetry;
-      HITS   : constant Counter := New_Counter ("test_hits_total", "Hits.", Label ("page", Str'("a""b\c") & LF));
-      AGAIN  : constant Counter := New_Counter ("test_hits_total", "Hits.", Label ("page", Str'("a""b\c") & LF));
+      HITS   : constant Counter := New_Counter ("test_hits_total", "Hits.", Label ("page", "a""b\c" & LF));
+      AGAIN  : constant Counter := New_Counter ("test_hits_total", "Hits.", Label ("page", "a""b\c" & LF));
       OTHER  : constant Counter := New_Counter ("test_hits_total", "Hits.", Label ("page", "z"));
-      LEVEL  : constant Gauge := New_Gauge ("test_level", Str'("A level.") & LF & "Two lines.");
+      LEVEL  : constant Gauge := New_Gauge ("test_level", "A level." & LF & "Two lines.");
       TIMING : constant Histogram := New_Histogram ("test_seconds", "Timings.", Bounds => (0.1, 1.0, 2.5));
       Text   : Sparrow.Buffer;
       Raised : Boolean;
@@ -43,13 +43,13 @@ procedure Telemetry_Tests is
          declare
             PAGE : constant Str := Sparrow.Content (Text);
          begin
-            Check (Contains (PAGE, Str'("# HELP test_hits_total Hits.") & LF & "# TYPE test_hits_total counter" & LF
+            Check (Contains (PAGE, "# HELP test_hits_total Hits." & LF & "# TYPE test_hits_total counter" & LF
                             & "test_hits_total{page=""a\""b\\c\n""} 3" & LF
                             & "test_hits_total{page=""z""} 1" & LF),
                  "a counter family, labels escaped");
-            Check (Contains (PAGE, Str'("# HELP test_level A level.\nTwo lines.") & LF & "# TYPE test_level gauge"
+            Check (Contains (PAGE, "# HELP test_level A level.\nTwo lines." & LF & "# TYPE test_level gauge"
                             & LF & "test_level 7" & LF), "a gauge, help escaped");
-            Check (Contains (PAGE, Str'("test_seconds_bucket{le=""0.1""} 2") & LF
+            Check (Contains (PAGE, "test_seconds_bucket{le=""0.1""} 2" & LF
                             & "test_seconds_bucket{le=""1""} 2" & LF
                             & "test_seconds_bucket{le=""2.5""} 3" & LF
                             & "test_seconds_bucket{le=""+Inf""} 4" & LF
@@ -156,9 +156,8 @@ procedure Telemetry_Tests is
    function Fetch (Path : Str; Headers : Str := "") return Str is
       Answer : Sparrow.Http.Client_Response;
       begin
-         -- TODO: BUG-26: the client's Get is called unprefixed; Sparrow.Http.Get (...) resolves to the method literal.
-         Get (BASE & Path, Answer, Headers => Headers);
-         return Str'(" " & Image (Long (Sparrow.Http.Status (Answer)))) & " " & Sparrow.Http.Content (Answer);
+         Sparrow.Http.Get (BASE & Path, Answer, Headers => Headers);
+         return " " & Image (Long (Sparrow.Http.Status (Answer))) & " " & Sparrow.Http.Content (Answer);
       end;
 
    -- One exported span, read back from the collector's bodies.
@@ -179,12 +178,10 @@ procedure Telemetry_Tests is
    procedure Read_Spans (Found : out Span_List; Count : out Natural; Service_Named : out Boolean) is
       Tree  : Document (Node_Capacity => 2048, Text_Capacity => 65_536);
       Valid : Boolean;
-      -- TODO: BUG-33: a loop over a protected function's result runs no times, so the result is copied first.
-      RECEIVED : constant Text_Lists.Vector := Collector.Bodies;
       begin
          Count         := 0;
          Service_Named := True;
-         for Text of RECEIVED loop
+         for Text of Collector.Bodies loop
             Parse (Tree, Text, Valid);
             Check (Valid, "the export is JSON");
             Service_Named := Service_Named
@@ -258,17 +255,17 @@ procedure Telemetry_Tests is
          Database_Up := True;
 
          declare
-            TRACED   : constant Str := Fetch ("/work", Str'("traceparent: 00-") & CALLER & "-" & CALLER_OF & "-01");
+            TRACED   : constant Str := Fetch ("/work", "traceparent: 00-" & CALLER & "-" & CALLER_OF & "-01");
             UNTRACED : constant Str := Fetch ("/work");
             Found    : Span_List (1..10);
             Count    : Natural;
             Named    : Boolean;
          begin
-            Check (Contains (TRACED, Str'("traceparent: 00-") & CALLER & "-"), "a span passes its trace on");
-            Check (Contains (UNTRACED, Str'("-00") & LF), "an unsampled trace is passed on as unsampled");
+            Check (Contains (TRACED, "traceparent: 00-" & CALLER & "-"), "a span passes its trace on");
+            Check (Contains (UNTRACED, "-00" & LF), "an unsampled trace is passed on as unsampled");
             Flush_Traces;
             Read_Spans (Found, Count, Named);
-            Check (Count = 3, Str'("a sampled request exports three spans; an unsampled one none: ") & Image (Long (Count)));
+            Check (Count = 3, "a sampled request exports three spans; an unsampled one none: " & Image (Long (Count)));
             Check (Named, "spans carry service.name");
             declare
                SERVER_SPAN : constant Natural := Find (Found (1..Count), "GET /work");

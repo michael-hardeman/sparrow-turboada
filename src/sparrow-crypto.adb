@@ -47,7 +47,7 @@ package body Sparrow.Crypto is
       -- Libcrypto --
       ---------------
 
-      -- TODO: BUG-1: pass the first element; a C import of an unconstrained array also passes its bounds.
+      -- Where Data starts: a valid pointer even for an empty string, which C code may not be given as null.
       function Start_Of  (Data : Str)                    return Address;
       function Digest_Of (Algorithm : Digest_Algorithm)  return Address;
       function Name_Of   (Algorithm : Digest_Algorithm)  return Str;
@@ -63,7 +63,7 @@ package body Sparrow.Crypto is
       OSSL_PARAM_UTF8_STRING      : constant := 4;
       OSSL_PARAM_OCTET_STRING     : constant := 5;
 
-      type Ossl_Parameter is record
+      type Parameter is record
             Key         : Address  := Null_Address;
             Data_Type   : unsigned := 0;
             Data        : Address  := Null_Address;
@@ -71,14 +71,14 @@ package body Sparrow.Crypto is
             Return_Size : size_t   := size_t'Last;
          end record with Convention => C;
 
-      type Parameter_List is array (Positive range <>) of Ossl_Parameter with Convention => C;
+      type Parameter_List is array (Positive range <>) of Parameter with Convention => C;
 
-      END_OF_LIST : constant Ossl_Parameter := (others => <>);
+      END_OF_LIST : constant Parameter := (others => <>);
 
-      function Octets         (Key : Str; Value : Str)     return Ossl_Parameter;
-      function Text           (Key : Str; Value : Str)     return Ossl_Parameter;
-      function Unsigned_Bytes (Key : Str; Value : Str)     return Ossl_Parameter;
-      function Number         (Key : Str; Value : Address) return Ossl_Parameter;
+      function Octets         (Key : Str; Value : Str)     return Parameter;
+      function Text           (Key : Str; Value : Str)     return Parameter;
+      function Unsigned_Bytes (Key : Str; Value : Str)     return Parameter;
+      function Number         (Key : Str; Value : Address) return Parameter;
 
       function Has_Kdf (Name : Str)                                                return Boolean;
       function Derive  (Name : Str; Parameters : Parameter_List; Length : Positive) return Str;
@@ -170,16 +170,16 @@ package body Sparrow.Crypto is
       -- Parameters --
       ----------------
 
-      function Entry_Of (Key : Str; Kind : unsigned; Data : Address; Size : Natural) return Ossl_Parameter
+      function Entry_Of (Key : Str; Kind : unsigned; Data : Address; Size : Natural) return Parameter
          is ((Key => Key'Address, Data_Type => Kind, Data => Data, Data_Size => size_t (Size), others => <>));
 
-      function Octets         (Key : Str; Value : Str)     return Ossl_Parameter
+      function Octets         (Key : Str; Value : Str)     return Parameter
          is (Entry_Of (Key, OSSL_PARAM_OCTET_STRING,     Start_Of (Value), Value'Length));
-      function Text           (Key : Str; Value : Str)     return Ossl_Parameter
+      function Text           (Key : Str; Value : Str)     return Parameter
          is (Entry_Of (Key, OSSL_PARAM_UTF8_STRING,      Value'Address,    Value'Length - 1));
-      function Unsigned_Bytes (Key : Str; Value : Str)     return Ossl_Parameter
+      function Unsigned_Bytes (Key : Str; Value : Str)     return Parameter
          is (Entry_Of (Key, OSSL_PARAM_UNSIGNED_INTEGER, Value'Address,    Value'Length));
-      function Number         (Key : Str; Value : Address) return Ossl_Parameter
+      function Number         (Key : Str; Value : Address) return Parameter
          is (Entry_Of (Key, OSSL_PARAM_UNSIGNED_INTEGER, Value,            4));
 
       ---------
@@ -750,8 +750,7 @@ package body Sparrow.Crypto is
    RSA_NAME   : aliased constant Str := "RSA"   & NUL;
    EC_NAME    : aliased constant Str := "EC"    & NUL;
 
-   -- TODO: BUG-1: names and key bytes go through Start_Of; a C import of an unconstrained array also passes its bounds.
-   function  EVP_PKEY_CTX_new_from_name     (Library, Name, Properties : Address)                                 return Address
+   function  EVP_PKEY_CTX_new_from_name     (Library : Address; Name : Str; Properties : Address)                 return Address
       with Import, Convention => C, External_Name => "EVP_PKEY_CTX_new_from_name";
    procedure EVP_PKEY_CTX_free              (Context : Address)
       with Import, Convention => C, External_Name => "EVP_PKEY_CTX_free";
@@ -768,7 +767,8 @@ package body Sparrow.Crypto is
       with Import, Convention => C, External_Name => "EVP_PKEY_get_id";
    function  EVP_PKEY_get_bits              (Key : Address)                                                       return int
       with Import, Convention => C, External_Name => "EVP_PKEY_get_bits";
-   function  EVP_PKEY_get_utf8_string_param (Key, Name, Into : Address; Size : size_t; Length : access size_t)    return int
+   function  EVP_PKEY_get_utf8_string_param (Key : Address; Name : Str; Into : Address; Size : size_t; Length : access size_t)
+      return int
       with Import, Convention => C, External_Name => "EVP_PKEY_get_utf8_string_param";
    function  EVP_sha256                                                                                           return Address
       with Import, Convention => C, External_Name => "EVP_sha256";
@@ -838,7 +838,7 @@ package body Sparrow.Crypto is
       Group  : aliased Str (1..GROUP_LENGTH) := (others => NUL);
       Length : aliased size_t := 0;
       begin
-         return (if EVP_PKEY_get_utf8_string_param (Handle, GROUP_NAME'Address, Group'Address, Group'Length, Length'Access) = 1
+         return (if EVP_PKEY_get_utf8_string_param (Handle, GROUP_NAME, Group'Address, Group'Length, Length'Access) = 1
                  then From_C (Group'Address) else "");
       end;
 
@@ -872,7 +872,7 @@ package body Sparrow.Crypto is
    ----------------
 
    function From_Data (Name : Str; Parameters : Parameter_List) return Address is
-      CONTEXT : constant Address := EVP_PKEY_CTX_new_from_name (Null_Address, Name'Address, Null_Address);
+      CONTEXT : constant Address := EVP_PKEY_CTX_new_from_name (Null_Address, Name, Null_Address);
       Result  : aliased Address  := Null_Address;
       begin
          if CONTEXT = Null_Address then return Null_Address; end if;

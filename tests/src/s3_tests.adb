@@ -4,7 +4,6 @@ with Ada.Exceptions;
 with Ada.Strings.Fixed;
 with Text_IO;
 with Checks;     use Checks;
--- TODO: BUG-14: with the parent explicitly; a project link drops a parent body reached only through a child.
 with Sparrow.S3; use Sparrow.S3;
 with Sparrow.S3.Signature_Checks;
 
@@ -26,14 +25,14 @@ procedure S3_Tests is
                MESSAGE : constant Str := To_Str (Ada.Exceptions.Exception_Message (Problem));
             begin
                if Sparrow.Index (MESSAGE, Code) /= MESSAGE'First then
-                  Text_IO.Put_Line (To_String (Str'("   refused for another reason: " & MESSAGE)));
+                  Text_IO.Put_Line (To_String ("   refused for another reason: " & MESSAGE));
                   return False;
                end if;
                return True;
             end;
       end;
 
-   ODD_KEY : constant Str := Str'("a folder/a file " & U_UMLAUT & "+&=?.txt");
+   ODD_KEY : constant Str := "a folder/a file " & U_UMLAUT & "+&=?.txt";
       begin
          Sparrow.S3.Signature_Checks.Run;
 
@@ -41,8 +40,8 @@ procedure S3_Tests is
             Put (STORE, "hello.txt", "hello", Media_Type => "text/plain");
          exception
             when Problem : Sparrow.Http.Request_Error =>
-               Text_IO.Put_Line (To_String (Str'("s3: skipped, no test server (run tests/s3_server.sh): "
-                              & To_Str (Ada.Exceptions.Exception_Message (Problem)))));
+               Text_IO.Put_Line (To_String ("s3: skipped, no test server (run tests/s3_server.sh): "
+                              & To_Str (Ada.Exceptions.Exception_Message (Problem))));
                Finish ("s3");
                return;
          end;
@@ -89,15 +88,13 @@ procedure S3_Tests is
 
          -- Presigned URLs, used without the keys.
          declare
-            -- TODO: BUG-26: the client's Get is called unprefixed; Sparrow.Http.Get (...) resolves to the method literal.
-            use Sparrow.Http;
             Answer : Sparrow.Http.Client_Response;
             URL    : constant Str := Presigned_Get (STORE, "hello.txt", Lifetime => 60);
             UPLOAD : constant Str := Presigned_Put (STORE, "uploaded.json", Media_Type => "application/json");
          begin
-            Get (URL, Answer);
+            Sparrow.Http.Get (URL, Answer);
             Check (Sparrow.Http.Status (Answer) = 200 and then Sparrow.Http.Content (Answer) = "hello", "a presigned GET");
-            Get (URL (URL'First..URL'Last - 1) & (if URL (URL'Last) = '0' then "1" else "0"), Answer);
+            Sparrow.Http.Get (URL (URL'First..URL'Last - 1) & (if URL (URL'Last) = '0' then "1" else "0"), Answer);
             Check (Sparrow.Http.Status (Answer) = 403, "a presigned GET with its signature changed");
             Sparrow.Http.Send ("PUT", UPLOAD, Answer, Content => "{""a"":1}", Media_Type => "application/json");
             Check (Sparrow.Http.Status (Answer) = 200 and then Get (STORE, "uploaded.json") = "{""a"":1}", "a presigned PUT");

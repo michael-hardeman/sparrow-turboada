@@ -13,7 +13,7 @@ package body Forum_Pages is
    Views : Sparrow.Templates.Library;
 
    STEPS : constant Sparrow.Sqlite.Step_List :=
-      (Sparrow.Sqlite.Step (1, Str'("CREATE TABLE IF NOT EXISTS users (")
+      (Sparrow.Sqlite.Step (1, "CREATE TABLE IF NOT EXISTS users ("
                                           & "  id       INTEGER PRIMARY KEY,"
                                           & "  name     TEXT NOT NULL UNIQUE COLLATE NOCASE,"
                                           & "  password TEXT NOT NULL,"
@@ -31,7 +31,7 @@ package body Forum_Pages is
                                           & "  written INTEGER NOT NULL DEFAULT (unixepoch()));"
                                           & "CREATE INDEX IF NOT EXISTS posts_by_thread ON posts (thread, id);"
                                           & "CREATE INDEX IF NOT EXISTS threads_by_activity ON threads (last_post DESC)"),
-       Sparrow.Sqlite.Step (2, Str'("CREATE TABLE categories (")
+       Sparrow.Sqlite.Step (2, "CREATE TABLE categories ("
                                           & "  id       INTEGER PRIMARY KEY,"
                                           & "  name     TEXT NOT NULL,"
                                           & "  position INTEGER NOT NULL);"
@@ -116,7 +116,7 @@ package body Forum_Pages is
             & Posts & " < 100 THEN 'Regular' ELSE 'Veteran' END");
 
    function Page_Holding (Position : Str) return Str
-      is (Str'("((") & Position & ") - 1) / " & Image (Long (POSTS_PER_PAGE)) & " + 1");
+      is ("((" & Position & ") - 1) / " & Image (Long (POSTS_PER_PAGE)) & " + 1");
 
    function Image (Value : Long) return Str renames Sparrow.Image;
 
@@ -224,7 +224,7 @@ package body Forum_Pages is
       begin
          Prepare (Db, Categories, "SELECT id, name FROM categories ORDER BY position");
          Prepare (Db, Boards,
-                  Str'("SELECT b.id AS id, b.name AS name, b.description AS description,")
+                  "SELECT b.id AS id, b.name AS name, b.description AS description,"
                   & "       (SELECT count(*) FROM threads WHERE board = b.id) AS topics,"
                   & "       (SELECT count(*) FROM posts p JOIN threads t ON t.id = p.thread"
                   & "         WHERE t.board = b.id) AS posts,"
@@ -248,7 +248,7 @@ package body Forum_Pages is
          end loop;
 
          Prepare (Db, Totals,
-                  Str'("SELECT (SELECT count(*) FROM posts) AS posts, (SELECT count(*) FROM threads) AS topics,")
+                  "SELECT (SELECT count(*) FROM posts) AS posts, (SELECT count(*) FROM threads) AS topics,"
                   & "       (SELECT count(*) FROM users) AS members,"
                   & "       (SELECT name FROM users ORDER BY id DESC LIMIT 1) AS newest");
          Add_Statement_Rows (Data, "totals", Totals);
@@ -276,7 +276,7 @@ package body Forum_Pages is
          Page := Paged (Request, Data, Count_Of (Db, "SELECT count(*) FROM threads WHERE board = ?1", ID), TOPICS_PER_PAGE);
 
          Prepare (Db, Topics,
-                  Str'("SELECT t.id AS id, t.title AS title, starter.name AS author, t.views AS views,")
+                  "SELECT t.id AS id, t.title AS title, starter.name AS author, t.views AS views,"
                   & "       (SELECT count(*) - 1 FROM posts WHERE thread = t.id) AS replies,"
                   & "       strftime('%Y-%m-%d %H:%M', last.written, 'unixepoch') AS last_time,"
                   & "       who.name AS last_author, last.id AS last_post,"
@@ -307,7 +307,7 @@ package body Forum_Pages is
       Page   : Positive;
       begin
          Prepare (Db, Thread,
-                  Str'("SELECT t.title AS title, b.id AS board_id, b.name AS board_name")
+                  "SELECT t.title AS title, b.id AS board_id, b.name AS board_name"
                   & "  FROM threads t JOIN boards b ON b.id = t.board WHERE t.id = ?1");
          Bind (Thread, 1, ID);
          if not Next_Row (Thread) then
@@ -321,7 +321,7 @@ package body Forum_Pages is
          Page := Paged (Request, Data, Count_Of (Db, "SELECT count(*) FROM posts WHERE thread = ?1", ID), POSTS_PER_PAGE);
 
          Prepare (Db, Posts,
-                  Str'("SELECT p.id AS post_id, p.body AS body, u.name AS author,")
+                  "SELECT p.id AS post_id, p.body AS body, u.name AS author,"
                   & "       strftime('%Y-%m-%d %H:%M', p.written, 'unixepoch') AS written,"
                   & "       strftime('%Y-%m-%d', u.joined, 'unixepoch') AS joined,"
                   & "       (SELECT count(*) FROM posts WHERE author = u.id) AS author_posts,"
@@ -357,7 +357,7 @@ package body Forum_Pages is
             Set (Data, "draft", Draft);
          elsif Query_Number (Request, "quote") > 0 then
             Prepare (Db, Quoted,
-                     Str'("SELECT u.name AS author, p.body AS body FROM posts p JOIN users u ON u.id = p.author")
+                     "SELECT u.name AS author, p.body AS body FROM posts p JOIN users u ON u.id = p.author"
                      & " WHERE p.id = ?1 AND p.thread = ?2");
             Bind (Quoted, 1, Query_Number (Request, "quote"));
             Bind (Quoted, 2, ID);

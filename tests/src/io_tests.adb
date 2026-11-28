@@ -2,7 +2,6 @@ with Checks;  use Checks;
 with Interfaces.C;
 with Log_Capture;
 with Sparrow; use Sparrow;
--- TODO: BUG-14: with the parent explicitly; a project link drops a parent body reached only through a child.
 with Sparrow.IO_Checks;
 with Sparrow.Telemetry;
 with Text_IO;
@@ -34,7 +33,7 @@ procedure IO_Tests is
             and then Has (TEXT_LINE, "Z WARNING disk low free_mb=12 mount=""/var lib"" ok=false ms=12.500"),
             "a text log line: time, level, message, fields");
          declare
-            FORGED : constant Str := Format_Line (Info_Level, "login", Field ("user", Str'("bob") & LF & "ERROR fake"));
+            FORGED : constant Str := Format_Line (Info_Level, "login", Field ("user", "bob" & LF & "ERROR fake"));
          begin
             Check (not Has (FORGED, (1 => LF)) and then Has (FORGED, "user=""bob\nERROR fake"""),
                "a line break in a value cannot start a new line");
@@ -43,14 +42,14 @@ procedure IO_Tests is
          declare
             LINE : constant Str :=
                Format_Line (Error_Level, "say ""hi""",
-                       Field ("n", -3) & Field ("bytes", Str'("a") & Char'Val (16#FF#))
-                       & Field ("name", Str'("Zo") & E_UMLAUT));
+                       Field ("n", -3) & Field ("bytes", "a" & Char'Val (16#FF#))
+                       & Field ("name", "Zo" & E_UMLAUT));
          begin
             Check (LINE (1..9) = "{""time"":""" and then LINE (LINE'Last) = '}', "a JSON log line: an object");
             Check (Has (LINE, """level"":""error"",""message"":""say \""hi\"""",""n"":-3,"),
                "JSON: level, message, number");
             Check (Has (LINE, """bytes"":""a\u00ff"""), "JSON: invalid UTF-8 escaped");
-            Check (Has (LINE, Str'("""name"":""Zo") & E_UMLAUT & """"),
+            Check (Has (LINE, """name"":""Zo" & E_UMLAUT & """"),
                "JSON: UTF-8 kept");
          end;
          Set_Log_Sink (Log_Capture.Keep'Access);
@@ -106,7 +105,7 @@ procedure IO_Tests is
 
          -- Runs log_writer with standard error to a file; checks what it wrote.
          procedure Check_Output (Mode : Str) is
-            OUTPUT_FILE : constant Str := Str'("obj/log_writer_") & Mode & ".txt";
+            OUTPUT_FILE : constant Str := "obj/log_writer_" & Mode & ".txt";
             Code        : Interfaces.C.int;
             File        : Text_IO.File_Type;
             Next        : array (1..6) of Natural := (others => 1);

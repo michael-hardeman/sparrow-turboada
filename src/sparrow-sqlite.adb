@@ -32,11 +32,10 @@ package body Sparrow.Sqlite is
    -- Imports --
    -------------
 
-   -- TODO: BUG-1: string arguments are addresses; a C import of an unconstrained array also passes its bounds.
-   function C_Open             (File : System.Address; Handle : access System.Address; Flags : int; Vfs : System.Address) return int
+   function C_Open             (File : Str; Handle : access System.Address; Flags : int; Vfs : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_open_v2";
    function C_Exec             (Handle   : System.Address;
-                                Sql      : System.Address;
+                                Sql      : Str;
                                 Callback : System.Address;
                                 Argument : System.Address;
                                 Error    : access System.Address) return int
@@ -61,51 +60,51 @@ package body Sparrow.Sqlite is
                          Destructor : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_bind_blob";
 
-   function C_Close              (Handle : System.Address)                    return int
+   function C_Close             (Handle : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_close_v2";
-   function C_Changes            (Handle : System.Address)                    return int
+   function C_Changes           (Handle : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_changes";
-   function C_Last_Insert_Rowid  (Handle : System.Address)                    return Long
+   function C_Last_Insert_Rowid (Handle : System.Address) return Long
       with Import, Convention => C, External_Name => "sqlite3_last_insert_rowid";
-   function C_Errmsg             (Handle : System.Address)                    return System.Address
+   function C_Errmsg            (Handle : System.Address) return System.Address
       with Import, Convention => C, External_Name => "sqlite3_errmsg";
-   function C_Errstr             (Code : int)                                 return System.Address
+   function C_Errstr            (Code : int) return System.Address
       with Import, Convention => C, External_Name => "sqlite3_errstr";
-   function C_Extended_Codes     (Handle : System.Address; On : int)          return int
+   function C_Extended_Codes    (Handle : System.Address; On : int) return int
       with Import, Convention => C, External_Name => "sqlite3_extended_result_codes";
-   function C_Busy_Timeout       (Handle : System.Address; Milliseconds : int) return int
+   function C_Busy_Timeout      (Handle : System.Address; Milliseconds : int) return int
       with Import, Convention => C, External_Name => "sqlite3_busy_timeout";
-   function C_Finalize           (Statement : System.Address)                 return int
+   function C_Finalize          (Statement : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_finalize";
-   function C_Db_Handle          (Statement : System.Address)                 return System.Address
+   function C_Db_Handle         (Statement : System.Address) return System.Address
       with Import, Convention => C, External_Name => "sqlite3_db_handle";
-   function C_Step               (Statement : System.Address)                 return int
+   function C_Step              (Statement : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_step";
-   function C_Reset              (Statement : System.Address)                 return int
+   function C_Reset             (Statement : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_reset";
-   function C_Clear_Bindings     (Statement : System.Address)                 return int
+   function C_Clear_Bindings    (Statement : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_clear_bindings";
-   function C_Column_Count       (Statement : System.Address)                 return int
+   function C_Column_Count      (Statement : System.Address) return int
       with Import, Convention => C, External_Name => "sqlite3_column_count";
-   function C_Bind_Null          (Statement : System.Address; Index : int)    return int
+   function C_Bind_Null         (Statement : System.Address; Index : int) return int
       with Import, Convention => C, External_Name => "sqlite3_bind_null";
-   function C_Bind_Int64         (Statement : System.Address; Index : int; Value : Long)   return int
+   function C_Bind_Int64        (Statement : System.Address; Index : int; Value : Long) return int
       with Import, Convention => C, External_Name => "sqlite3_bind_int64";
-   function C_Bind_Double        (Statement : System.Address; Index : int; Value : double) return int
+   function C_Bind_Double       (Statement : System.Address; Index : int; Value : double) return int
       with Import, Convention => C, External_Name => "sqlite3_bind_double";
-   function C_Column_Name        (Statement : System.Address; Column : int)   return System.Address
+   function C_Column_Name       (Statement : System.Address; Column : int) return System.Address
       with Import, Convention => C, External_Name => "sqlite3_column_name";
-   function C_Column_Type        (Statement : System.Address; Column : int)   return int
+   function C_Column_Type       (Statement : System.Address; Column : int) return int
       with Import, Convention => C, External_Name => "sqlite3_column_type";
-   function C_Column_Text        (Statement : System.Address; Column : int)   return System.Address
+   function C_Column_Text       (Statement : System.Address; Column : int) return System.Address
       with Import, Convention => C, External_Name => "sqlite3_column_text";
-   function C_Column_Blob        (Statement : System.Address; Column : int)   return System.Address
+   function C_Column_Blob       (Statement : System.Address; Column : int) return System.Address
       with Import, Convention => C, External_Name => "sqlite3_column_blob";
-   function C_Column_Bytes       (Statement : System.Address; Column : int)   return int
+   function C_Column_Bytes      (Statement : System.Address; Column : int) return int
       with Import, Convention => C, External_Name => "sqlite3_column_bytes";
-   function C_Column_Int64       (Statement : System.Address; Column : int)   return Long
+   function C_Column_Int64      (Statement : System.Address; Column : int) return Long
       with Import, Convention => C, External_Name => "sqlite3_column_int64";
-   function C_Column_Double      (Statement : System.Address; Column : int)   return double
+   function C_Column_Double     (Statement : System.Address; Column : int) return double
       with Import, Convention => C, External_Name => "sqlite3_column_double";
 
    procedure C_Free (Item : System.Address) with Import, Convention => C, External_Name => "sqlite3_free";
@@ -129,10 +128,9 @@ package body Sparrow.Sqlite is
       end;
 
    function Execute (Handle : System.Address; Sql : Str) return int is
-      TEXT  : aliased constant Str := To_C (Sql);
       Error : aliased System.Address := System.Null_Address;
       begin
-         return Code : constant int := C_Exec (Handle, TEXT'Address, System.Null_Address, System.Null_Address, Error'Access) do
+         return Code : constant int := C_Exec (Handle, To_C (Sql), System.Null_Address, System.Null_Address, Error'Access) do
             if Error /= System.Null_Address then C_Free (Error); end if;
          end return;
       end;
@@ -154,7 +152,6 @@ package body Sparrow.Sqlite is
             when Read_Only  => SQLITE_OPEN_READONLY,
             when Read_Write => SQLITE_OPEN_READWRITE,
             when Create     => SQLITE_OPEN_READWRITE + SQLITE_OPEN_CREATE) + SQLITE_OPEN_URI;
-      FILE   : aliased constant Str := To_C (Path);
       Handle : aliased System.Address := System.Null_Address;
       Code   : int;
       begin
@@ -163,7 +160,7 @@ package body Sparrow.Sqlite is
          elsif Has_Nul (Path) then
             raise Database_Error with "a database path cannot hold a NUL character";
          end if;
-         Code := C_Open (FILE'Address, Handle'Access, FLAGS, System.Null_Address);
+         Code := C_Open (To_C (Path), Handle'Access, FLAGS, System.Null_Address);
          if Code /= SQLITE_OK then
             declare
                MESSAGE : constant Str := (if Handle = System.Null_Address then "out of memory" else From_C (C_Errmsg (Handle)));

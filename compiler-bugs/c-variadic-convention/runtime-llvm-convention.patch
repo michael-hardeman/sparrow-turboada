@@ -1,0 +1,11 @@
+--- a/turboada-runtime.ada
++++ b/turboada-runtime.ada
+@@ -2522,7 +2522,7 @@
+ end;
+ package body Calendar is
+   function Rt_Time return Duration;
+-  pragma Import (Llvm, Rt_Time, "__ada_clock");
++  pragma Import (Ada, Rt_Time, "__ada_clock");
+   Epoch       : constant := 2440588;
+   Day_Seconds : constant Duration := 86_400.0;
+   Time_First  :          Duration;

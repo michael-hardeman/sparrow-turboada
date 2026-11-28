@@ -53,10 +53,10 @@ procedure Templates_Tests is
             "object section and dotted name");
          Equal (Rendered ("{{author.missing.deeper}}|{{name.x}}"), "|", "a dotted name through nothing");
          Equal (Rendered ("a{{! a comment }}b"), "ab", "comment");
-         Equal (Rendered (Str'("<ul>") & LF & "{{#list}}" & LF & "  <li>{{item}}</li>" & LF & "{{/list}}" & LF & "</ul>"),
-            Str'("<ul>") & LF & "  <li>one</li>" & LF & "  <li>two</li>" & LF & "  <li>three</li>" & LF & "</ul>",
+         Equal (Rendered ("<ul>" & LF & "{{#list}}" & LF & "  <li>{{item}}</li>" & LF & "{{/list}}" & LF & "</ul>"),
+            "<ul>" & LF & "  <li>one</li>" & LF & "  <li>two</li>" & LF & "  <li>three</li>" & LF & "</ul>",
             "standalone section lines leave no blank lines");
-         Equal (Rendered (Str'("  {{#yes}}  ") & CR & LF & "x" & LF & "{{/yes}}"), Str'("x") & LF, "standalone with CRLF");
+         Equal (Rendered ("  {{#yes}}  " & CR & LF & "x" & LF & "{{/yes}}"), "x" & LF, "standalone with CRLF");
          Equal (Rendered ("a {{#yes}}b{{/yes}} c"), "a b c", "inline sections keep their blanks");
          Equal (Rendered ("{{> nowhere}}x"), "x", "a partial without a library renders nothing");
 
@@ -66,7 +66,7 @@ procedure Templates_Tests is
          Equal (Rendered ("{{name"), "<invalid>", "an unclosed tag");
          Equal (Rendered ("{{=<% %>=}}"), "<invalid>", "changing delimiters is not supported");
          Equal (Rendered ("{{}}"), "<invalid>", "an empty tag");
-         Equal (Rendered (Str'("a") & Char'Val (255)), "<invalid>", "source that is not UTF-8");
+         Equal (Rendered ("a" & Char'Val (255)), "<invalid>", "source that is not UTF-8");
          declare
             Page  : Template;
             Valid : Boolean;
@@ -82,7 +82,7 @@ procedure Templates_Tests is
             Valid    : Boolean;
          begin
             Json.Parse (Document,
-               (Str'("{""name"":""Ada"",""list"":[{""item"":""one""},{""item"":2}],""tags"":[""a"",""<b>""],")
+               ("{""name"":""Ada"",""list"":[{""item"":""one""},{""item"":2}],""tags"":[""a"",""<b>""],"
                & """author"":{""name"":""Lovelace""},""yes"":true,""no"":null,""none"":[]}"), Valid);
             Check (Valid, "parse the JSON data");
             declare
@@ -111,7 +111,7 @@ procedure Templates_Tests is
             Set (Items, "name", "y", Within => Add_Item (Items, "items"));
             Render (Pages, "page", Source (Items), Into, Found);
             Check (Found, "render by name");
-            Equal (Content (Into), Str'("<h1>T</h1>") & LF & "<li>x</li>" & LF & "<li>y</li>" & LF, "partials");
+            Equal (Content (Into), "<h1>T</h1>" & LF & "<li>x</li>" & LF & "<li>y</li>" & LF, "partials");
             Clear (Into);
             Render (Pages, "absent", Source (Items), Into, Found);
             Check (not Found and then Into.Length = 0, "an absent template");

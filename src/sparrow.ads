@@ -50,16 +50,15 @@ package Sparrow is
 
    type Long is range -2**63..2**63 - 1;
 
-   -- These derive from Long before any operation on Long is declared, so they inherit none of them.
    type Unix_Seconds      is new Long;
    type Unix_Microseconds is new Long;
    type Unix_Nanoseconds  is new Long;
    type Milliseconds      is new Long;
    type Atomic_Count      is new Long; for Atomic_Count'Size use 64;
 
-   function Floor      (Item : Long_Float) return Long_Float;
-   function Ceiling    (Item : Long_Float) return Long_Float;
-   function Truncation (Item : Long_Float) return Long_Float;
+   function Floor      (Item : Long_Float) return Long_Float with Import, Convention => C, External_Name => "floor";
+   function Ceiling    (Item : Long_Float) return Long_Float with Import, Convention => C, External_Name => "ceil";
+   function Truncation (Item : Long_Float) return Long_Float with Import, Convention => C, External_Name => "trunc";
 
    ---------
    -- Str --
@@ -82,7 +81,6 @@ package Sparrow is
    function Image     (Item : Long)    return Str;
    function Image     (Item : Integer) return Str;
    function Value     (Item : Str)     return Long;
-   -- TODO: BUG-4: a record aggregate does not slide an array component, so callers rebase with Slid.
    function Slid      (Item : Str)     return Str;
 
    procedure Parse_Decimal (Source : Str; Value : in out Long; Valid : in out Boolean);
@@ -209,7 +207,7 @@ package Sparrow is
 
    type Str_Unbound is private;
 
-   function NULL_STR_UNBOUND return Str_Unbound;
+   NULL_STR_UNBOUND : constant Str_Unbound;
 
    function To_Str_Unbound (Item : Str)                                      return Str_Unbound;
    function To_Str         (Item : Str_Unbound)                              return Str;
@@ -387,9 +385,7 @@ private
    procedure Adjust   (Item : in out Str_Unbound);
    procedure Finalize (Item : in out Str_Unbound);
 
-   -- TODO: BUG-15: a function, not a constant: a library-level controlled object gives the root a finalizer, which
-   -- every child module then defines again, and the program link fails.
-   function NULL_STR_UNBOUND return Str_Unbound is ((Data => null, Last => 0));
+   NULL_STR_UNBOUND : constant Str_Unbound := (Controlled with Data => null, Last => 0);
 
    type File_Handle is record
          Descriptor : Integer := -1;
@@ -431,7 +427,6 @@ private
       -- Descriptor --
       ----------------
 
-      -- A file descriptor, or a SOCKET on Windows.
       type Descriptor is range -1..2 ** 63 - 1;
 
       NO_DESCRIPTOR : constant Descriptor := -1;
@@ -460,9 +455,7 @@ private
             Code : Integer    := 0;
          end record;
 
-      -- TODO: BUG-23: a constant here, read from a child or subunit, is left undeclared in its module by a project
-      -- build; a function is not.
-      function NO_ERROR return Error is ((Kind => None, Code => 0));
+      NO_ERROR : constant Error := (Kind => None, Code => 0);
 
       function Succeeded (Result : Error) return Boolean is (Result.Kind = None);
       function Message   (Result : Error) return Str;

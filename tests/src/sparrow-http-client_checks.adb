@@ -60,7 +60,7 @@ package body Sparrow.Http.Client_Checks is
          Checks.Equal (Target_Of ("http://h:0/"), "!", "a URL: port 0");
          Checks.Equal (Target_Of ("http://h:65536/"), "!", "a URL: a port past 65535");
          Checks.Equal (Target_Of ("http://h/a b"), "!", "a URL: a space in the path");
-         Checks.Equal (Target_Of (Str'("http://h/a") & CR & LF & "X: y"), "!", "a URL: a line break in the path");
+         Checks.Equal (Target_Of ("http://h/a" & CR & LF & "X: y"), "!", "a URL: a line break in the path");
          Checks.Equal (Target_Of ("http://h%0d/"), "!", "a URL: a host that is not a name");
          Checks.Equal (Target_Of ("http://[::1/"), "!", "a URL: an address not closed");
       end;
@@ -69,7 +69,7 @@ package body Sparrow.Http.Client_Checks is
       is (Parse_Head (Answer, Asked_Head, Max_Head_Length => 4096));
 
    procedure Head_Tests is
-      PLAIN : constant Str := Str'("HTTP/1.1 200 OK") & CRLF & "Content-Length: 5" & CRLF & "X-A:  b " & CRLF & CRLF
+      PLAIN : constant Str := "HTTP/1.1 200 OK" & CRLF & "Content-Length: 5" & CRLF & "X-A:  b " & CRLF & CRLF
                         & "hello";
       Head  : Response_Head := Head_Of (PLAIN);
       begin
@@ -78,26 +78,26 @@ package body Sparrow.Http.Client_Checks is
             and then Sparrow.Slice (PLAIN, Header_Value (PLAIN, Head, "x-a")) = "b",
             "a head: status, length, a header trimmed and found in any case");
          Checks.Check (Head_Of (PLAIN (PLAIN'First..PLAIN'Last - 7)).Outcome = Incomplete, "a head without its blank line");
-         Head := Head_Of (Str'("HTTP/1.0 204") & LF & LF);
+         Head := Head_Of ("HTTP/1.0 204" & LF & LF);
          Checks.Check (Head.Outcome = Complete and then Head.Minor_Version = 0 and then Head.Framing = No_Body,
             "a head: HTTP/1.0, bare line feeds, no reason, no body for 204");
          Checks.Check (Head_Of (PLAIN, Asked_Head => True).Framing = No_Body, "a head: no body after HEAD");
-         Checks.Check (Head_Of (Str'("HTTP/1.1 200 OK") & CRLF & CRLF).Framing = Until_Close, "a head: neither length nor chunked");
-         Checks.Check (Head_Of (Str'("HTTP/1.1 200 OK") & CRLF & "Content-Length: 3" & CRLF & "Transfer-Encoding: gzip, Chunked"
+         Checks.Check (Head_Of ("HTTP/1.1 200 OK" & CRLF & CRLF).Framing = Until_Close, "a head: neither length nor chunked");
+         Checks.Check (Head_Of ("HTTP/1.1 200 OK" & CRLF & "Content-Length: 3" & CRLF & "Transfer-Encoding: gzip, Chunked"
                     & CRLF & CRLF).Framing = Chunks, "a head: chunked last wins over a length");
-         Checks.Check (Head_Of (Str'("HTTP/1.1 200 OK") & CRLF & "Transfer-Encoding: chunked, gzip" & CRLF & CRLF).Framing
+         Checks.Check (Head_Of ("HTTP/1.1 200 OK" & CRLF & "Transfer-Encoding: chunked, gzip" & CRLF & CRLF).Framing
             = Until_Close, "a head: chunked not last");
-         Checks.Check (Head_Of (Str'("HTTP/1.1 200 OK") & CRLF & "Content-Length: 3" & CRLF & "Content-Length: 3" & CRLF & CRLF)
+         Checks.Check (Head_Of ("HTTP/1.1 200 OK" & CRLF & "Content-Length: 3" & CRLF & "Content-Length: 3" & CRLF & CRLF)
             .Outcome = Complete, "a head: a length repeated alike");
          declare
             BAD_HEADS : constant array (1..11) of Str_Unbound :=
-                    (To_Str_Unbound (Str'("HTTP/1.1 200 OK") & CRLF & "Content-Length: 3" & CRLF & "Content-Length: 4"),
-                    To_Str_Unbound (Str'("HTTP/1.1 200 OK") & CRLF & "Content-Length: -3"),
-                    To_Str_Unbound (Str'("HTTP/1.1 200 OK") & CRLF & "Content-Length: 99999999999999999999"),
-                    To_Str_Unbound (Str'("HTTP/1.1 200 OK") & CRLF & "X-A: b" & CRLF & " folded"),
-                    To_Str_Unbound (Str'("HTTP/1.1 200 OK") & CRLF & "X A: b"),
-                    To_Str_Unbound (Str'("HTTP/1.1 200 OK") & CRLF & ": b"),
-                    To_Str_Unbound (Str'("HTTP/1.1 200 OK") & CRLF & "X-A: b" & NUL),
+                    (To_Str_Unbound ("HTTP/1.1 200 OK" & CRLF & "Content-Length: 3" & CRLF & "Content-Length: 4"),
+                    To_Str_Unbound ("HTTP/1.1 200 OK" & CRLF & "Content-Length: -3"),
+                    To_Str_Unbound ("HTTP/1.1 200 OK" & CRLF & "Content-Length: 99999999999999999999"),
+                    To_Str_Unbound ("HTTP/1.1 200 OK" & CRLF & "X-A: b" & CRLF & " folded"),
+                    To_Str_Unbound ("HTTP/1.1 200 OK" & CRLF & "X A: b"),
+                    To_Str_Unbound ("HTTP/1.1 200 OK" & CRLF & ": b"),
+                    To_Str_Unbound ("HTTP/1.1 200 OK" & CRLF & "X-A: b" & NUL),
                     To_Str_Unbound ("HTTP/2.0 200 OK"),
                     To_Str_Unbound ("HTTP/1.1 20 OK"),
                     To_Str_Unbound ("HTTP/1.1 200OK"),
@@ -105,14 +105,14 @@ package body Sparrow.Http.Client_Checks is
          begin
             for Bad of BAD_HEADS loop
                Checks.Check (Head_Of (To_Str (Bad) & CRLF & CRLF).Outcome = Invalid,
-                  Str'("a head refused: ") & To_Str (Bad) (1..Natural'Min (Length (Bad), 60)));
+                  "a head refused: " & To_Str (Bad) (1..Natural'Min (Length (Bad), 60)));
             end loop;
          end;
          declare
-            Many : Str_Unbound := To_Str_Unbound (Str'("HTTP/1.1 200 OK") & CRLF);
+            Many : Str_Unbound := To_Str_Unbound ("HTTP/1.1 200 OK" & CRLF);
          begin
             for Index in 1..Client_Wire.MAX_HEADERS + 1 loop
-               Append (Many, Str'("X: y") & CRLF);
+               Append (Many, "X: y" & CRLF);
             end loop;
             Checks.Check (Head_Of (To_Str (Many) & CRLF).Outcome = Invalid, "a head: more than Max_Headers");
          end;
@@ -215,7 +215,7 @@ package body Sparrow.Http.Client_Checks is
    end;
 
    procedure Script_Tests is
-      BASE     : constant Str := Str'("http://127.0.0.1:") & "18476";
+      BASE     : constant Str := "http://127.0.0.1:" & "18476";
       Answer   : Client_Response;
       Problem  : Str_Unbound;
       Requests : Str_Unbound;
@@ -225,69 +225,69 @@ package body Sparrow.Http.Client_Checks is
       function Says (Fragment : Str) return Boolean
          is (Sparrow.Index (To_Str (Problem), Fragment) > 0);
          begin
-            Scripted (Only (Str'("HTTP/1.1 100 Continue") & CRLF & CRLF & "HTTP/1.1 200 OK" & CRLF & "Content-Length: 2"
+            Scripted (Only ("HTTP/1.1 100 Continue" & CRLF & CRLF & "HTTP/1.1 200 OK" & CRLF & "Content-Length: 2"
                        & CRLF & CRLF & "hi"), 1, BASE & "/a?b=1", Answer, Problem, Requests);
             Checks.Check (To_Str (Problem) = "" and then Status (Answer) = 200 and then Content (Answer) = "hi",
                "scripted: an interim answer is passed over");
-            Checks.Check (Sparrow.Index (To_Str (Requests), Str'("GET /a?b=1 HTTP/1.1") & CRLF & "Host: 127.0.0.1:18476"
+            Checks.Check (Sparrow.Index (To_Str (Requests), "GET /a?b=1 HTTP/1.1" & CRLF & "Host: 127.0.0.1:18476"
                                   & CRLF) = 1
-                 and then Sparrow.Index (To_Str (Requests), Str'("Connection: close") & CRLF) > 0,
+                 and then Sparrow.Index (To_Str (Requests), "Connection: close" & CRLF) > 0,
                  "scripted: the request line, Host with its port, Connection: close");
 
-            Scripted (Only (Str'("HTTP/1.0 200 OK") & CRLF & CRLF & "all of it"), 1, BASE & "/", Answer, Problem, Requests);
+            Scripted (Only ("HTTP/1.0 200 OK" & CRLF & CRLF & "all of it"), 1, BASE & "/", Answer, Problem, Requests);
             Checks.Check (To_Str (Problem) = "" and then Content (Answer) = "all of it" and then Version (Answer) = 10,
                "scripted: content up to the end of the connection, HTTP/1.0");
 
-            Scripted (Only (Str'("HTTP/1.1 200 OK") & CRLF & "Transfer-Encoding: chunked" & CRLF & CRLF & "3" & CRLF & "abc"
+            Scripted (Only ("HTTP/1.1 200 OK" & CRLF & "Transfer-Encoding: chunked" & CRLF & CRLF & "3" & CRLF & "abc"
                        & CRLF & "2;x=y" & CRLF & "de" & CRLF & "0" & CRLF & "T: 1" & CRLF & CRLF),
                    1, BASE & "/", Answer, Problem, Requests);
             Checks.Check (To_Str (Problem) = "" and then Content (Answer) = "abcde", "scripted: chunked content");
 
-            Scripted (Only (Str'("HTTP/1.1 200 OK") & LF & "X-A: b" & LF & "Content-Length: 1" & LF & LF
+            Scripted (Only ("HTTP/1.1 200 OK" & LF & "X-A: b" & LF & "Content-Length: 1" & LF & LF
                        & "z"), 1, BASE & "/", Answer, Problem, Requests);
             Checks.Check (To_Str (Problem) = "" and then Header (Answer, "X-A") = "b" and then Content (Answer) = "z",
                "scripted: lines ended by bare line feeds");
 
-            Scripted (Only (Str'("HTTP/1.1 200 OK") & CRLF & "Content-Length: 10" & CRLF & CRLF & "abc"), 1, BASE & "/",
+            Scripted (Only ("HTTP/1.1 200 OK" & CRLF & "Content-Length: 10" & CRLF & CRLF & "abc"), 1, BASE & "/",
                    Answer, Problem, Requests);
             Checks.Check (Says ("cut short"), "scripted: content shorter than its length raises");
 
-            Scripted (Only (Str'("HTTP/1.1 200 OK") & CRLF & "Transfer-Encoding: chunked" & CRLF & CRLF & "3" & CRLF & "ab"),
+            Scripted (Only ("HTTP/1.1 200 OK" & CRLF & "Transfer-Encoding: chunked" & CRLF & CRLF & "3" & CRLF & "ab"),
                    1, BASE & "/", Answer, Problem, Requests);
             Checks.Check (Says ("cut short"), "scripted: chunked content cut short raises");
 
-            Scripted (Only (Str'("HTTP/1.1 200 OK") & CRLF & "Transfer-Encoding: chunked" & CRLF & CRLF & "zz" & CRLF), 1,
+            Scripted (Only ("HTTP/1.1 200 OK" & CRLF & "Transfer-Encoding: chunked" & CRLF & CRLF & "zz" & CRLF), 1,
                    BASE & "/", Answer, Problem, Requests);
             Checks.Check (Says ("malformed"), "scripted: malformed chunks raise");
 
-            Scripted (Only (Str'("220 smtp.example ESMTP") & CRLF & CRLF), 1, BASE & "/", Answer, Problem, Requests);
+            Scripted (Only ("220 smtp.example ESMTP" & CRLF & CRLF), 1, BASE & "/", Answer, Problem, Requests);
             Checks.Check (Says ("not HTTP"), "scripted: an answer that is not HTTP raises");
 
             Scripted (Only (""), 1, BASE & "/", Answer, Problem, Requests);
             Checks.Check (Says ("without answering"), "scripted: a connection closed without an answer raises");
 
-            Scripted (Only (Str'("HTTP/1.1 200 OK") & CRLF & "Content-Length: 5000" & CRLF & CRLF), 1, BASE & "/", Answer,
+            Scripted (Only ("HTTP/1.1 200 OK" & CRLF & "Content-Length: 5000" & CRLF & CRLF), 1, BASE & "/", Answer,
                    Problem, Requests, Using => (Max_Response => 1000, others => <>));
             Checks.Check (Says ("larger than"), "scripted: a length past Max_Response raises before reading");
 
             Scripted (Only (SILENT), 1, BASE & "/", Answer, Problem, Requests, Using => (Timeout => 300, others => <>));
-            Checks.Check (Says ("time ran out"), Str'("scripted: a server that never answers runs out of time (said: ")
+            Checks.Check (Says ("time ran out"), "scripted: a server that never answers runs out of time (said: "
                & To_Str (Problem) & ")");
 
-            Scripted ((To_Str_Unbound (Str'("HTTP/1.1 302 Found") & CRLF & "Location: http://localhost:18476/next"
+            Scripted ((To_Str_Unbound ("HTTP/1.1 302 Found" & CRLF & "Location: http://localhost:18476/next"
                                   & CRLF & "Content-Length: 0" & CRLF & CRLF),
-                    To_Str_Unbound (Str'("HTTP/1.1 200 OK") & CRLF & "Content-Length: 4" & CRLF & CRLF & "done"),
+                    To_Str_Unbound ("HTTP/1.1 200 OK" & CRLF & "Content-Length: 4" & CRLF & CRLF & "done"),
                     others => <>),
                    2, BASE & "/first", Answer, Problem, Requests, Headers => "Authorization: Bearer secret",
                    Using => (Follow_Redirects => True, others => <>));
             Checks.Check (To_Str (Problem) = "" and then Content (Answer) = "done"
                and then Occurrences (To_Str (Requests), "Authorization: Bearer secret") = 1
-               and then Sparrow.Index (To_Str (Requests), Str'("GET /next HTTP/1.1") & CRLF
+               and then Sparrow.Index (To_Str (Requests), "GET /next HTTP/1.1" & CRLF
                                       & "Host: localhost:18476") > 0,
                "scripted: a redirect to another host is followed without the caller's headers");
 
-            Scripted ((To_Str_Unbound (Str'("HTTP/1.1 307 Temporary") & CRLF & "Location: again" & CRLF & CRLF),
-                    To_Str_Unbound (Str'("HTTP/1.1 200 OK") & CRLF & "Content-Length: 2" & CRLF & CRLF & "ok"),
+            Scripted ((To_Str_Unbound ("HTTP/1.1 307 Temporary" & CRLF & "Location: again" & CRLF & CRLF),
+                    To_Str_Unbound ("HTTP/1.1 200 OK" & CRLF & "Content-Length: 2" & CRLF & CRLF & "ok"),
                     others => <>),
                    2, BASE & "/dir/first", Answer, Problem, Requests, Headers => "X-Kept: 1",
                    Using => (Follow_Redirects => True, others => <>));
@@ -311,7 +311,7 @@ package body Sparrow.Http.Client_Checks is
             Refused ("http://127.0.0.1:18478/", "", "a refused connection raises Request_Error");
             Refused ("ftp://127.0.0.1/", "", "another scheme raises Request_Error");
             Refused ("http://127.0.0.1/a b", "", "a space in the URL raises Request_Error");
-            Refused ("http://127.0.0.1/", Str'("X: a") & CR & "Injected: b", "a CR inside a header line is refused");
+            Refused ("http://127.0.0.1/", "X: a" & CR & "Injected: b", "a CR inside a header line is refused");
             Refused ("http://127.0.0.1/", "No colon", "a header line without a name is refused");
             Refused ("http://127.0.0.1/", "Host: elsewhere", "a Host header from the caller is refused");
             Refused ("http://127.0.0.1/", "", "a method that is not a token is refused", Method => "GET /x");
@@ -376,7 +376,7 @@ package body Sparrow.Http.Client_Checks is
          Checks.Check (Status (Answer) = 200 and then Content (Answer) = ""
             and then Header (Answer, "Content-Length") = "5", Mode & "HEAD: the length, no content");
 
-         Get (Base & "/who/ada", Answer, Headers => Str'("X-Extra: 1") & LF & "Accept: text/plain",
+         Get (Base & "/who/ada", Answer, Headers => "X-Extra: 1" & LF & "Accept: text/plain",
                  Using => Using);
          Checks.Check (Content (Answer) = "worker ada", Mode & "extra headers");
 
@@ -409,7 +409,7 @@ package body Sparrow.Http.Client_Checks is
 
    procedure Run is
       begin
-         Checks.Check (Url_Encode (Str'("a b&c=d/" & Checks.E_ACUTE & "~")) = "a%20b%26c%3Dd%2F%C3%A9~", "URL encoding");
+         Checks.Check (Url_Encode ("a b&c=d/" & Checks.E_ACUTE & "~") = "a%20b%26c%3Dd%2F%C3%A9~", "URL encoding");
          Checks.Check (Form_Pair ("grant type", "x+y") = "grant%20type=x%2By", "a form pair");
          Url_Tests;
          Head_Tests;

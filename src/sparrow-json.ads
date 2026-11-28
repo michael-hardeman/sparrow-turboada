@@ -1,4 +1,3 @@
-with Ada.Finalization;
 with Ada.Iterator_Interfaces;
 
 package Sparrow.Json is
@@ -161,21 +160,15 @@ private
          Next_Sibling : Node_Count := NO_NODE;
       end record;
 
-   type Node_Array        is array (Node_Index range <>) of Node;
-   type Node_Array_Access is access Node_Array;
+   type Node_Array is array (Node_Index range <>) of Node;
 
-   type Document (Node_Capacity : Node_Index; Text_Capacity : Positive) is new Ada.Finalization.Limited_Controlled with record
-         -- TODO: BUG-2, BUG-3: a discriminant array here is sized to the subtype's maximum, and a default that uses the discriminant is not evaluated.
-         Nodes       : Node_Array_Access;
+   type Document (Node_Capacity : Node_Index; Text_Capacity : Positive) is limited record
+         Nodes       : Node_Array (1..Node_Capacity);
          Node_Total  : Node_Count := 0;
+         Text        : Str (1..Text_Capacity) := (others => ' ');
          Text_Length : Natural    := 0;
          Parsed      : Boolean    := False;
-         -- TODO: BUG-11: a component after a discriminant array overlaps it, so the text is allocated in Initialize.
-         Text        : Sparrow.Ptr_Str;
       end record;
-
-   procedure Initialize (This : in out Document);
-   procedure Finalize   (This : in out Document);
 
    function Is_Valid (This : Document) return Boolean is (This.Parsed);
 

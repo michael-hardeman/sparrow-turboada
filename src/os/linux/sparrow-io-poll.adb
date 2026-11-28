@@ -31,14 +31,6 @@ package body Poll is
    function C_Eventfd       (Initial : unsigned; Flags : int)                                 return int
       with Import, Convention => C, External_Name => "eventfd";
 
-   -- TODO: BUG-24: the IO body's imports of these are not declared in this subunit's module, so it has its own.
-   function C_Read   (File : int; Into : System.Address; Count : size_t) return long
-      with Import, Convention => C, External_Name => "read";
-   function C_Write  (File : int; From : System.Address; Count : size_t) return long
-      with Import, Convention => C, External_Name => "write";
-   function C_Signal (Signal_Number : int; Handler : System.Address)     return System.Address
-      with Import, Convention => C, External_Name => "signal";
-
    function Reports_Changes return Boolean is (True);
 
    ------------

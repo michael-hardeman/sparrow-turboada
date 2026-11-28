@@ -70,9 +70,9 @@ package Sparrow.Valkey is
    -- Sessions and rate-limit buckets kept in Valkey, for Http.Table_Store and Http limits.
 
    function Sessions (Url         : Str;
-                   Prefix      : Str      := "sparrow:";
-                   Connections : Positive := 8;
-                   Trust_File  : Str      := "") return Http.Session_Table_Access;
+                      Prefix      : Str      := "sparrow:";
+                      Connections : Positive := 8;
+                      Trust_File  : Str      := "") return Http.Session_Table_Access;
 
    function Buckets (Url         : Str;
                      Name        : Str;
@@ -181,13 +181,9 @@ private
       Available : Natural              := Size;
    end;
 
-   type Lender_Access is access Lender;
-
-   -- TODO: BUG-30: the lender is allocated apart: a protected component sized by a discriminant, inside a record with a
-   -- discriminant, crashes or hangs its callers.
    type Pool (Size : Positive) is limited record
          Where : Server;
-         Guard : Lender_Access;
+         Guard : Lender (Size);
          Links : Connection_Array (1..Size);
       end record;
 

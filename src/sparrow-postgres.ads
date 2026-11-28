@@ -61,13 +61,12 @@ package Sparrow.Postgres is
    type Field        is private;
    type Connection   is limited private;
 
-   -- TODO: BUG-4: Slid rebases Name and Text; the aggregate raises CONSTRAINT_ERROR otherwise.
    function Define (Name, Text : Str; Parameter_Types : Type_Oid_Array := NO_PARAMETERS) return Statement
       is (Name_Length     => Name'Length,
           Text_Length     => Text'Length,
           Parameter_Count => Parameter_Types'Length,
-          Name            => Slid (Name),
-          Text            => Slid (Text),
+          Name            => Name,
+          Text            => Text,
           Parameter_Types => Parameter_Types);
 
    ----------------
@@ -190,9 +189,8 @@ package Sparrow.Postgres is
    -- Readers --
    -------------
 
-   -- TODO: BUG-35: limited, with unknown discriminants, as made only by Reader; a limited object initialized by a
-   -- function call is refused, so the reader is an ordinary private type.
-   type Result_Reader is private;
+   -- Made only by Reader, and not copied.
+   type Result_Reader (<>) is limited private;
 
    function Reader       (This : Connection; Result : Statement_Result) return Result_Reader;
    function Next_Row     (From : in out Result_Reader)                  return Boolean;

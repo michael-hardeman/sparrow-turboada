@@ -48,8 +48,7 @@ package body Note_Routes is
       Answer : Http.Client_Response;
       begin
          Trusted.Mark (Now);
-         -- TODO: BUG-26: through the prefix, Get is taken for the Method literal.
-         Get (URL, Answer, Headers => "Accept: application/json");
+         Http.Get (URL, Answer, Headers => "Accept: application/json");
          if Http.Status (Answer) /= 200 then
             Telemetry.Warning ("the issuer's keys were refused", Telemetry.Field ("url", URL),
                                   Telemetry.Field ("status", Long (Http.Status (Answer))));
@@ -77,7 +76,7 @@ package body Note_Routes is
    --------------
 
    STEPS : constant Sparrow.Postgres.Step_List :=
-      (1 => Sparrow.Postgres.Step (1, Str'("CREATE TABLE notes (")
+      (1 => Sparrow.Postgres.Step (1, "CREATE TABLE notes ("
                                                  & "  id      bigserial PRIMARY KEY,"
                                                  & "  owner   text NOT NULL,"
                                                  & "  body    text NOT NULL,"

@@ -1,0 +1,98 @@
+--- a/turboada.c
++++ b/turboada.c
+@@ -5494,6 +5494,7 @@
+   Slice           external_name;
+   Slice           link_name;
+   Convention_Kind convention;
++  u32             variadic_after;
+   enum { INTRINSIC_NONE, INTRINSIC_UNCHECKED_CONVERSION,
+          INTRINSIC_UNCHECKED_DEALLOCATION,
+          INTRINSIC_ASSERT } intrinsic;
+@@ -8082,6 +8083,7 @@
+ void    Apply_Pragma_External_Name              (Symbol *sym, Node_List *args);
+ bool    Convention_Named_By                     (Node *conv_node,
+                                                  Convention_Kind *named);
++u32     C_Variadic_Named_By                     (Node *conv_node);
+ bool    Convention_Admits_Entity                (Node *conv_node, Symbol *sym,
+                                                  Convention_Kind convention);
+ void    Apply_Pragma_Convention                 (Symbol *sym, Node *conv_node);
+@@ -54152,8 +54154,27 @@
+       (int) sym->name.length, sym->name.data);
+ }
+ 
++u32 C_Variadic_Named_By (Node *conv_node) {
++  if (not (conv_node and conv_node->kind == NK_IDENTIFIER)) return 0;
++  Slice name   = conv_node->string_val.text;
++  Slice prefix = S ("C_Variadic_");
++  if (name.length <= prefix.length or name.length > prefix.length + 2 or
++      strncasecmp (name.data, prefix.data, prefix.length) != 0)
++    return 0;
++  u32 fixed = 0;
++  for (u32 k = prefix.length; k < name.length; k++) {
++    if (not isdigit ((unsigned char) name.data[k])) return 0;
++    fixed = fixed * 10 + (u32) (name.data[k] - '0');
++  }
++  return fixed <= 16 ? fixed + 1 : 0;
++}
++
+ bool Convention_Named_By (Node *conv_node, Convention_Kind *named) {
+   if (not (conv_node and conv_node->kind == NK_IDENTIFIER)) return false;
++  if (C_Variadic_Named_By (conv_node)) {
++    *named = CONVENTION_C;
++    return true;
++  }
+   for (u32 k = 0; k < CONVENTION_COUNT; k++)
+     if (Convention_Property_Table[k].may_be_named and
+         Slices_Match (conv_node->string_val.text,
+@@ -54185,7 +54206,9 @@
+   if (not Convention_Named_By (conv_node, &convention) or
+       not Convention_Admits_Entity (conv_node, sym, convention))
+     return;
+-  sym->convention = convention;
++  sym->convention     = convention;
++  sym->variadic_after = Is_Subprogram (sym) ? C_Variadic_Named_By (conv_node)
++                                            : 0;
+ 
+   Type *type = sym->kind == SYMBOL_TYPE ? sym->type : NULL;
+   Type *full = type ? Get_Underlying (type) : NULL;
+@@ -89593,12 +89616,16 @@
+     Emit_Extern_Subprogram (target);
+   if (not Subprogram_Can_Raise (target)) Emit_Next_Call_Cannot_Raise ();
+   u32 result = 0;
++  const char *variadic = not indirect and target->variadic_after
++                       ? Arena_Format ("%s ", Spell_Formal_Parameter_List (
++                                                target, false))
++                       : "";
+   if (sym->return_type and not call->build_in_place and
+       not c_operands.result_storage)
+-    result = Emit_Call_Result_Begin (indirect ? "%s " : "%s @",
+-                                     Spell_Return_Rep (convention));
++    result = Emit_Call_Result_Begin (indirect ? "%s " : "%s %s@",
++                                     Spell_Return_Rep (convention), variadic);
+   else
+-    Emit_Call_Void_Begin (indirect ? "void " : "void @");
++    Emit_Call_Void_Begin (indirect ? "void " : "void %s@", variadic);
+   if (indirect) Emit ("%s",  REG (call->through.code.reg));
+   else          Emit_Symbol_Name (target);
+   Emit ("(");
+@@ -99765,6 +99792,9 @@
+   if (BIP_Is_BIP_Function (sym))
+     Emit_Build_In_Place_Operands (sym, 0, false, 0, with_names, need_comma);
+   for (u32 i = 0; i < sym->parameter_count; i++) {
++    if (sym->variadic_after and not with_names and
++        i + 1 == sym->variadic_after)
++      break;
+     if (Formal_Is_Passed_By_C_Copy (sym, i)) {
+       Emit_C_Formal (sym, i, NULL, with_names, need_comma);
+       continue;
+@@ -99789,6 +99819,10 @@
+   }
+   Emit_Constrained_Flag_Operands (sym, NULL, with_names, need_comma);
+   Emit_Hidden_Levels (sym, NULL, with_names, need_comma);
++  if (sym->variadic_after and not with_names) {
++    Emit_Operand_Separator (need_comma);
++    Emit ("...");
++  }
+ }
+ 
+ const char *Pick_Linkage () {

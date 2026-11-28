@@ -81,7 +81,7 @@ package Sparrow_Platform is
    O_RDONLY        : constant := 0;
    O_WRONLY_CREATE : constant := 8#1101#;   -- O_WRONLY | O_CREAT | O_TRUNC
 
-   -- TODO: BUG-22: the symbol names are literals here, the one place each system's are written.
+   -- The one place each system's symbol names are written.
    function C_Stat    (Path : System.Address; Into : System.Address) return int
       with Import, Convention => C, External_Name => "stat";
    function C_Opendir (Path : System.Address)                        return System.Address

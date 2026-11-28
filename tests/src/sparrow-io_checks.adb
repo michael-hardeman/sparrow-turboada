@@ -186,7 +186,7 @@ package body Sparrow.IO_Checks is
                        when 13 => "g::1",              when 14 => "::1.2.3", when 15 => "1:2:3:4:5:6:7:1.2.3.4",
                        when 16 => "01.2.3.4",          when 17 => "1.2.3.04", when others => "");
                begin
-                  Checks.Check (Canonical (TEXT) = "invalid", Str'("malformed address refused: [") & TEXT & "]");
+                  Checks.Check (Canonical (TEXT) = "invalid", "malformed address refused: [" & TEXT & "]");
                end;
             end loop;
             Checks.Check (Canonical ("1:2:3:4:5:6:1.2.3.4") = "1:2:3:4:5:6:102:304", "IPv6: a full address ending in a quad");

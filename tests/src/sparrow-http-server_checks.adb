@@ -14,9 +14,6 @@ package body Sparrow.Http.Server_Checks is
 
    subtype Session_State is Session;
 
-   -- TODO: BUG-26: Http.Get (...) is taken for the Method literal, so the session's Get is renamed.
-   function Value_Of (This : Session_State; Name : Str; Default : Str_UTF8 := "") return Str_UTF8 renames Get;
-
    use type Tls.Outcome;
 
    function Contains (Text, Part : Str) return Boolean is (Sparrow.Index (Text, Part) > 0);
@@ -53,10 +50,10 @@ package body Sparrow.Http.Server_Checks is
          end loop;
          return Text : constant Str :=
             (case Chunks.State is
-              when Chunking.Done   => Content (Result) & (if First <= Framed'Last then Str'("+") & Framed (First..Framed'Last)
+              when Chunking.Done   => Content (Result) & (if First <= Framed'Last then "+" & Framed (First..Framed'Last)
                                 else ""),
-              when Chunking.Failed => Str'("!") & (if Chunks.Too_Large then " 413" else " 400"),
-              when others => Str'("?") & Content (Result))
+              when Chunking.Failed => "!" & (if Chunks.Too_Large then " 413" else " 400"),
+              when others => "?" & Content (Result))
          do
             Free (Result);
          end return;
@@ -64,28 +61,28 @@ package body Sparrow.Http.Server_Checks is
 
    procedure Chunk_Tests is
       FRAMED : constant Str :=
-         Str'("5") & CRLF & "hello" & CRLF & "6;name=value" & CRLF & " world" & CRLF & "0" & CRLF
+         "5" & CRLF & "hello" & CRLF & "6;name=value" & CRLF & " world" & CRLF & "0" & CRLF
          & "Trailer: x" & CRLF & CRLF;
       begin
          Checks.Equal (Decoded (FRAMED), "hello world", "chunked: sizes, an extension, a trailer");
          Checks.Equal (Decoded (FRAMED, Step => 1), "hello world", "chunked: the same a byte at a time");
          Checks.Equal (Decoded (FRAMED, Step => 7), "hello world", "chunked: seven bytes at a time");
-         Checks.Equal (Decoded (Str'("A") & CRLF & "0123456789" & CRLF & "0" & CRLF & CRLF), "0123456789", "chunked: hex sizes");
-         Checks.Equal (Decoded (Str'("0") & CRLF & CRLF & "GET"), "+GET", "chunked: what follows the body is left");
-         Checks.Equal (Decoded (Str'("5") & CRLF & "hel"), "?hel", "chunked: not finished");
-         Checks.Equal (Decoded (Str'("x") & CRLF), "! 400", "chunked: a size that is not hex");
-         Checks.Equal (Decoded (Str'("5") & CRLF & "helloX"), "! 400", "chunked: data longer than its size");
-         Checks.Equal (Decoded (Str'("5") & LF & "hello"), "! 400", "chunked: a bare LF");
-         Checks.Equal (Decoded (Str'("3E9") & CRLF), "! 413", "chunked: a chunk past the limit");
-         Checks.Equal (Decoded (Str'("FFFFFFFFFFFFFFFFFFFF") & CRLF), "! 413", "chunked: a size that overflows");
-         Checks.Equal (Decoded (Str'("1F4") & CRLF & (1..500 => 'a') & CRLF & "1F4" & CRLF & (1..500 => 'b') & CRLF & "1"
+         Checks.Equal (Decoded ("A" & CRLF & "0123456789" & CRLF & "0" & CRLF & CRLF), "0123456789", "chunked: hex sizes");
+         Checks.Equal (Decoded ("0" & CRLF & CRLF & "GET"), "+GET", "chunked: what follows the body is left");
+         Checks.Equal (Decoded ("5" & CRLF & "hel"), "?hel", "chunked: not finished");
+         Checks.Equal (Decoded ("x" & CRLF), "! 400", "chunked: a size that is not hex");
+         Checks.Equal (Decoded ("5" & CRLF & "helloX"), "! 400", "chunked: data longer than its size");
+         Checks.Equal (Decoded ("5" & LF & "hello"), "! 400", "chunked: a bare LF");
+         Checks.Equal (Decoded ("3E9" & CRLF), "! 413", "chunked: a chunk past the limit");
+         Checks.Equal (Decoded ("FFFFFFFFFFFFFFFFFFFF" & CRLF), "! 413", "chunked: a size that overflows");
+         Checks.Equal (Decoded ("1F4" & CRLF & (1..500 => 'a') & CRLF & "1F4" & CRLF & (1..500 => 'b') & CRLF & "1"
                     & CRLF), "! 413", "chunked: chunks that add up past the limit");
-         Checks.Equal (Decoded (Str'("1;") & (1..300 => 'e') & CRLF), "! 413", "chunked: endless framing");
+         Checks.Equal (Decoded ("1;" & (1..300 => 'e') & CRLF), "! 413", "chunked: endless framing");
       end;
 
    procedure Parser_Tests is
       SIMPLE : constant Str :=
-         Str'("GET /a/b?x=1&y=two HTTP/1.1") & CRLF & "Host: h" & CRLF & "X-Thing:  spaced value  " & CRLF & CRLF;
+         "GET /a/b?x=1&y=two HTTP/1.1" & CRLF & "Host: h" & CRLF & "X-Thing:  spaced value  " & CRLF & CRLF;
       HEAD : constant Request_Head := Parse_Head (SIMPLE);
       Many : Buffer;
       begin
@@ -98,57 +95,57 @@ package body Sparrow.Http.Server_Checks is
                "keep-alive by default, head length");
          end if;
 
-         Checks.Check (Status_Of (Str'("GET / HTTP/1.1") & CRLF & "Host: h" & CRLF) = 100, "incomplete head");
-         Checks.Check (Status_Of (Str'("GET / HTTP/1.0") & CRLF & CRLF) = OK, "HTTP/1.0 needs no Host");
-         Checks.Check (Status_Of (Str'("GET / HTTP/1.1") & CRLF & CRLF) = Bad_Request, "HTTP/1.1 without Host");
-         Checks.Check (Status_Of (Str'("GET / HTTP/1.1") & CRLF & "Host: a" & CRLF & "Host: b" & CRLF & CRLF) = Bad_Request,
+         Checks.Check (Status_Of ("GET / HTTP/1.1" & CRLF & "Host: h" & CRLF) = 100, "incomplete head");
+         Checks.Check (Status_Of ("GET / HTTP/1.0" & CRLF & CRLF) = OK, "HTTP/1.0 needs no Host");
+         Checks.Check (Status_Of ("GET / HTTP/1.1" & CRLF & CRLF) = Bad_Request, "HTTP/1.1 without Host");
+         Checks.Check (Status_Of ("GET / HTTP/1.1" & CRLF & "Host: a" & CRLF & "Host: b" & CRLF & CRLF) = Bad_Request,
             "two Host headers");
-         Checks.Check (Status_Of (Str'("GET / HTTP/1.1") & LF & "Host: h" & CRLF & CRLF) = Bad_Request, "a bare LF");
-         Checks.Check (Status_Of (Str'("GET / HTTP/1.1") & CRLF & "Host : h" & CRLF & CRLF) = Bad_Request, "a blank before ':'");
-         Checks.Check (Status_Of (Str'("GET / HTTP/1.1") & CRLF & "Host: h" & CRLF & " folded" & CRLF & CRLF) = Bad_Request,
+         Checks.Check (Status_Of ("GET / HTTP/1.1" & LF & "Host: h" & CRLF & CRLF) = Bad_Request, "a bare LF");
+         Checks.Check (Status_Of ("GET / HTTP/1.1" & CRLF & "Host : h" & CRLF & CRLF) = Bad_Request, "a blank before ':'");
+         Checks.Check (Status_Of ("GET / HTTP/1.1" & CRLF & "Host: h" & CRLF & " folded" & CRLF & CRLF) = Bad_Request,
             "an obs-fold line");
-         Checks.Check (Status_Of (Str'("GET / HTTP/2.0") & CRLF & "Host: h" & CRLF & CRLF) = Bad_Request, "an unknown version");
-         Checks.Check (Status_Of (Str'("GET http://x/ HTTP/1.1") & CRLF & "Host: h" & CRLF & CRLF) = Bad_Request,
+         Checks.Check (Status_Of ("GET / HTTP/2.0" & CRLF & "Host: h" & CRLF & CRLF) = Bad_Request, "an unknown version");
+         Checks.Check (Status_Of ("GET http://x/ HTTP/1.1" & CRLF & "Host: h" & CRLF & CRLF) = Bad_Request,
             "an absolute-form target");
-         Checks.Check (Status_Of (Str'("GET /a b HTTP/1.1") & CRLF & "Host: h" & CRLF & CRLF) = Bad_Request, "a blank in the target");
+         Checks.Check (Status_Of ("GET /a b HTTP/1.1" & CRLF & "Host: h" & CRLF & CRLF) = Bad_Request, "a blank in the target");
          declare
             CHUNKED : constant Str :=
-               Str'("POST / HTTP/1.1") & CRLF & "Host: h" & CRLF & "Transfer-Encoding: chunked" & CRLF & CRLF;
+               "POST / HTTP/1.1" & CRLF & "Host: h" & CRLF & "Transfer-Encoding: chunked" & CRLF & CRLF;
             HEAD    : constant Request_Head := Parse_Head (CHUNKED);
          begin
             Checks.Check (HEAD.Outcome = Complete and then HEAD.Chunked and then HEAD.Body_Length = 0, "a chunked body");
          end;
-         Checks.Check (Status_Of (Str'("POST / HTTP/1.1") & CRLF & "Host: h" & CRLF & "Transfer-Encoding: gzip, chunked" & CRLF
+         Checks.Check (Status_Of ("POST / HTTP/1.1" & CRLF & "Host: h" & CRLF & "Transfer-Encoding: gzip, chunked" & CRLF
                      & CRLF) = Not_Implemented, "other transfer codings are not implemented");
-         Checks.Check (Status_Of (Str'("POST / HTTP/1.1") & CRLF & "Host: h" & CRLF & "Transfer-Encoding: chunked" & CRLF
+         Checks.Check (Status_Of ("POST / HTTP/1.1" & CRLF & "Host: h" & CRLF & "Transfer-Encoding: chunked" & CRLF
                      & "Content-Length: 5" & CRLF & CRLF) = Bad_Request
-              and then Status_Of (Str'("POST / HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Length: 5" & CRLF
+              and then Status_Of ("POST / HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Length: 5" & CRLF
                            & "Transfer-Encoding: chunked" & CRLF & CRLF) = Bad_Request,
               "chunked with a length, either order: refused (request smuggling)");
-         Checks.Check (Status_Of (Str'("POST / HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Length: 2000000" & CRLF & CRLF,
+         Checks.Check (Status_Of ("POST / HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Length: 2000000" & CRLF & CRLF,
                      (Max_Head_Length => 1000, Max_Body_Length => 1000, Max_Streamed_Length => 0))
               = Payload_Too_Large
-              and then Status_Of (Str'("POST / HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Length: 2000000" & CRLF
+              and then Status_Of ("POST / HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Length: 2000000" & CRLF
                            & CRLF, (Max_Head_Length => 1000, Max_Body_Length => 1000,
                                  Max_Streamed_Length => 2_000_000)) = OK,
               "a length past both limits is refused; one a streamed route may take is not");
-         Checks.Check (Status_Of (Str'("POST / HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Length: 1" & CRLF
+         Checks.Check (Status_Of ("POST / HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Length: 1" & CRLF
                      & "Content-Length: 2" & CRLF & CRLF) = Bad_Request, "two different lengths");
-         Checks.Check (Status_Of (Str'("POST / HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Length: -1" & CRLF & CRLF)
+         Checks.Check (Status_Of ("POST / HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Length: -1" & CRLF & CRLF)
             = Bad_Request, "a negative length");
-         Checks.Check (Status_Of (Str'("POST / HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Length: 99999999999999999999"
+         Checks.Check (Status_Of ("POST / HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Length: 99999999999999999999"
                      & CRLF & CRLF) = Payload_Too_Large, "a huge length");
-         Checks.Check (Status_Of (Str'("GET / HTTP/1.1") & CRLF & "Host: h" & CRLF & "X: a" & NUL & "b" & CRLF & CRLF)
+         Checks.Check (Status_Of ("GET / HTTP/1.1" & CRLF & "Host: h" & CRLF & "X: a" & NUL & "b" & CRLF & CRLF)
             = Bad_Request, "a control character in a value");
-         Checks.Check (Status_Of (Str'("GET /") & (1..20_000 => 'a')) = Header_Fields_Too_Large, "an endless head");
-         Checks.Check (Status_Of (Str'("GET / HTTP/1.1") & CRLF & "Host: h" & CRLF & (1..100 => 'b') & ": c" & CRLF & CRLF,
+         Checks.Check (Status_Of ("GET /" & (1..20_000 => 'a')) = Header_Fields_Too_Large, "an endless head");
+         Checks.Check (Status_Of ("GET / HTTP/1.1" & CRLF & "Host: h" & CRLF & (1..100 => 'b') & ": c" & CRLF & CRLF,
                      (Max_Head_Length => 64, Max_Body_Length => 0, Max_Streamed_Length => 0))
               = Header_Fields_Too_Large,
               "a head over the limit");
 
-         Append (Many, Str'("GET / HTTP/1.1") & CRLF & "Host: h" & CRLF);
+         Append (Many, "GET / HTTP/1.1" & CRLF & "Host: h" & CRLF);
          for Index in 1..Max_Headers loop
-            Append (Many, Str'("X: y") & CRLF);
+            Append (Many, "X: y" & CRLF);
          end loop;
          Append (Many, CRLF);
          Checks.Check (Status_Of (Content (Many)) = Header_Fields_Too_Large, "too many headers");
@@ -242,7 +239,7 @@ package body Sparrow.Http.Server_Checks is
          Checks.Check (not Is_Safe_Path (".env") and then not Is_Safe_Path ("a/.git/config"), "no hidden files");
          Checks.Check (not Is_Safe_Path ("a//b") and then not Is_Safe_Path ("a/") and then not Is_Safe_Path (""),
             "no empty segments");
-         Checks.Check (not Is_Safe_Path (Str'("a") & NUL & "b") and then not Is_Safe_Path (Str'("a") & LF), "no control bytes");
+         Checks.Check (not Is_Safe_Path ("a" & NUL & "b") and then not Is_Safe_Path ("a" & LF), "no control bytes");
          Checks.Equal (Media_Type_Of ("site.CSS"), "text/css; charset=utf-8", "media type, any case");
          Checks.Equal (Media_Type_Of ("app.min.js"), "text/javascript; charset=utf-8", "media type, last extension");
          Checks.Equal (Media_Type_Of ("v1.2/README"), "application/octet-stream", "media type, no extension");
@@ -301,7 +298,7 @@ package body Sparrow.Http.Server_Checks is
                when Invalid_Pattern => Checks.Check (True, "a pattern without '/' is refused");
             end;
 
-            Load (Str'("GET /articles/hello%20world/comments/42?sort=new&q=a+b%21&flag HTTP/1.1") & CRLF & "Host: h" & CRLF
+            Load ("GET /articles/hello%20world/comments/42?sort=new&q=a+b%21&flag HTTP/1.1" & CRLF & "Host: h" & CRLF
                & "Cookie: session=abc; theme=""dark""" & CRLF & CRLF);
             Checks.Check (Valid, "load a request");
             Find (Routes, Request, Found);
@@ -316,11 +313,11 @@ package body Sparrow.Http.Server_Checks is
             Checks.Equal (Header (Request, "HOST"), "h", "header, any case");
             Checks.Check (Content (Request) = "", "no body");
 
-            Load (Str'("POST /articles/x HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Length: 13" & CRLF & CRLF
+            Load ("POST /articles/x HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Length: 13" & CRLF & CRLF
                & "name=A+B&c=%3D");
             Checks.Check (not Valid, "a body shorter than its length is refused");
             Free (Bytes);
-            Load (Str'("POST /articles/x HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Length: 14" & CRLF & CRLF
+            Load ("POST /articles/x HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Length: 14" & CRLF & CRLF
                & "name=A+B&c=%3D");
             Checks.Check (Valid, "load a request with a body");
             Checks.Equal (Form_Value (Request, "name"), "A B", "form value");
@@ -328,23 +325,23 @@ package body Sparrow.Http.Server_Checks is
             Find (Routes, Request, Found);
             Checks.Check (Answer_Of (Found) = "name=A+B&c=%3D", "POST route");
 
-            Load (Str'("GET /static/css/site.css HTTP/1.1") & CRLF & "Host: h" & CRLF & CRLF);
+            Load ("GET /static/css/site.css HTTP/1.1" & CRLF & "Host: h" & CRLF & CRLF);
             Find (Routes, Request, Found);
             Checks.Equal (Parameter (Request, "file"), "css/site.css", "a '*' capture takes the rest");
 
-            Load (Str'("POST /articles/7 HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Type: Application/JSON; charset=utf-8"
+            Load ("POST /articles/7 HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Type: Application/JSON; charset=utf-8"
                & CRLF & "Content-Length: 23" & CRLF & CRLF & "title=caf%C3%A9&bad=%FF");
             Find (Routes, Request, Found);
             Checks.Check (Has_Content_Type (Request, "application/json"), "content type, ignoring case and parameters");
             Checks.Check (not Has_Content_Type (Request, "application/js"), "content type, whole");
-            Checks.Check (Str (Form_Text (Request, "title")) = Str'("caf") & Checks.E_ACUTE,
+            Checks.Check (Str (Form_Text (Request, "title")) = "caf" & Checks.E_ACUTE,
                "form text, checked UTF-8");
             Checks.Check (Str (Form_Text (Request, "bad", Default => "?")) = "?", "form text, not UTF-8: the default");
             Checks.Check (Integer_Parameter (Request, "slug") = 7, "integer capture");
             Checks.Check (Integer_Parameter (Request, "none", Default => -1) = -1, "integer capture, absent: the default");
 
             -- a JSON body, parsed into a document sized to it
-            Load (Str'("POST /articles/7 HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Type: application/json" & CRLF
+            Load ("POST /articles/7 HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Type: application/json" & CRLF
                & "Content-Length: 38" & CRLF & CRLF & "{""a"": [1, 2, {""c"": true}], ""b"": ""x,y""}");
             declare
                Fields : Sparrow.Json.Document (Json_Nodes (Request), Json_Text (Request));
@@ -354,14 +351,14 @@ package body Sparrow.Http.Server_Checks is
                   and then Sparrow.Json.Boolean_Value (Fields, "a.2.c")
                   and then Str (Sparrow.Json.Text (Fields, "b")) = "x,y", "a JSON body");
             end;
-            Load (Str'("POST /articles/7 HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Length: 5" & CRLF & CRLF & "[1, }");
+            Load ("POST /articles/7 HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Length: 5" & CRLF & CRLF & "[1, }");
             declare
                Fields : Sparrow.Json.Document (Json_Nodes (Request), Json_Text (Request));
             begin
                Parse_Json (Request, Fields);
                Checks.Check (not Sparrow.Json.Is_Valid (Fields), "a body that is not JSON");
             end;
-            Load (Str'("GET /articles/7 HTTP/1.1") & CRLF & "Host: h" & CRLF & CRLF);
+            Load ("GET /articles/7 HTTP/1.1" & CRLF & "Host: h" & CRLF & CRLF);
             declare
                Fields : Sparrow.Json.Document (Json_Nodes (Request), Json_Text (Request));
             begin
@@ -370,19 +367,19 @@ package body Sparrow.Http.Server_Checks is
             end;
             Checks.Check (Integer_Query (Request, "page", Default => 1) = 1, "integer query, absent: the default");
 
-            Load (Str'("DELETE /articles HTTP/1.1") & CRLF & "Host: h" & CRLF & CRLF);
+            Load ("DELETE /articles HTTP/1.1" & CRLF & "Host: h" & CRLF & CRLF);
             Find (Routes, Request, Found);
             Checks.Check (Found.Action = null and then Found.Path_Matched, "the path under another method");
 
-            Load (Str'("HEAD /articles HTTP/1.1") & CRLF & "Host: h" & CRLF & CRLF);
+            Load ("HEAD /articles HTTP/1.1" & CRLF & "Host: h" & CRLF & CRLF);
             Find (Routes, Request, Found);
             Checks.Check (Answer_Of (Found) = "hello" and then Found.Run = On_Reactor, "HEAD takes the GET route");
 
-            Load (Str'("GET /articles/x/comments HTTP/1.1") & CRLF & "Host: h" & CRLF & CRLF);
+            Load ("GET /articles/x/comments HTTP/1.1" & CRLF & "Host: h" & CRLF & CRLF);
             Find (Routes, Request, Found);
             Checks.Check (Found.Action = null and then not Found.Path_Matched, "no route");
 
-            Load (Str'("GET /articles//comments/1 HTTP/1.1") & CRLF & "Host: h" & CRLF & CRLF);
+            Load ("GET /articles//comments/1 HTTP/1.1" & CRLF & "Host: h" & CRLF & CRLF);
             Find (Routes, Request, Found);
             Checks.Check (Found.Action = null, "a capture never matches an empty segment");
 
@@ -404,7 +401,7 @@ package body Sparrow.Http.Server_Checks is
          Checks.Check (Patterns.Check ("a") = Patterns.No_Leading_Slash and then Patterns.Check ("") = Patterns.No_Leading_Slash,
             "a pattern without '/'");
          Checks.Check (Patterns.Check ("/a/:") = Patterns.Bad_Capture_Name
-            and then Patterns.Check (Str'("/:") & (1..33 => 'n')) = Patterns.Bad_Capture_Name, "capture names 1 .. 32");
+            and then Patterns.Check ("/:" & (1..33 => 'n')) = Patterns.Bad_Capture_Name, "capture names 1 .. 32");
          Checks.Check (Patterns.Check ("/*a/b") = Patterns.Star_Not_Last, "'*' last");
          Checks.Check (Patterns.Check ("/:a/:b/:c/:d/:e/:f/:g/:h/:i") = Patterns.Too_Many_Captures, "at most 8 captures");
          Checks.Check (Patterns.Check ("/:a/x/:a") = Patterns.Repeated_Name, "no repeated name");
@@ -426,7 +423,7 @@ package body Sparrow.Http.Server_Checks is
 
          declare
             VALUE : constant Str                := "form-data; NAME =""a b""; filename=C:\dir\f.txt ;x=1";
-            HEAD  : constant Str                := Str'("Content-Disposition: ") & VALUE & CRLF & "content-type:  text/plain ";
+            HEAD  : constant Str                := "Content-Disposition: " & VALUE & CRLF & "content-type:  text/plain ";
             FOUND : constant Scanning.Part_Head := Scanning.Read_Head (HEAD);
          begin
             Checks.Check (Slice (VALUE, Scanning.Parameter (VALUE, "name")) = "a b"
@@ -438,15 +435,15 @@ package body Sparrow.Http.Server_Checks is
          end;
          declare
             MARKER : constant Str           := "--b";
-            DATA   : constant Str           := Str'("--b") & CRLF & "X: 1" & CRLF & CRLF & "body" & CRLF & "--b--";
+            DATA   : constant Str           := "--b" & CRLF & "X: 1" & CRLF & CRLF & "body" & CRLF & "--b--";
             NEXT   : constant Scanning.Step := Scanning.Next_Part (DATA, MARKER, 1);
          begin
             Checks.Check (NEXT.Kind = Scanning.Part_Found and then Slice (DATA, NEXT.Head) = "X: 1"
                and then Slice (DATA, NEXT.Content) = "body"
                and then Scanning.Next_Part (DATA, MARKER, NEXT.Next).Kind = Scanning.Closed, "a part, then the end");
-            Checks.Check (Scanning.Next_Part (Str'("--b") & CRLF & "X: 1", MARKER, 1).Kind = Scanning.Malformed
+            Checks.Check (Scanning.Next_Part ("--b" & CRLF & "X: 1", MARKER, 1).Kind = Scanning.Malformed
                and then Scanning.Next_Part ("--bx", MARKER, 1).Kind = Scanning.Malformed
-               and then Scanning.Next_Part (Str'("--b") & CRLF & CRLF & "no end", MARKER, 1).Kind = Scanning.Malformed,
+               and then Scanning.Next_Part ("--b" & CRLF & CRLF & "no end", MARKER, 1).Kind = Scanning.Malformed,
                "parts that break off");
          end;
 
@@ -456,7 +453,7 @@ package body Sparrow.Http.Server_Checks is
                (new Str'("9:ab"), new Str'("x:a"), new Str'(":a"), new Str'("99999999999999999999:a"),
                new Str'("3"));
             TOKEN  : constant Str := (1..Envelope.Token_Length => 't');
-            GOOD   : constant Str := Str'("1700000000") & LF & TOKEN & "1:a2:bc";
+            GOOD   : constant Str := "1700000000" & LF & TOKEN & "1:a2:bc";
             Issued : Long;
             Place  : Span;
             Next   : Positive;
@@ -469,14 +466,14 @@ package body Sparrow.Http.Server_Checks is
             Checks.Check (Valid and then Slice (GOOD, Field) = "a", "its first field");
             Envelope.Read_Field (GOOD, Next, Field, Valid);
             Checks.Check (Valid and then Slice (GOOD, Field) = "bc" and then Next = GOOD'Last + 1, "its last field");
-            Envelope.Read_Head (Str'("-5") & LF & TOKEN, Issued, Place, Next, Valid);
+            Envelope.Read_Head ("-5" & LF & TOKEN, Issued, Place, Next, Valid);
             Checks.Check (not Valid, "a negative time");
-            Envelope.Read_Head (Str'("17") & LF & "short", Issued, Place, Next, Valid);
+            Envelope.Read_Head ("17" & LF & "short", Issued, Place, Next, Valid);
             Checks.Check (not Valid, "a token cut short");
             for Bad of BAD_FIELDS loop
                Next := 1;
                Envelope.Read_Field (Bad.all, Next, Field, Valid);
-               Checks.Check (not Valid, Str'("a malformed field: ") & Bad.all);
+               Checks.Check (not Valid, "a malformed field: " & Bad.all);
             end loop;
          end;
       end;
@@ -485,7 +482,7 @@ package body Sparrow.Http.Server_Checks is
       Answer : Http_Response;
       Head   : Buffer;
       begin
-         Set_Header (Answer, "X-Bad", Str'("a") & CRLF & "Injected: yes");
+         Set_Header (Answer, "X-Bad", "a" & CRLF & "Injected: yes");
          Set_Header (Answer, "Bad Name", "x");
          Set_Header (Answer, "X-Good", "fine");
          Set_Cookie (Answer, "id", "abc", Max_Age => 60);
@@ -495,13 +492,13 @@ package body Sparrow.Http.Server_Checks is
          declare
             TEXT : constant Str := Content (Head);
          begin
-            Checks.Check (TEXT'Length > 9 and then TEXT (1..21) = Str'("HTTP/1.1 201 Created") & CR, "status line");
-            Checks.Check (Contains (TEXT, Str'("Date: Sun, 06 Nov 1994 08:49:37 GMT") & CRLF), "Date");
-            Checks.Check (Contains (TEXT, Str'("Content-Length: 4") & CRLF) and then Contains (TEXT, Str'("Connection: close") & CRLF),
+            Checks.Check (TEXT'Length > 9 and then TEXT (1..21) = "HTTP/1.1 201 Created" & CR, "status line");
+            Checks.Check (Contains (TEXT, "Date: Sun, 06 Nov 1994 08:49:37 GMT" & CRLF), "Date");
+            Checks.Check (Contains (TEXT, "Content-Length: 4" & CRLF) and then Contains (TEXT, "Connection: close" & CRLF),
                "length and close");
-            Checks.Check (Contains (TEXT, Str'("X-Good: fine") & CRLF) and then not Contains (TEXT, "Injected")
+            Checks.Check (Contains (TEXT, "X-Good: fine" & CRLF) and then not Contains (TEXT, "Injected")
                and then not Contains (TEXT, "Bad Name"), "header injection is dropped");
-            Checks.Check (Contains (TEXT, Str'("Set-Cookie: id=abc; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax") & CRLF)
+            Checks.Check (Contains (TEXT, "Set-Cookie: id=abc; Path=/; Max-Age=60; HttpOnly; Secure; SameSite=Lax" & CRLF)
                and then not Contains (TEXT, "bad="), "cookies");
             Checks.Check (TEXT (TEXT'Last - 3..TEXT'Last) = CRLF & CRLF, "ends with a blank line");
          end;
@@ -541,7 +538,7 @@ package body Sparrow.Http.Server_Checks is
             Checks.Check (Takes (QUICK, "a"), "limit: refilled at its rate");
             Checks.Check (Takes (SMALL, "a") and then not Takes (SMALL, "a"), "limit: one key spent");
             for Index in 1..2000 loop
-               Allowed := Takes (SMALL, Str'("k") & Image (Long (Index)));
+               Allowed := Takes (SMALL, "k" & Image (Long (Index)));
             end loop;
             Checks.Check (Takes (SMALL, "a"), "limit: past Max_Keys, the least recently used bucket is forgotten");
          end;
@@ -557,7 +554,7 @@ package body Sparrow.Http.Server_Checks is
          Allow ("https://app.example https://admin.example", Credentials => True, Exposed => "X-Total");
 
       function Get_Text (Path : Str; Extra : Str := "") return Str
-         is (Str'("GET ") & Path & " HTTP/1.1" & CRLF & "Host: localhost" & CRLF & Extra & CRLF);
+         is ("GET " & Path & " HTTP/1.1" & CRLF & "Host: localhost" & CRLF & Extra & CRLF);
 
       Request : Http_Request;
       Bytes   : Buffer;
@@ -604,7 +601,7 @@ package body Sparrow.Http.Server_Checks is
                Checks.Check (not Has (Session, "user") and then Csrf_Token (Session)'Length = 24,
                   "a new session is empty and has a token");
                Set (Session, "user", "42");
-               Set (Session, "name", Str_UTF8 (Str'("Zo" & Checks.E_UMLAUT) & LF & "x:9:y"));
+               Set (Session, "name", Str_UTF8 ("Zo" & Checks.E_UMLAUT & LF & "x:9:y"));
                Save (VISITS, Session, Response);
                declare
                   HEAD : constant Str := Head_Of (Response);
@@ -617,40 +614,40 @@ package body Sparrow.Http.Server_Checks is
                Checks.Check (not Contains (Content (Cookie), "user"), "the cookie does not show the session");
                Free (Response);
             end;
-            Load (Get_Text ("/", Str'("Cookie: theme=dark; session=") & Content (Cookie) & CRLF));
+            Load (Get_Text ("/", "Cookie: theme=dark; session=" & Content (Cookie) & CRLF));
             declare
                Session  : Session_State := Load (VISITS, Request);
                Response : Http_Response;
             begin
-               Checks.Check (Value_Of (Session, "user") = "42"
-                  and then Value_Of (Session, "name") = Str'("Zo" & Checks.E_UMLAUT) & LF & "x:9:y"
+               Checks.Check (Get (Session, "user") = "42"
+                  and then Get (Session, "name") = "Zo" & Checks.E_UMLAUT & LF & "x:9:y"
                   and then Csrf_Token (Session) = Token, "a session survives the round trip");
                Save (VISITS, Session, Response);
                Checks.Check (Cookie_Set (Head_Of (Response)) = "", "an unchanged, fresh session is not sent again");
                Free (Response);
             end;
-            Load (Get_Text ("/", Str'("Cookie: session=") & Content (Cookie) & CRLF));
+            Load (Get_Text ("/", "Cookie: session=" & Content (Cookie) & CRLF));
             Checks.Check (not Has (Load (OTHER_KEY, Request), "user"), "another key cannot open the session");
             declare
                Forged : Str := Content (Cookie);
             begin
                Forged (Forged'Last - 3) := (if Forged (Forged'Last - 3) = 'A' then 'B' else 'A');
-               Load (Get_Text ("/", Str'("Cookie: session=") & Forged & CRLF));
+               Load (Get_Text ("/", "Cookie: session=" & Forged & CRLF));
                Checks.Check (not Has (Load (VISITS, Request), "user"), "a changed cookie is refused");
             end;
-            Load (Get_Text ("/", Str'("Cookie: session=!!!not-base64") & CRLF));
+            Load (Get_Text ("/", "Cookie: session=!!!not-base64" & CRLF));
             Checks.Check (not Has (Load (VISITS, Request), "user"), "a garbage cookie gives a new session");
 
             -- CSRF: header or form field, and only this session's token.
-            Load (Get_Text ("/", Str'("Cookie: session=") & Content (Cookie) & CRLF & "X-CSRF-Token: " & Token & CRLF));
+            Load (Get_Text ("/", "Cookie: session=" & Content (Cookie) & CRLF & "X-CSRF-Token: " & Token & CRLF));
             Checks.Check (Csrf_Valid (Load (VISITS, Request), Request), "CSRF token in the header");
-            Load (Str'("POST / HTTP/1.1") & CRLF & "Host: x" & CRLF & "Cookie: session=" & Content (Cookie) & CRLF
+            Load ("POST / HTTP/1.1" & CRLF & "Host: x" & CRLF & "Cookie: session=" & Content (Cookie) & CRLF
                & "Content-Type: application/x-www-form-urlencoded" & CRLF & "Content-Length: 35" & CRLF & CRLF
                & "csrf_token=" & Token);
             Checks.Check (Csrf_Valid (Load (VISITS, Request), Request), "CSRF token in the form");
-            Load (Get_Text ("/", Str'("Cookie: session=") & Content (Cookie) & CRLF & "X-CSRF-Token: " & (1..24 => 'A') & CRLF));
+            Load (Get_Text ("/", "Cookie: session=" & Content (Cookie) & CRLF & "X-CSRF-Token: " & (1..24 => 'A') & CRLF));
             Checks.Check (not Csrf_Valid (Load (VISITS, Request), Request), "a wrong CSRF token");
-            Load (Get_Text ("/", Str'("X-CSRF-Token: ") & Token & CRLF));
+            Load (Get_Text ("/", "X-CSRF-Token: " & Token & CRLF));
             Checks.Check (not Csrf_Valid (Load (VISITS, Request), Request), "a token without its session");
             declare
                Session : Session_State := Load (VISITS, Request);
@@ -662,30 +659,30 @@ package body Sparrow.Http.Server_Checks is
                   "renewing draws a new token and keeps the values");
                Clear (Session);
                Checks.Check (not Has (Session, "user"), "clearing forgets the values");
-               Checks.Check (Contains (Csrf_Field (Session), Str'("name=""csrf_token"" value=""")
+               Checks.Check (Contains (Csrf_Field (Session), "name=""csrf_token"" value="""
                                              & Csrf_Token (Session) & """"), "the CSRF field");
                Set (Session, "user", "1");
                Set_Generation (Session, 3);
                Check_Generation (Session, 3);
-               Checks.Check (Value_Of (Session, "user") = "1" and then Generation (Session) = 3,
+               Checks.Check (Get (Session, "user") = "1" and then Generation (Session) = 3,
                   "a session of the current generation stays");
                Check_Generation (Session, 4);
                Checks.Check (not Has (Session, "user"), "a session of an older generation is logged out");
             end;
 
             -- Rotating the secret: a cookie sealed with the previous one is read, and sealed again.
-            Load (Get_Text ("/", Str'("Cookie: session=") & Content (Cookie) & CRLF));
+            Load (Get_Text ("/", "Cookie: session=" & Content (Cookie) & CRLF));
             declare
                Session  : Session_State := Load (ROTATED, Request);
                Response : Http_Response;
             begin
-               Checks.Check (Value_Of (Session, "user") = "42", "a session sealed with the previous secret is read");
+               Checks.Check (Get (Session, "user") = "42", "a session sealed with the previous secret is read");
                Save (ROTATED, Session, Response);
                declare
                   AGAIN : constant Str := Cookie_Set (Head_Of (Response));
                begin
-                  Load (Get_Text ("/", Str'("Cookie: session=") & AGAIN & CRLF));
-                  Checks.Check (AGAIN /= "" and then Value_Of (Load (OTHER_KEY, Request), "user") = "42",
+                  Load (Get_Text ("/", "Cookie: session=" & AGAIN & CRLF));
+                  Checks.Check (AGAIN /= "" and then Get (Load (OTHER_KEY, Request), "user") = "42",
                      "and sealed again with the new one");
                end;
                Free (Response);
@@ -708,7 +705,7 @@ package body Sparrow.Http.Server_Checks is
 
                function Loaded (Id : Str) return Session_State is
                   begin
-                     Load (Get_Text ("/", Str'("Cookie: session=") & Id & CRLF));
+                     Load (Get_Text ("/", "Cookie: session=" & Id & CRLF));
                      return Load (KEPT, Request);
                   end;
             begin
@@ -725,7 +722,7 @@ package body Sparrow.Http.Server_Checks is
                declare
                   Session : Session_State := Loaded (Content (First_Id));
                begin
-                  Checks.Check (Value_Of (Session, "cart") = "3 apples", "table: the session comes back by its id");
+                  Checks.Check (Get (Session, "cart") = "3 apples", "table: the session comes back by its id");
                   Checks.Check (Saved (Session) = "", "table: an unchanged session is not written again");
                   Renew (Session);
                   Append (Second_Id, Saved (Session));
@@ -733,7 +730,7 @@ package body Sparrow.Http.Server_Checks is
                      and then Count (TABLE) = 1, "table: renewing moves the session to a new id");
                end;
                Checks.Check (not Has (Loaded (Content (First_Id)), "user")
-                  and then Value_Of (Loaded (Content (Second_Id)), "cart") = "3 apples",
+                  and then Get (Loaded (Content (Second_Id)), "cart") = "3 apples",
                   "table: the old id is gone");
                Checks.Check (not Has (Loaded ((1..43 => 'A')), "user") and then not Has (Loaded ("x"), "user"),
                   "table: an unknown id gives a new session");
@@ -751,7 +748,7 @@ package body Sparrow.Http.Server_Checks is
                Checks.Check (Count (TABLE) = 3, "table: three sessions, two of user 7");
                Revoke_User (KEPT, "7");
                Checks.Check (Count (TABLE) = 1 and then not Has (Loaded (Content (Second_Id)), "user")
-                  and then Value_Of (Loaded (Content (First_Id)), "user") = "8",
+                  and then Get (Loaded (Content (First_Id)), "user") = "8",
                   "table: Revoke_User ends every session of that user, and only those");
                begin
                   Revoke_User (VISITS, "7");
@@ -765,7 +762,7 @@ package body Sparrow.Http.Server_Checks is
             end;
 
             -- CORS.
-            Load (Get_Text ("/api", Str'("Origin: https://app.example") & CRLF));
+            Load (Get_Text ("/api", "Origin: https://app.example" & CRLF));
             declare
                Response : Http_Response;
             begin
@@ -773,14 +770,14 @@ package body Sparrow.Http.Server_Checks is
                declare
                   HEAD : constant Str := Head_Of (Response);
                begin
-                  Checks.Check (Contains (HEAD, Str'("Access-Control-Allow-Origin: https://app.example") & CRLF)
-                     and then Contains (HEAD, Str'("Access-Control-Allow-Credentials: true") & CRLF)
-                     and then Contains (HEAD, Str'("Access-Control-Expose-Headers: X-Total") & CRLF)
-                     and then Contains (HEAD, Str'("Vary: Origin") & CRLF), "CORS: a listed origin may read");
+                  Checks.Check (Contains (HEAD, "Access-Control-Allow-Origin: https://app.example" & CRLF)
+                     and then Contains (HEAD, "Access-Control-Allow-Credentials: true" & CRLF)
+                     and then Contains (HEAD, "Access-Control-Expose-Headers: X-Total" & CRLF)
+                     and then Contains (HEAD, "Vary: Origin" & CRLF), "CORS: a listed origin may read");
                end;
                Free (Response);
             end;
-            Load (Get_Text ("/api", Str'("Origin: https://app.example.evil") & CRLF));
+            Load (Get_Text ("/api", "Origin: https://app.example.evil" & CRLF));
             declare
                Response : Http_Response;
             begin
@@ -788,7 +785,7 @@ package body Sparrow.Http.Server_Checks is
                Checks.Check (not Contains (Head_Of (Response), "Access-Control"), "CORS: other origins get nothing");
                Free (Response);
             end;
-            Load (Str'("OPTIONS /api/items HTTP/1.1") & CRLF & "Host: x" & CRLF & "Origin: https://admin.example" & CRLF
+            Load ("OPTIONS /api/items HTTP/1.1" & CRLF & "Host: x" & CRLF & "Origin: https://admin.example" & CRLF
                & "Access-Control-Request-Method: DELETE" & CRLF & CRLF);
             declare
                Response : Http_Response;
@@ -798,7 +795,7 @@ package body Sparrow.Http.Server_Checks is
                   HEAD : constant Str := Head_Of (Response);
                begin
                   Checks.Check (Contains (HEAD, " 204 ") and then Contains (HEAD, "Access-Control-Allow-Methods: GET, POST")
-                     and then Contains (HEAD, Str'("Access-Control-Max-Age: 600") & CRLF), "CORS preflight");
+                     and then Contains (HEAD, "Access-Control-Max-Age: 600" & CRLF), "CORS preflight");
                end;
                Free (Response);
             end;
@@ -808,7 +805,7 @@ package body Sparrow.Http.Server_Checks is
             -- Multipart.
             declare
                BODY_TEXT : constant Str :=
-                  Str'("preamble") & CRLF
+                  "preamble" & CRLF
                   & "--XyZ" & CRLF
                   & "Content-Disposition: form-data; name=""title""" & CRLF & CRLF
                   & "Holiday" & CRLF
@@ -823,7 +820,7 @@ package body Sparrow.Http.Server_Checks is
                   & "--XyZ--" & CRLF;
                Upload : Form;
             begin
-               Load (Str'("POST /up HTTP/1.1") & CRLF & "Host: x" & CRLF
+               Load ("POST /up HTTP/1.1" & CRLF & "Host: x" & CRLF
                   & "Content-Type: multipart/form-data; boundary=XyZ" & CRLF
                   & "Content-Length:" & Image (Long (BODY_TEXT'Length)) & CRLF & CRLF & BODY_TEXT);
                Parse (Request, Upload, Valid);
@@ -833,7 +830,7 @@ package body Sparrow.Http.Server_Checks is
                Checks.Check (Has_File (Upload, "photo") and then not Has_File (Upload, "empty")
                   and then File_Name (Upload, 2) = "beach.png"
                   and then Content_Type (Upload, 2) = "image/png"
-                  and then Content (Upload, 2) = Str'("PNG") & CRLF & "--X not the end",
+                  and then Content (Upload, 2) = "PNG" & CRLF & "--X not the end",
                   "multipart: a file part, its name without directories");
                Save (Upload, "photo", "obj/upload.bin");
                Checks.Check (Sparrow.Size ("obj/upload.bin") = 20, "multipart: saved to a file");
@@ -841,7 +838,7 @@ package body Sparrow.Http.Server_Checks is
                Checks.Check (Boundary_Of ("multipart/form-data; boundary=""a b""") = "a b",
                   "multipart: a quoted boundary");
 
-               Load (Str'("POST /up HTTP/1.1") & CRLF & "Host: x" & CRLF
+               Load ("POST /up HTTP/1.1" & CRLF & "Host: x" & CRLF
                   & "Content-Type: multipart/form-data; boundary=XyZ" & CRLF & "Content-Length: 39" & CRLF & CRLF
                   & "--XyZ" & CRLF & "Content-Disposition: form-data; ");
                Parse (Request, Upload, Valid);
@@ -877,7 +874,7 @@ package body Sparrow.Http.Server_Checks is
          if Secure and then Succeeded (Failure) then
             Tls.Start_Client (This.Channel, Trust, Tls.Socket_Handle (This.Socket), "localhost");
             Tls.Handshake (This.Channel, Result);
-            Checks.Check (Result = Tls.Done, Str'("client handshake: ") & Tls.Last_Failure (This.Channel));
+            Checks.Check (Result = Tls.Done, "client handshake: " & Tls.Last_Failure (This.Channel));
          end if;
       end;
 
@@ -977,7 +974,7 @@ package body Sparrow.Http.Server_Checks is
       end;
 
    function Get (Path : Str; Extra : Str := "") return Str
-      is (Str'("GET ") & Path & " HTTP/1.1" & CRLF & "Host: localhost" & CRLF & Extra & CRLF);
+      is ("GET " & Path & " HTTP/1.1" & CRLF & "Host: localhost" & CRLF & Extra & CRLF);
 
    Routes : Router (28);
 
@@ -1027,8 +1024,8 @@ package body Sparrow.Http.Server_Checks is
 
    -- Chunked and streamed request bodies; Web is open, and left open.
    procedure Body_Tests (Web : in out Client; Mode : Str) is
-      POST_HEAD : constant Str := Str'(" HTTP/1.1") & CRLF & "Host: h" & CRLF;
-      CHUNKED   : constant Str := Str'("Transfer-Encoding: chunked") & CRLF & CRLF;
+      POST_HEAD : constant Str := " HTTP/1.1" & CRLF & "Host: h" & CRLF;
+      CHUNKED   : constant Str := "Transfer-Encoding: chunked" & CRLF & CRLF;
 
       -- Size bytes of a pattern, and what Upload_Sum answers for them.
       function Pattern (Size : Natural) return Ptr_Str is
@@ -1053,30 +1050,30 @@ package body Sparrow.Http.Server_Checks is
       ERRORS  : constant Natural := Body_Errors.Total;
          begin
             -- Chunked, buffered: decoded before the handler runs.
-            Send (Web, Str'("POST /echo") & POST_HEAD & CHUNKED & "5" & CRLF & "hello" & CRLF & "6;x=y" & CRLF & " world" & CRLF
+            Send (Web, "POST /echo" & POST_HEAD & CHUNKED & "5" & CRLF & "hello" & CRLF & "6;x=y" & CRLF & " world" & CRLF
                     & "0" & CRLF & "T: 1" & CRLF & CRLF & Get ("/hello"));
             Checks.Equal (Body_Of (Next_Response (Web)), "hello world", Mode & "a chunked body, decoded");
             Checks.Equal (Body_Of (Next_Response (Web)), "hello", Mode & "and the request pipelined after it");
-            Send (Web, Str'("POST /echo") & POST_HEAD & CHUNKED);
+            Send (Web, "POST /echo" & POST_HEAD & CHUNKED);
             for Part in 0..2 loop
-               Send (Web, Str'("186A0") & CRLF & Payload (Part * 100_000 + 1..Part * 100_000 + 100_000) & CRLF);
+               Send (Web, "186A0" & CRLF & Payload (Part * 100_000 + 1..Part * 100_000 + 100_000) & CRLF);
             end loop;
-            Send (Web, Str'("0") & CRLF & CRLF);
+            Send (Web, "0" & CRLF & CRLF);
             Checks.Check (Body_Of (Next_Response (Web)) = Payload (1..300_000), Mode & "a 300 kB chunked body");
 
             -- Streamed: the handler reads 3 MB 4 KiB at a time, more slowly than it comes.
-            Send (Web, Str'("POST /upload") & POST_HEAD & "Content-Length: 3000000" & CRLF & CRLF);
+            Send (Web, "POST /upload" & POST_HEAD & "Content-Length: 3000000" & CRLF & CRLF);
             Send (Web, Payload.all);
             Checks.Equal (Body_Of (Next_Response (Web)), Summary (Payload.all), Mode & "a 3 MB streamed body");
-            Send (Web, Str'("POST /upload") & POST_HEAD & CHUNKED);
+            Send (Web, "POST /upload" & POST_HEAD & CHUNKED);
             for Part in 0..15 loop
-               Send (Web, Str'("10000") & CRLF & Payload (Part * 65_536 + 1..Part * 65_536 + 65_536) & CRLF);
+               Send (Web, "10000" & CRLF & Payload (Part * 65_536 + 1..Part * 65_536 + 65_536) & CRLF);
             end loop;
-            Send (Web, Str'("0") & CRLF & CRLF);
+            Send (Web, "0" & CRLF & CRLF);
             Checks.Equal (Body_Of (Next_Response (Web)), Summary (Payload (1..1_048_576)), Mode & "a 1 MB chunked stream");
-            Checks.Equal (Body_Of (Exchange (Web, Str'("POST /upload") & POST_HEAD & "Content-Length: 0" & CRLF & CRLF)), "0 0",
+            Checks.Equal (Body_Of (Exchange (Web, "POST /upload" & POST_HEAD & "Content-Length: 0" & CRLF & CRLF)), "0 0",
                Mode & "a streamed route with no body");
-            Send (Web, Str'("POST /upload") & POST_HEAD & "Content-Length: 5" & CRLF & "Expect: 100-continue" & CRLF & CRLF);
+            Send (Web, "POST /upload" & POST_HEAD & "Content-Length: 5" & CRLF & "Expect: 100-continue" & CRLF & CRLF);
             Checks.Check (Contains (Next_Response (Web, No_Body => True), "100 Continue"), Mode & "100 Continue, streamed");
             Send (Web, "abcde");
             Checks.Equal (Body_Of (Next_Response (Web)), "5 495", Mode & "the streamed body after 100 Continue");
@@ -1085,9 +1082,9 @@ package body Sparrow.Http.Server_Checks is
             -- A multipart upload written to disk as it arrives.
             declare
                BOUNDARY  : constant Str := "BoUnDaRy42";
-               FORM_TYPE : constant Str := Str'("Content-Type: multipart/form-data; boundary=") & BOUNDARY & CRLF;
+               FORM_TYPE : constant Str := "Content-Type: multipart/form-data; boundary=" & BOUNDARY & CRLF;
                BEFORE   : constant Str :=
-                  Str'("--") & BOUNDARY & CRLF & "Content-Disposition: form-data; name=""title""" & CRLF & CRLF & "Holiday"
+                  "--" & BOUNDARY & CRLF & "Content-Disposition: form-data; name=""title""" & CRLF & CRLF & "Holiday"
                   & CRLF & "--" & BOUNDARY & CRLF
                   & "Content-Disposition: form-data; name=""file""; filename=""../a.bin""" & CRLF
                   & "Content-Type: application/octet-stream" & CRLF & CRLF;
@@ -1119,7 +1116,7 @@ package body Sparrow.Http.Server_Checks is
                      return Count;
                   end;
             begin
-               Send (Web, Str'("POST /upload-form") & POST_HEAD & FORM_TYPE & "Content-Length:" & Image (Long (TOTAL)) & CRLF & CRLF
+               Send (Web, "POST /upload-form" & POST_HEAD & FORM_TYPE & "Content-Length:" & Image (Long (TOTAL)) & CRLF & CRLF
                        & BEFORE);
                Send (Web, Payload (1..500_000));
                Send (Web, Payload (500_001..1_000_000) & AFTER);
@@ -1135,11 +1132,11 @@ package body Sparrow.Http.Server_Checks is
                Checks.Check (Leftovers = 0, Mode & "Save_Stream: Discard deletes the files not moved");
                declare
                   LONG_FIELD : constant Str :=
-                     Str'("--") & Boundary & CRLF & "Content-Disposition: form-data; name=""file""; filename=""c""" & CRLF
+                     "--" & Boundary & CRLF & "Content-Disposition: form-data; name=""file""; filename=""c""" & CRLF
                      & CRLF & "abc" & CRLF & "--" & Boundary & CRLF & "Content-Disposition: form-data; name=""title"""
                      & CRLF & CRLF & (1..200 => 't') & CRLF & "--" & Boundary & "--" & CRLF;
                begin
-                  Checks.Check (Contains (Exchange (Web, Str'("POST /upload-form") & POST_HEAD & Form_Type & "Content-Length:"
+                  Checks.Check (Contains (Exchange (Web, "POST /upload-form" & POST_HEAD & Form_Type & "Content-Length:"
                                         & Image (Long (LONG_FIELD'Length)) & CRLF & CRLF & LONG_FIELD), " 400 ")
                        and then Leftovers = 0, Mode & "Save_Stream: a field too long; the files written are deleted");
                end;
@@ -1149,7 +1146,7 @@ package body Sparrow.Http.Server_Checks is
             -- Bodies that end early or run long.
             Close (Web);
             Open (Web, Mode = "https: ");
-            Send (Web, Str'("POST /upload-part") & POST_HEAD & "Content-Length: 1000" & CRLF & CRLF & "0123456789abcdef");
+            Send (Web, "POST /upload-part" & POST_HEAD & "Content-Length: 1000" & CRLF & CRLF & "0123456789abcdef");
             declare
                ANSWER : constant Str := Next_Response (Web);
             begin
@@ -1160,7 +1157,7 @@ package body Sparrow.Http.Server_Checks is
             Open (Web, Mode = "https: ");
             declare
                ANSWER : constant Str :=
-                  Exchange (Web, Str'("POST /upload-all") & POST_HEAD & "Content-Length: 2000" & CRLF & CRLF
+                  Exchange (Web, "POST /upload-all" & POST_HEAD & "Content-Length: 2000" & CRLF & CRLF
                             & (1..2000 => 'q'));
             begin
                Checks.Check (Contains (ANSWER, " 413 ") and then Body_Errors.Total = ERRORS + 1,
@@ -1168,7 +1165,7 @@ package body Sparrow.Http.Server_Checks is
             end;
             Close (Web);
             Open (Web, Mode = "https: ");
-            Send (Web, Str'("POST /upload") & POST_HEAD & "Content-Length: 1000000" & CRLF & CRLF & (1..1000 => 'r'));
+            Send (Web, "POST /upload" & POST_HEAD & "Content-Length: 1000000" & CRLF & CRLF & (1..1000 => 'r'));
             Sleep (100);
             Close (Web);
             for Attempt in 1..100 loop
@@ -1179,14 +1176,14 @@ package body Sparrow.Http.Server_Checks is
             Open (Web, Mode = "https: ");
             declare
                ANSWER : constant Str :=
-                  Exchange (Web, Str'("POST /echo") & POST_HEAD & "Content-Length: 2000000" & CRLF & CRLF);
+                  Exchange (Web, "POST /echo" & POST_HEAD & "Content-Length: 2000000" & CRLF & CRLF);
             begin
                Checks.Check (Contains (ANSWER, " 413 ") and then not Receive_More (Web),
                   Mode & "a buffered route refuses a body past Max_Body_Length before it comes");
             end;
             Close (Web);
             Open (Web, Mode = "https: ");
-            Checks.Check (Contains (Exchange (Web, Str'("POST /echo") & POST_HEAD & CHUNKED & "zz" & CRLF), " 400 ")
+            Checks.Check (Contains (Exchange (Web, "POST /echo" & POST_HEAD & CHUNKED & "zz" & CRLF), " 400 ")
                and then not Receive_More (Web), Mode & "a malformed chunked body: 400");
             Close (Web);
             Open (Web, Mode = "https: ");
@@ -1201,9 +1198,9 @@ package body Sparrow.Http.Server_Checks is
          declare
             ANSWER : constant Str := Exchange (Web, Get ("/hello"));
          begin
-            Checks.Check (Contains (ANSWER, Str'("HTTP/1.1 200 OK") & CRLF) and then Body_Of (ANSWER) = "hello",
+            Checks.Check (Contains (ANSWER, "HTTP/1.1 200 OK" & CRLF) and then Body_Of (ANSWER) = "hello",
                MODE & "GET on the reactor");
-            Checks.Check (Contains (ANSWER, Str'("Content-Type: text/plain; charset=utf-8") & CRLF)
+            Checks.Check (Contains (ANSWER, "Content-Type: text/plain; charset=utf-8" & CRLF)
                and then Contains (ANSWER, "Date: "), MODE & "content type and date");
          end;
          Checks.Equal (Body_Of (Exchange (Web, Get ("/who/ada%20lovelace"))), "worker ada lovelace", MODE & "on a worker");
@@ -1218,13 +1215,13 @@ package body Sparrow.Http.Server_Checks is
          declare
             PAYLOAD : constant Str := (1..200_000 => 'z');
             ANSWER  : constant Str :=
-               Exchange (Web, Str'("POST /echo HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Length: 200000" & CRLF & CRLF
+               Exchange (Web, "POST /echo HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Length: 200000" & CRLF & CRLF
                          & PAYLOAD);
          begin
             Checks.Check (Body_Of (ANSWER) = PAYLOAD, MODE & "a 200 kB body both ways");
          end;
 
-         Send (Web, Str'("POST /echo HTTP/1.1") & CRLF & "Host: h" & CRLF & "Content-Length: 5" & CRLF
+         Send (Web, "POST /echo HTTP/1.1" & CRLF & "Host: h" & CRLF & "Content-Length: 5" & CRLF
                  & "Expect: 100-continue" & CRLF & CRLF);
          Checks.Check (Contains (Next_Response (Web, No_Body => True), "100 Continue"), MODE & "100 Continue");
          Send (Web, "12345");
@@ -1234,13 +1231,13 @@ package body Sparrow.Http.Server_Checks is
 
          -- gzip, decided per response.
          declare
-            TAKES  : constant Str := Str'("Accept-Encoding: br, gzip;q=0.8") & CRLF;
+            TAKES  : constant Str := "Accept-Encoding: br, gzip;q=0.8" & CRLF;
             ZIPPED : constant Str := Exchange (Web, Get ("/text", TAKES));
             PLAIN  : constant Str := Exchange (Web, Get ("/text"));
             KEPT   : constant Str := Exchange (Web, Get ("/text-kept", TAKES));
             SMALL  : constant Str := Exchange (Web, Get ("/hello", TAKES));
          begin
-            Checks.Check (Contains (ZIPPED, Str'("Content-Encoding: gzip") & CRLF) and then Contains (ZIPPED, "Vary: Accept-Encoding")
+            Checks.Check (Contains (ZIPPED, "Content-Encoding: gzip" & CRLF) and then Contains (ZIPPED, "Vary: Accept-Encoding")
                and then Zlib.Inflated (Body_Of (ZIPPED)) = Long_Text
                and then Body_Of (ZIPPED)'Length < Long_Text'Length / 2, MODE & "gzip when the client takes it");
             Checks.Check (not Contains (PLAIN, "Content-Encoding") and then Contains (PLAIN, "Vary: Accept-Encoding")
@@ -1263,20 +1260,20 @@ package body Sparrow.Http.Server_Checks is
                GOT    : constant Natural := Read_Part ("data/cert.pem", 0, Whole'Address, SIZE);
             begin
                declare
-                  FIRST : constant Str := Exchange (Web, Get ("/files/cert.pem", Str'("Range: bytes=0-9") & CRLF));
-                  TAIL  : constant Str := Exchange (Web, Get ("/files/cert.pem", Str'("Range: bytes=-5") & CRLF));
+                  FIRST : constant Str := Exchange (Web, Get ("/files/cert.pem", "Range: bytes=0-9" & CRLF));
+                  TAIL  : constant Str := Exchange (Web, Get ("/files/cert.pem", "Range: bytes=-5" & CRLF));
                   PAST  : constant Str :=
-                     Exchange (Web, Get ("/files/cert.pem", Str'("Range: bytes=") & LENGTH & "-" & CRLF));
+                     Exchange (Web, Get ("/files/cert.pem", "Range: bytes=" & LENGTH & "-" & CRLF));
                   STALE : constant Str :=
-                     Exchange (Web, Get ("/files/cert.pem", Str'("Range: bytes=0-9") & CRLF & "If-Range: ""old""" & CRLF));
+                     Exchange (Web, Get ("/files/cert.pem", "Range: bytes=0-9" & CRLF & "If-Range: ""old""" & CRLF));
                begin
                   Checks.Check (Contains (FIRST, "206 Partial Content") and then Body_Of (FIRST) = Whole (1..10)
-                     and then Contains (FIRST, Str'("Content-Range: bytes 0-9/") & LENGTH & CRLF)
+                     and then Contains (FIRST, "Content-Range: bytes 0-9/" & LENGTH & CRLF)
                      and then Contains (FIRST, "Accept-Ranges: bytes"), MODE & "a range: 206 and its bytes");
                   Checks.Check (Contains (TAIL, "206") and then Body_Of (TAIL) = Whole (SIZE - 4..SIZE),
                      MODE & "the last bytes");
                   Checks.Check (Contains (PAST, "416 Range Not Satisfiable")
-                     and then Contains (PAST, Str'("Content-Range: bytes */") & LENGTH & CRLF), MODE & "past the end: 416");
+                     and then Contains (PAST, "Content-Range: bytes */" & LENGTH & CRLF), MODE & "past the end: 416");
                   Checks.Check (Contains (STALE, "200 OK") and then Body_Of (STALE) = Whole,
                      MODE & "If-Range for another version: the whole file");
                end;
@@ -1285,26 +1282,26 @@ package body Sparrow.Http.Server_Checks is
 
          -- A rate limit, per client: the server is Behind_Proxy, so X-Forwarded-For names the client.
          declare
-            FROM : constant Str := Str'("X-Forwarded-For: 192.0.2.") & (if Secure then "2" else "1") & CRLF;
+            FROM : constant Str := "X-Forwarded-For: 192.0.2." & (if Secure then "2" else "1") & CRLF;
          begin
             Checks.Check (Contains (Exchange (Web, Get ("/limited", FROM)), " 200 ")
                and then Contains (Exchange (Web, Get ("/limited", FROM)), " 200 "), MODE & "limit: the burst");
             declare
                ANSWER : constant Str := Exchange (Web, Get ("/limited", FROM));
             begin
-               Checks.Check (Contains (ANSWER, " 429 ") and then Contains (ANSWER, Str'("Retry-After: 1000") & CRLF),
+               Checks.Check (Contains (ANSWER, " 429 ") and then Contains (ANSWER, "Retry-After: 1000" & CRLF),
                   MODE & "limit: then 429 with Retry-After");
             end;
-            Checks.Check (Contains (Exchange (Web, Get ("/limited", Str'("X-Forwarded-For: 198.51.100.7") & CRLF)), " 200 "),
+            Checks.Check (Contains (Exchange (Web, Get ("/limited", "X-Forwarded-For: 198.51.100.7" & CRLF)), " 200 "),
                MODE & "limit: another client has its own bucket");
          end;
 
          Checks.Check (Contains (Exchange (Web, Get ("/nowhere")), "404 Not Found"), MODE & "404");
-         Checks.Check (Contains (Exchange (Web, Str'("DELETE /hello HTTP/1.1") & CRLF & "Host: h" & CRLF & CRLF),
+         Checks.Check (Contains (Exchange (Web, "DELETE /hello HTTP/1.1" & CRLF & "Host: h" & CRLF & CRLF),
                      "405 Method Not Allowed"), MODE & "405");
          Checks.Check (Contains (Exchange (Web, Get ("/boom")), "500 Internal Server Error"), MODE & "an exception is a 500");
 
-         Send (Web, Str'("HEAD /hello HTTP/1.1") & CRLF & "Host: h" & CRLF & CRLF);
+         Send (Web, "HEAD /hello HTTP/1.1" & CRLF & "Host: h" & CRLF & CRLF);
          declare
             ANSWER : constant Str := Next_Response (Web, No_Body => True);
          begin
@@ -1322,7 +1319,7 @@ package body Sparrow.Http.Server_Checks is
 
          Open (Web, Secure);
          declare
-            ANSWER : constant Str := Exchange (Web, Str'("GET / HTTP/1.1") & CRLF & CRLF);
+            ANSWER : constant Str := Exchange (Web, "GET / HTTP/1.1" & CRLF & CRLF);
          begin
             Checks.Check (Contains (ANSWER, "400 Bad Request") and then Contains (ANSWER, "Connection: close")
                and then not Receive_More (Web), MODE & "a bad request is answered, then closed");
@@ -1330,7 +1327,7 @@ package body Sparrow.Http.Server_Checks is
          Close (Web);
 
          Open (Web, Secure);
-         Checks.Check (Contains (Exchange (Web, Str'("GET /hello HTTP/1.0") & CRLF & CRLF), "Connection: close")
+         Checks.Check (Contains (Exchange (Web, "GET /hello HTTP/1.0" & CRLF & CRLF), "Connection: close")
             and then not Receive_More (Web), MODE & "HTTP/1.0 closes by default");
          Close (Web);
 
@@ -1432,10 +1429,10 @@ package body Sparrow.Http.Server_Checks is
    procedure Push_Tests (Secure : Boolean) is
       MODE       : constant Str := (if Secure then "https: " else "http: ");
       UPGRADE    : constant Str :=
-         Str'("Upgrade: websocket") & CRLF & "Connection: Upgrade" & CRLF
+         "Upgrade: websocket" & CRLF & "Connection: Upgrade" & CRLF
          & "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" & CRLF & "Sec-WebSocket-Version: 13" & CRLF;
       EXPECTED_STREAM : constant Str :=
-         Str'("4") & CRLF & "one;" & CRLF & "4" & CRLF & "two;" & CRLF & "6" & CRLF & "three;" & CRLF & "0" & CRLF & CRLF;
+         "4" & CRLF & "one;" & CRLF & "4" & CRLF & "two;" & CRLF & "6" & CRLF & "three;" & CRLF & "0" & CRLF & CRLF;
 
       function One_Watcher return Boolean is (Count (Watchers) = 1);
       function No_Watcher return Boolean is (Count (Watchers) = 0);
@@ -1451,7 +1448,7 @@ package body Sparrow.Http.Server_Checks is
                   declare
                      ANSWER : constant Str := Read_Until (Web, CRLF & "0" & CRLF & CRLF);   -- the last chunk
                   begin
-                     Checks.Check (Contains (ANSWER, Str'("Transfer-Encoding: chunked") & CRLF)
+                     Checks.Check (Contains (ANSWER, "Transfer-Encoding: chunked" & CRLF)
                         and then not Contains (ANSWER, "Content-Length")
                         and then Body_Of (ANSWER) = EXPECTED_STREAM,
                         MODE & "a stream from " & Path & " arrives in order, then ends");
@@ -1469,12 +1466,12 @@ package body Sparrow.Http.Server_Checks is
          begin
             Open (Web, Secure);
             Send (Web, Get ("/events"));
-            Checks.Check (Contains (Read_Until (Web, Str'("retry: 500") & LF & LF), "text/event-stream"),
+            Checks.Check (Contains (Read_Until (Web, "retry: 500" & LF & LF), "text/event-stream"),
                MODE & "an event stream starts with its retry");
             Checks.Check (Wait_For (One_Watcher'Access), MODE & "the stream joins its group");
             Send_Event (Watchers, Str_UTF8 (Str'("hi") & LF & "there"), Name => "note", Id => "7");
-            Checks.Check (Contains (Read_Until (Web, Str'("data: there") & LF & LF),
-                        Str'("event: note") & LF & "id: 7" & LF & "data: hi" & LF),
+            Checks.Check (Contains (Read_Until (Web, "data: there" & LF & LF),
+                        "event: note" & LF & "id: 7" & LF & "data: hi" & LF),
                  MODE & "an event reaches the group's members");
             Close (Web);
             Checks.Check (Wait_For (No_Watcher'Access), MODE & "a client that leaves drops out of the group");
@@ -1487,8 +1484,8 @@ package body Sparrow.Http.Server_Checks is
             declare
                ANSWER : constant Str := Exchange (Web, Get ("/socket", UPGRADE));
             begin
-               Checks.Check (Contains (ANSWER, Str'("HTTP/1.1 101 Switching Protocols") & CRLF)
-                  and then Contains (ANSWER, Str'("Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=") & CRLF),
+               Checks.Check (Contains (ANSWER, "HTTP/1.1 101 Switching Protocols" & CRLF)
+                  and then Contains (ANSWER, "Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=" & CRLF),
                   MODE & "the WebSocket handshake");
             end;
             Send (Web, Frame (1, "hello"));
@@ -1569,12 +1566,12 @@ package body Sparrow.Http.Server_Checks is
          begin
             Checks.Check (ID'Length = 32 and then (for all C of Id => C in '0' .. '9' | 'a' .. 'f'),
                "each answer carries a new request id");
-            Checks.Check (Log_Capture.Find (Str'("request request_id=") & ID & " method=GET path=/hello status=200 bytes=5 ms=",
+            Checks.Check (Log_Capture.Find ("request request_id=" & ID & " method=GET path=/hello status=200 bytes=5 ms=",
                              "client=127.0.0.1") /= "",
                  "the access log has the request, with its id");
          end;
          declare
-            ANSWER : constant Str := Exchange (Web, Get ("/hello", Str'("X-Request-Id: from-the-proxy.7") & CRLF));
+            ANSWER : constant Str := Exchange (Web, Get ("/hello", "X-Request-Id: from-the-proxy.7" & CRLF));
          begin
             Checks.Check (Header_Of (ANSWER, "X-Request-Id") = "from-the-proxy.7"
                and then Log_Capture.Find ("request_id=from-the-proxy.7 trace_id=", "path=/hello") /= "",
@@ -1594,19 +1591,19 @@ package body Sparrow.Http.Server_Checks is
                     when 1 => "203.0.113.5", when 2 => "2001:db8::1", when 3 => "2001:db8::2",
                     when 4 => "198.51.100.7", when 5 => "192.0.2.9",  when others => "127.0.0.1");
                ANSWER    : constant Str :=
-                  Exchange (Web, Get ("/hello", Str'("X-Forwarded-For: ") & FORWARDED & CRLF));
+                  Exchange (Web, Get ("/hello", "X-Forwarded-For: " & FORWARDED & CRLF));
                ID        : constant Str := Header_Of (ANSWER, "X-Request-Id");
             begin
-               Checks.Check (Log_Capture.Find (Str'("request_id=") & ID, Str'("client=") & EXPECTED) /= "", Str'("forwarded client: ") & FORWARDED);
+               Checks.Check (Log_Capture.Find ("request_id=" & ID, "client=" & EXPECTED) /= "", "forwarded client: " & FORWARDED);
             end;
          end loop;
          declare
-            ANSWER : constant Str := Exchange (Web, Get ("/hello", Str'("X-Request-Id: bad id") & CRLF));
+            ANSWER : constant Str := Exchange (Web, Get ("/hello", "X-Request-Id: bad id" & CRLF));
          begin
             Checks.Check (Header_Of (ANSWER, "X-Request-Id")'Length = 32, "a malformed request id is replaced");
          end;
          declare
-            ANSWER : constant Str                              := Exchange (Web, Get ("/traced", Str'("traceparent: ") & PARENT & CRLF));
+            ANSWER : constant Str                              := Exchange (Web, Get ("/traced", "traceparent: " & PARENT & CRLF));
             PASSED : constant Str (1..Body_Of (ANSWER)'Length) := Body_Of (ANSWER);
          begin
             Checks.Check (Header_Of (ANSWER, "X-Request-Id") = "4bf92f3577b34da6a3ce929d0e0e4736",
@@ -1615,13 +1612,13 @@ package body Sparrow.Http.Server_Checks is
                "a handler's log line carries the request id");
             Checks.Check (Sparrow.Index (PASSED, "traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-") = 1
                and then PASSED'Length > 70
-               and then PASSED (50..65) /= "00f067aa0ba902b7" and then PASSED (66..69) = Str'("-01") & LF
+               and then PASSED (50..65) /= "00f067aa0ba902b7" and then PASSED (66..69) = "-01" & LF
                and then Sparrow.Index (PASSED, "X-Request-Id: 4bf92f3577b34da6a3ce929d0e0e4736") > 0,
                "Trace_Headers passes the trace on, with this request as the parent");
          end;
          declare
             ANSWER : constant Str :=
-               Exchange (Web, Get ("/hello", Str'("traceparent: 00-00000000000000000000000000000000-00f067aa0ba902b7-01")
+               Exchange (Web, Get ("/hello", "traceparent: 00-00000000000000000000000000000000-00f067aa0ba902b7-01"
                                    & CRLF));
          begin
             Checks.Check (Header_Of (ANSWER, "X-Request-Id") /= "00000000000000000000000000000000",
@@ -1631,9 +1628,9 @@ package body Sparrow.Http.Server_Checks is
             ANSWER : constant Str := Exchange (Web, Get ("/boom"));
             ID     : constant Str := Header_Of (ANSWER, "X-Request-Id");
          begin
-            Checks.Check (Log_Capture.Find (Str'("ERROR   handler failed request_id=") & ID, "path=/boom",
+            Checks.Check (Log_Capture.Find ("ERROR   handler failed request_id=" & ID, "path=/boom",
                              "exception=CONSTRAINT_ERROR") /= ""
-                 and then Log_Capture.Find (Str'("ERROR   request request_id=") & ID, "status=500") /= "",
+                 and then Log_Capture.Find ("ERROR   request request_id=" & ID, "status=500") /= "",
                  "a failing handler is logged with its request's id, and its 500 as an error");
          end;
          Checks.Check (Contains (Exchange (Web, Get ("/nowhere/at/all")), " 404 ")
@@ -1650,7 +1647,7 @@ package body Sparrow.Http.Server_Checks is
          end;
 
          Open (Web);
-         Checks.Check (Contains (Exchange (Web, Str'("BROKEN") & CRLF & CRLF), " 400 ")
+         Checks.Check (Contains (Exchange (Web, "BROKEN" & CRLF & CRLF), " 400 ")
             and then Log_Capture.Find ("method=- path=- status=400") /= "", "a malformed request is logged");
          Close (Web);
       end;
@@ -1712,7 +1709,7 @@ package body Sparrow.Http.Server_Checks is
                Count   : Integer;
             begin
                Connect (Loopback, Port, Socket, Failure, Timeout => 5000);
-               Send (Socket, Str'("not a TLS hello") & CRLF, Count, Failure);
+               Send (Socket, "not a TLS hello" & CRLF, Count, Failure);
                Receive (Socket, Bytes, Count, Failure);
                Checks.Check (Count <= 0 or else Bytes (1) /= 'H', "https: plain text gets no HTTP answer");
                Close (Socket);
@@ -1749,8 +1746,8 @@ package body Sparrow.Http.Server_Checks is
             and then not Origin_Allowed ("https://c.example", "a.example", "https://b.example")
             and then Origin_Allowed ("https://c.example", "a.example", "*"),
             "WebSocket origin rules");
-         Checks.Check (Str (Event (Str_UTF8 (Str'("a") & CR & LF & "b"), Name => Str'("x") & LF & "y"))
-            = Str'("event: xy") & LF & "data: a" & LF & "data: b" & LF & LF,
+         Checks.Check (Str (Event (Str_UTF8 (Str'("a") & CR & LF & "b"), Name => "x" & LF & "y"))
+            = "event: xy" & LF & "data: a" & LF & "data: b" & LF & LF,
             "an event's lines, and a name kept on one line");
          Checks.Check (Sparrow.Http.Valid_Traceparent ("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
             and then not Sparrow.Http.Valid_Traceparent ("00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01")

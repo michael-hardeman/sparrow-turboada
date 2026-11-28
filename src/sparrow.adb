@@ -1,5 +1,3 @@
--- TODO: BUG-21: the spec withs System too, but an address clause in this body needs its own with.
-with System;
 with Unchecked_Conversion;
 with Unchecked_Deallocation;
 with Interfaces;           use Interfaces;
@@ -18,26 +16,6 @@ package body Sparrow is
 
    procedure Deallocate is new Unchecked_Deallocation (Str,         Ptr_Str);
    procedure Deallocate is new Unchecked_Deallocation (String_List, String_List_Access);
-
-   -----------
-   -- Whole --
-   -----------
-
-   WHOLE_FROM : constant := 2.0**52;
-
-   -- TODO: TurboAda does not emit a C import declared in a spec and called from another unit, so these are Ada.
-   function Truncation (Item : Long_Float) return Long_Float
-      is (declare
-            NEAREST : constant Long_Float := (if abs Item >= WHOLE_FROM then Item else Long_Float (Long (Item)));
-          begin
-            (if    Item >= 0.0 and NEAREST > Item then NEAREST - 1.0
-             elsif Item <  0.0 and NEAREST < Item then NEAREST + 1.0
-             else NEAREST));
-
-   function Floor   (Item : Long_Float) return Long_Float
-      is (declare WHOLE : constant Long_Float := Truncation (Item); begin (if WHOLE > Item then WHOLE - 1.0 else WHOLE));
-   function Ceiling (Item : Long_Float) return Long_Float
-      is (declare WHOLE : constant Long_Float := Truncation (Item); begin (if WHOLE < Item then WHOLE + 1.0 else WHOLE));
 
    -----------------
    -- Conversions --
@@ -95,7 +73,6 @@ package body Sparrow is
    -- C Strings --
    ---------------
 
-   -- TODO: BUG-1: a C import of an unconstrained array also passes its bounds, so these take addresses.
    function C_Strlen (Item : System.Address) return size_t;
    procedure C_Memcpy (Target, Source : System.Address; Count : size_t);
    pragma Import (C, C_Strlen, "strlen");
@@ -1264,7 +1241,6 @@ package body Sparrow is
       -- Imports --
       -------------
 
-      -- TODO: BUG-1: file names and host names are addresses; a C import of an unconstrained array also passes its bounds.
       function TLS_Server_Method return System.Address with Import, Convention => C, External_Name => "TLS_server_method";
       function TLS_Client_Method return System.Address with Import, Convention => C, External_Name => "TLS_client_method";
       function ERR_Get_Error     return unsigned_long  with Import, Convention => C, External_Name => "ERR_get_error";
@@ -1280,11 +1256,11 @@ package body Sparrow is
       function SSL_CTX_Ctrl                     (Context : System.Address; Command : int; Number : long; Pointer : System.Address)
                                                  return long
          with Import, Convention => C, External_Name => "SSL_CTX_ctrl";
-      function SSL_CTX_Use_Chain_File           (Context : System.Address; File : System.Address) return int
+      function SSL_CTX_Use_Chain_File           (Context : System.Address; File : Str)                        return int
          with Import, Convention => C, External_Name => "SSL_CTX_use_certificate_chain_file";
-      function SSL_CTX_Use_Key_File             (Context : System.Address; File : System.Address; Kind : int) return int
+      function SSL_CTX_Use_Key_File             (Context : System.Address; File : Str; Kind : int)            return int
          with Import, Convention => C, External_Name => "SSL_CTX_use_PrivateKey_file";
-      function SSL_CTX_Load_Verify_Locations    (Context : System.Address; File, Path : System.Address)            return int
+      function SSL_CTX_Load_Verify_Locations    (Context : System.Address; File : Str; Path : System.Address) return int
          with Import, Convention => C, External_Name => "SSL_CTX_load_verify_locations";
 
       function SSL_New          (Context : System.Address)                                                   return System.Address
@@ -1301,7 +1277,7 @@ package body Sparrow is
          with Import, Convention => C, External_Name => "SSL_set_fd";
       function SSL_Get_Error    (Session : System.Address; Returned : int)                                   return int
          with Import, Convention => C, External_Name => "SSL_get_error";
-      function SSL_Set1_Host    (Session : System.Address; Name : System.Address)                            return int
+      function SSL_Set1_Host    (Session : System.Address; Name : Str)                                       return int
          with Import, Convention => C, External_Name => "SSL_set1_host";
       function SSL_Read         (Session : System.Address; Into : System.Address; Count : int)               return int
          with Import, Convention => C, External_Name => "SSL_read";
@@ -1413,22 +1389,17 @@ package body Sparrow is
             end if;
             Handle := New_Context (This, TLS_Server_Method, Minimum_Version);
             if Handle = System.Null_Address then return; end if;
-            declare
-               CERTIFICATE : aliased constant Str := To_C (Certificate_File);
-               KEY         : aliased constant Str := To_C (Key_File);
-            begin
-               if SSL_CTX_Use_Chain_File (Handle, CERTIFICATE'Address) /= 1 then
-                  Describe ("cannot load the certificate " & Certificate_File, This.Failure, This.Failure_Length);
-               elsif SSL_CTX_Use_Key_File (Handle, KEY'Address, SSL_FILETYPE_PEM) /= 1 then
-                  Describe ("cannot load the private key " & Key_File, This.Failure, This.Failure_Length);
-               elsif SSL_CTX_Check_Private_Key (Handle) /= 1 then
-                  Describe ("the private key does not match the certificate", This.Failure, This.Failure_Length);
-               else
-                  if Offer_Http_2 then SSL_CTX_Set_Alpn_Select_Cb (Handle, Select_Protocol'Access, System.Null_Address); end if;
-                  This.Handle := Handle;
-                  return;
-               end if;
-            end;
+            if SSL_CTX_Use_Chain_File (Handle, To_C (Certificate_File)) /= 1 then
+               Describe ("cannot load the certificate " & Certificate_File, This.Failure, This.Failure_Length);
+            elsif SSL_CTX_Use_Key_File (Handle, To_C (Key_File), SSL_FILETYPE_PEM) /= 1 then
+               Describe ("cannot load the private key " & Key_File, This.Failure, This.Failure_Length);
+            elsif SSL_CTX_Check_Private_Key (Handle) /= 1 then
+               Describe ("the private key does not match the certificate", This.Failure, This.Failure_Length);
+            else
+               if Offer_Http_2 then SSL_CTX_Set_Alpn_Select_Cb (Handle, Select_Protocol'Access, System.Null_Address); end if;
+               This.Handle := Handle;
+               return;
+            end if;
             SSL_CTX_Free (Handle);
          end;
 
@@ -1436,7 +1407,6 @@ package body Sparrow is
                              Verify          : Verification     := Full;
                              Trust_File      : Str              := "";
                              Minimum_Version : Protocol_Version := Tls_1_2) is
-         TRUST  : aliased constant Str := To_C (Trust_File);
          Handle : System.Address;
          begin
             if Trust_File'Length > 0 and then not Usable (Trust_File) then
@@ -1450,7 +1420,7 @@ package body Sparrow is
             else
                SSL_CTX_Set_Verify (Handle, SSL_VERIFY_PEER, System.Null_Address);
                if (if Trust_File'Length = 0 then SSL_CTX_Set_Default_Verify_Paths (Handle)
-                  else SSL_CTX_Load_Verify_Locations (Handle, TRUST'Address, System.Null_Address)) /= 1
+                  else SSL_CTX_Load_Verify_Locations (Handle, To_C (Trust_File), System.Null_Address)) /= 1
                then
                   Describe ("cannot load the trusted roots", This.Failure, This.Failure_Length);
                   SSL_CTX_Free (Handle);
@@ -1503,7 +1473,7 @@ package body Sparrow is
             Start (This, Using, Socket);
             if This.Handle = System.Null_Address then
                return;
-            elsif Using.Verify = Full and then (not NAMED or else SSL_Set1_Host (This.Handle, NAME'Address) /= 1) then
+            elsif Using.Verify = Full and then (not NAMED or else SSL_Set1_Host (This.Handle, NAME) /= 1) then
                Describe ("no usable host name to verify the certificate against", This.Failure, This.Failure_Length);
                SSL_Free (This.Handle);
                This.Handle := System.Null_Address;

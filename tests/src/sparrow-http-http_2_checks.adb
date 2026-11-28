@@ -62,39 +62,39 @@ package body Sparrow.Http.Http_2_Checks is
       Requests    : Hpack.Decoder := Hpack.New_Decoder;
       Answers     : Hpack.Decoder := Hpack.New_Decoder;
       Plain       : Hpack.Decoder := Hpack.New_Decoder;
-      DATE_HEADER : constant Str := Str'("date: Mon, 21 Oct 2013 20:13:21 GMT") & LF;
-      LOCATION    : constant Str := Str'("location: https://www.example.com") & LF;
+      DATE_HEADER : constant Str := "date: Mon, 21 Oct 2013 20:13:21 GMT" & LF;
+      LOCATION    : constant Str := "location: https://www.example.com" & LF;
       begin
          -- C.3: requests without Huffman coding; C.4: the same with it. One table each, across the three.
          Checks.Equal (Decoded (Plain, From_Hex ("828684410f7777772e6578616d706c652e636f6d"), Result),
-            Str'(":method: GET") & LF & ":scheme: http" & LF & ":path: /" & LF & ":authority: www.example.com" & LF,
+            ":method: GET" & LF & ":scheme: http" & LF & ":path: /" & LF & ":authority: www.example.com" & LF,
             "RFC 7541 C.3.1");
          Checks.Equal (Decoded (Plain, From_Hex ("828684be58086e6f2d6361636865"), Result),
-            Str'(":method: GET") & LF & ":scheme: http" & LF & ":path: /" & LF & ":authority: www.example.com" & LF
+            ":method: GET" & LF & ":scheme: http" & LF & ":path: /" & LF & ":authority: www.example.com" & LF
             & "cache-control: no-cache" & LF, "RFC 7541 C.3.2 (the table remembers)");
          Checks.Equal (Decoded (Plain, From_Hex ("828785bf400a637573746f6d2d6b65790c637573746f6d2d76616c7565"), Result),
-            Str'(":method: GET") & LF & ":scheme: https" & LF & ":path: /index.html" & LF
+            ":method: GET" & LF & ":scheme: https" & LF & ":path: /index.html" & LF
             & ":authority: www.example.com" & LF & "custom-key: custom-value" & LF, "RFC 7541 C.3.3");
          Checks.Equal (Decoded (Requests, From_Hex ("828684418cf1e3c2e5f23a6ba0ab90f4ff"), Result),
-            Str'(":method: GET") & LF & ":scheme: http" & LF & ":path: /" & LF & ":authority: www.example.com" & LF,
+            ":method: GET" & LF & ":scheme: http" & LF & ":path: /" & LF & ":authority: www.example.com" & LF,
             "RFC 7541 C.4.1 (Huffman)");
          Checks.Equal (Decoded (Requests, From_Hex ("828684be5886a8eb10649cbf"), Result),
-            Str'(":method: GET") & LF & ":scheme: http" & LF & ":path: /" & LF & ":authority: www.example.com" & LF
+            ":method: GET" & LF & ":scheme: http" & LF & ":path: /" & LF & ":authority: www.example.com" & LF
             & "cache-control: no-cache" & LF, "RFC 7541 C.4.2");
          Checks.Equal (Decoded (Requests, From_Hex ("828785bf408825a849e95ba97d7f8925a849e95bb8e8b4bf"), Result),
-            Str'(":method: GET") & LF & ":scheme: https" & LF & ":path: /index.html" & LF
+            ":method: GET" & LF & ":scheme: https" & LF & ":path: /index.html" & LF
             & ":authority: www.example.com" & LF & "custom-key: custom-value" & LF, "RFC 7541 C.4.3");
 
          -- C.6: responses with Huffman coding and evictions (the example's table is 256 bytes).
-         Checks.Equal (Decoded (Answers, From_Hex (Str'("488264025885aec3771a4b6196d07abe941054d444a8200595040b8166e082a62d1bff6e9")
+         Checks.Equal (Decoded (Answers, From_Hex ("488264025885aec3771a4b6196d07abe941054d444a8200595040b8166e082a62d1bff6e9"
                                  & "19d29ad171863c78f0b97c8e9ae82ae43d3"), Result),
-              Str'(":status: 302") & LF & "cache-control: private" & LF & DATE_HEADER & LOCATION, "RFC 7541 C.6.1");
+              ":status: 302" & LF & "cache-control: private" & LF & DATE_HEADER & LOCATION, "RFC 7541 C.6.1");
          Checks.Equal (Decoded (Answers, From_Hex ("4883640effc1c0bf"), Result),
-            Str'(":status: 307") & LF & "cache-control: private" & LF & DATE_HEADER & LOCATION, "RFC 7541 C.6.2");
-         Checks.Equal (Decoded (Answers, From_Hex (Str'("88c16196d07abe941054d444a8200595040b8166e084a62d1bffc05a839bd9ab77ad94e7")
+            ":status: 307" & LF & "cache-control: private" & LF & DATE_HEADER & LOCATION, "RFC 7541 C.6.2");
+         Checks.Equal (Decoded (Answers, From_Hex ("88c16196d07abe941054d444a8200595040b8166e084a62d1bffc05a839bd9ab77ad94e7"
                                  & "821dd7f2e6c7b335dfdfcd5b3960d5af27087f3672c1ab270fb5291f9587316065c00"
                                  & "3ed4ee5b1063d5007"), Result),
-              Str'(":status: 200") & LF & "cache-control: private" & LF & "date: Mon, 21 Oct 2013 20:13:22 GMT" & LF
+              ":status: 200" & LF & "cache-control: private" & LF & "date: Mon, 21 Oct 2013 20:13:22 GMT" & LF
               & LOCATION & "content-encoding: gzip" & LF
               & "set-cookie: foo=ASDJKHQKBZXOQWEOPIUAXQWEOIU; max-age=3600; version=1" & LF, "RFC 7541 C.6.3");
 
@@ -119,7 +119,7 @@ package body Sparrow.Http.Http_2_Checks is
             Hpack.Encode_Field (Into, "content-type", "text/plain");
             Hpack.Encode_Field (Into, "x-custom", "a value");
             Checks.Equal (Decoded (Fresh, Content (Into), Result),
-               Str'(":status: 200") & LF & ":status: 418" & LF & "content-type: text/plain" & LF & "x-custom: a value" & LF,
+               ":status: 200" & LF & ":status: 418" & LF & "content-type: text/plain" & LF & "x-custom: a value" & LF,
                "the encoder's fields decode");
             Free (Into);
          end;
@@ -151,9 +151,9 @@ package body Sparrow.Http.Http_2_Checks is
          end;
          declare
             Fresh : Hpack.Decoder := Hpack.New_Decoder;
-            TEXT  : constant Str  := Decoded (Fresh, From_Hex (Str'("82") & "3fe11f"), Result);
+            TEXT  : constant Str  := Decoded (Fresh, From_Hex ("82" & "3fe11f"), Result);
          begin
-            Checks.Check (Result = Hpack.Malformed and then TEXT = Str'(":method: GET") & LF, "a size update after a field");
+            Checks.Check (Result = Hpack.Malformed and then TEXT = ":method: GET" & LF, "a size update after a field");
          end;
          declare
             Fresh : Hpack.Decoder := Hpack.New_Decoder;
@@ -178,7 +178,7 @@ package body Sparrow.Http.Http_2_Checks is
             Fresh : Hpack.Decoder := Hpack.New_Decoder;
             TEXT  : constant Str  := Decoded (Fresh, From_Hex ("00016184fffffff7"), Result);
          begin
-            Checks.Check (Result = Hpack.Decoded and then TEXT = Str'("a: ") & CR & LF, "a 30-bit Huffman code");
+            Checks.Check (Result = Hpack.Decoded and then TEXT = "a: " & CR & LF, "a 30-bit Huffman code");
          end;
       end;
 
@@ -229,11 +229,11 @@ package body Sparrow.Http.Http_2_Checks is
       end;
 
    function Get_Block (Path : Str := "/") return Str
-      is (Block (Str'(":method") & LF & "GET" & LF & ":scheme" & LF & "http" & LF & ":path" & LF
+      is (Block (":method" & LF & "GET" & LF & ":scheme" & LF & "http" & LF & ":path" & LF
               & Path & LF & ":authority" & LF & "example.com" & LF));
 
    function Post_Block (Extra : Str := "") return Str
-      is (Block (Str'(":method") & LF & "POST" & LF & ":scheme" & LF & "http" & LF & ":path"
+      is (Block (":method" & LF & "POST" & LF & ":scheme" & LF & "http" & LF & ":path"
               & LF & "/up" & LF & ":authority" & LF & "example.com" & LF & Extra));
 
    -- A frame of the server's output.
@@ -395,7 +395,7 @@ package body Sparrow.Http.Http_2_Checks is
          Item := Next (This);
          Checks.Check (Item.Kind = Request_Ready and then Item.Stream = 1, "a GET is a whole request at once");
          Take_Request (This, Item.Place, Into);
-         Checks.Equal (Content (Into), Str'("GET /a?b=c HTTP/1.1") & CRLF & "Host: example.com" & CRLF & CRLF,
+         Checks.Equal (Content (Into), "GET /a?b=c HTTP/1.1" & CRLF & "Host: example.com" & CRLF & CRLF,
             "in HTTP/1.1 form, :authority as Host");
 
          -- The answer: HEADERS, then DATA as the window allows.
@@ -404,7 +404,7 @@ package body Sparrow.Http.Http_2_Checks is
             Body_Text : Buffer;
          begin
             Append (Body_Text, "hello");
-            Respond (This, Item.Place, 200, Str'("Content-Type: text/plain") & CRLF & "Connection: close" & CRLF, Body_Text,
+            Respond (This, Item.Place, 200, "Content-Type: text/plain" & CRLF & "Connection: close" & CRLF, Body_Text,
                   5, Finished => True, Output => Output);
             Fill (This, Output, 65_536);
             declare
@@ -414,7 +414,7 @@ package body Sparrow.Http.Http_2_Checks is
             begin
                Frames_Of (Output, Headers_Kind, Count, Payload, Flags);
                Checks.Equal (Decoded (Table, Content (Payload), Result),
-                  Str'(":status: 200") & LF & "content-type: text/plain" & LF & "content-length: 5" & LF,
+                  ":status: 200" & LF & "content-type: text/plain" & LF & "content-length: 5" & LF,
                   "the response's head, lower case, without Connection");
                Frames_Of (Output, Data_Kind, Count, Payload, Flags);
                Checks.Check (Content (Payload) = "hello" and then Flags = End_Stream, "the body, ending the stream");
@@ -434,34 +434,34 @@ package body Sparrow.Http.Http_2_Checks is
 
          -- A POST with a body in two DATA frames, one padded.
          Open (This, Output);
-         Send (This, Frame (Headers_Kind, End_Headers, 3, Post_Block (Str'("content-length") & LF & "11" & LF))
+         Send (This, Frame (Headers_Kind, End_Headers, 3, Post_Block ("content-length" & LF & "11" & LF))
             & Frame (Data_Kind, 0, 3, "hello"), Output);
          Item := Next (This);
          Checks.Check (Item.Kind = Head_Ready and then Head (This, Item.Place) =
-               Str'("POST /up HTTP/1.1") & CRLF & "Host: example.com" & CRLF & "content-length: 11" & CRLF,
+               "POST /up HTTP/1.1" & CRLF & "Host: example.com" & CRLF & "content-length: 11" & CRLF,
               "a request with a body: its head first");
          Buffer_Body (This, Item.Place, Output);
          Send (This, Frame (Data_Kind, End_Stream + Padded, 3, Str'(Char'Val (3) & " world" & "pad")), Output);
          Item := Next (This);
          Checks.Check (Item.Kind = Request_Ready, "then the whole request");
          Take_Request (This, Item.Place, Into);
-         Checks.Equal (Content (Into), Str'("POST /up HTTP/1.1") & CRLF & "Host: example.com" & CRLF & "content-length: 11" & CRLF
+         Checks.Equal (Content (Into), "POST /up HTTP/1.1" & CRLF & "Host: example.com" & CRLF & "content-length: 11" & CRLF
                          & "Content-Length: 11" & CRLF & CRLF & "hello world", "its body, padding dropped");
          Free (This);
 
          -- Cookies are joined; trailers end the request and are dropped.
          Open (This, Output);
          Send (This, Frame (Headers_Kind, End_Headers, 1,
-                      Post_Block (Str'("cookie") & LF & "a=1" & LF & "cookie" & LF & "b=2" & LF))
+                      Post_Block ("cookie" & LF & "a=1" & LF & "cookie" & LF & "b=2" & LF))
              & Frame (Data_Kind, 0, 1, "x")
-             & Frame (Headers_Kind, End_Stream + End_Headers, 1, Block (Str'("x-trailer") & LF & "1" & LF)),
+             & Frame (Headers_Kind, End_Stream + End_Headers, 1, Block ("x-trailer" & LF & "1" & LF)),
              Output);
          Item := Next (This);
          Buffer_Body (This, Item.Place, Output);
          Item := Next (This);
          Checks.Check (Item.Kind = Request_Ready, "trailers end the request");
          Take_Request (This, Item.Place, Into);
-         Checks.Equal (Content (Into), Str'("POST /up HTTP/1.1") & CRLF & "Host: example.com" & CRLF & "Cookie: a=1; b=2" & CRLF
+         Checks.Equal (Content (Into), "POST /up HTTP/1.1" & CRLF & "Host: example.com" & CRLF & "Cookie: a=1; b=2" & CRLF
                          & "Content-Length: 1" & CRLF & CRLF & "x", "cookies joined (RFC 9113 8.2.3)");
          Free (This);
 
@@ -505,15 +505,15 @@ package body Sparrow.Http.Http_2_Checks is
          declare
             First_Piece : Buffer;
          begin
-            Append (First_Piece, Str'("data: 1") & LF & LF);
-            Respond (This, Item.Place, 200, Str'("Content-Type: text/event-stream") & CRLF, First_Piece, -1,
+            Append (First_Piece, "data: 1" & LF & LF);
+            Respond (This, Item.Place, 200, "Content-Type: text/event-stream" & CRLF, First_Piece, -1,
                   Finished => False, Output => Output);
          end;
-         Push (This, Item.Place, Str'("data: 2") & LF & LF);
+         Push (This, Item.Place, "data: 2" & LF & LF);
          Clear (Output);
          Fill (This, Output, 65_536);
          Frames_Of (Output, Data_Kind, Count, Into, Flags);
-         Checks.Check (Content (Into) = Str'("data: 1") & LF & LF & "data: 2" & LF & LF and then Flags = 0
+         Checks.Check (Content (Into) = "data: 1" & LF & LF & "data: 2" & LF & LF and then Flags = 0
             and then Open_Streams (This) = 1, "an event stream stays open");
          Finish (This, Item.Place);
          Clear (Output);
@@ -532,7 +532,7 @@ package body Sparrow.Http.Http_2_Checks is
          Checks.Check (Item.Kind = Refused and then Item.Status = 413, "a body too long: 413");
          Free (This);
          Open (This, Output);
-         Send (This, Frame (Headers_Kind, End_Headers, 1, Post_Block (Str'("content-length") & LF & "5000" & LF)),
+         Send (This, Frame (Headers_Kind, End_Headers, 1, Post_Block ("content-length" & LF & "5000" & LF)),
             Output);
          Item := Next (This);
          Buffer_Body (This, Item.Place, Output);
@@ -541,7 +541,7 @@ package body Sparrow.Http.Http_2_Checks is
          Free (This);
          Open (This, Output);
          Send (This, Frame (Headers_Kind, End_Stream + End_Headers, 1,
-                      Block (Str'(":method") & LF & "GET" & LF & ":scheme" & LF & "http" & LF
+                      Block (":method" & LF & "GET" & LF & ":scheme" & LF & "http" & LF
                            & ":path" & LF & "/" & LF & "x-big" & LF & (1..5000 => 'b')
                            & LF)), Output);
          Item := Next (This);
@@ -564,7 +564,7 @@ package body Sparrow.Http.Http_2_Checks is
             Send (This, Frame (Headers_Kind, End_Stream + End_Headers, 2 * Index - 1, Get_Block), Output);
          end loop;
          Checks.Check (Was_Reset (Output, 2 * Max_Streams + 1, Refused_Code) and then not Failed (This),
-            Str'("stream") & Image (Long (MAX_STREAMS + 1)) & ": REFUSED_STREAM");
+            "stream" & Image (Long (MAX_STREAMS + 1)) & ": REFUSED_STREAM");
          Free (This);
 
          -- Graceful shutdown.
@@ -591,7 +591,7 @@ package body Sparrow.Http.Http_2_Checks is
             Used   : Natural;
          begin
             Start (This, LIMITS, Output);
-            Receive (This, Str'("GET / HTTP/1.1") & CRLF & CRLF & "0123456789", NOW, Used, Output);
+            Receive (This, "GET / HTTP/1.1" & CRLF & CRLF & "0123456789", NOW, Used, Output);
             Checks.Check (Failed (This) and then Went_Away (Output, Protocol), "3.5: not the preface");
             Free (This);
             Free (Output);
@@ -699,43 +699,43 @@ package body Sparrow.Http.Http_2_Checks is
 
          -- 8.1: malformed requests.
          Expect_Reset (Frame (Headers_Kind, End_Stream + End_Headers, 1,
-                       Block (Str'(":method") & LF & "GET" & LF & ":scheme" & LF & "http" & LF
+                       Block (":method" & LF & "GET" & LF & ":scheme" & LF & "http" & LF
                             & "X-Upper" & LF & "1" & LF & ":path" & LF & "/" & LF)),
                    1, Protocol, "8.2: an upper-case name");
          Expect_Reset (Frame (Headers_Kind, End_Stream + End_Headers, 1,
-                       Block (Str'(":method") & LF & "GET" & LF & ":scheme" & LF & "http" & LF
+                       Block (":method" & LF & "GET" & LF & ":scheme" & LF & "http" & LF
                             & "x" & LF & "1" & LF & ":path" & LF & "/" & LF)),
                    1, Protocol, "8.3: a pseudo-header field after a regular one");
          Expect_Reset (Frame (Headers_Kind, End_Stream + End_Headers, 1,
-                       Block (Str'(":method") & LF & "GET" & LF & ":scheme" & LF & "http" & LF)),
+                       Block (":method" & LF & "GET" & LF & ":scheme" & LF & "http" & LF)),
                    1, Protocol, "8.3.1: no :path");
          Expect_Reset (Frame (Headers_Kind, End_Stream + End_Headers, 1,
-                       Get_Block & Block (Str'(":status") & LF & "200" & LF)),
+                       Get_Block & Block (":status" & LF & "200" & LF)),
                    1, Protocol, "8.3: a response's pseudo-header field");
          Expect_Reset (Frame (Headers_Kind, End_Stream + End_Headers, 1,
-                       Block (Str'(":method") & LF & "GET" & LF & ":method" & LF & "GET" & LF
+                       Block (":method" & LF & "GET" & LF & ":method" & LF & "GET" & LF
                             & ":scheme" & LF & "http" & LF & ":path" & LF & "/" & LF)),
                    1, Protocol, "8.3.1: :method twice");
          Expect_Reset (Frame (Headers_Kind, End_Stream + End_Headers, 1,
-                       Get_Block & Block (Str'("connection") & LF & "keep-alive" & LF)),
+                       Get_Block & Block ("connection" & LF & "keep-alive" & LF)),
                    1, Protocol, "8.2.2: a connection-specific field");
          Expect_Reset (Frame (Headers_Kind, End_Stream + End_Headers, 1,
-                       Get_Block & Block (Str'("te") & LF & "gzip" & LF)),
+                       Get_Block & Block ("te" & LF & "gzip" & LF)),
                    1, Protocol, "8.2.2: TE other than trailers");
          Expect_Reset (Frame (Headers_Kind, End_Stream + End_Headers, 1,
-                       Get_Block & Block (Str'("x") & LF & "a" & CR & LF & "b" & LF)),
+                       Get_Block & Block ("x" & LF & "a" & CR & LF & "b" & LF)),
                    1, Protocol, "8.2.1: a line break in a value");
          Expect_Reset (Frame (Headers_Kind, End_Stream + End_Headers, 1,
-                       Get_Block & Block (Str'("host") & LF & "other.example" & LF)),
+                       Get_Block & Block ("host" & LF & "other.example" & LF)),
                    1, Protocol, "8.3.1: Host that differs from :authority");
-         Expect_Reset (Frame (Headers_Kind, End_Headers, 1, Post_Block (Str'("content-length") & LF & "1" & LF))
+         Expect_Reset (Frame (Headers_Kind, End_Headers, 1, Post_Block ("content-length" & LF & "1" & LF))
                    & Frame (Data_Kind, End_Stream, 1, "ab"), 1, Protocol,
                    "8.1.1: a body longer than its content-length");
-         Expect_Reset (Frame (Headers_Kind, End_Headers, 1, Post_Block (Str'("content-length") & LF & "3" & LF))
+         Expect_Reset (Frame (Headers_Kind, End_Headers, 1, Post_Block ("content-length" & LF & "3" & LF))
                    & Frame (Data_Kind, End_Stream, 1, "ab"), 1, Protocol,
                    "8.1.1: a body shorter than its content-length");
          Expect_Reset (Frame (Headers_Kind, End_Headers, 1, Post_Block)
-                   & Frame (Headers_Kind, End_Headers, 1, Block (Str'("x") & LF & "1" & LF)), 1, Protocol,
+                   & Frame (Headers_Kind, End_Headers, 1, Block ("x" & LF & "1" & LF)), 1, Protocol,
                    "8.1: trailers that do not end the stream");
 
          -- Abuse: rapid reset, and a header block past every limit.
@@ -856,7 +856,7 @@ package body Sparrow.Http.Http_2_Checks is
       end;
 
    function Curl_Has_Http_2 return Boolean
-      is (Shell (Str'("curl --version > ") & SCRATCH & "version 2>&1")
+      is (Shell ("curl --version > " & SCRATCH & "version 2>&1")
           and then Sparrow.Index (File_Text (SCRATCH & "version"), " HTTP2") > 0);
 
    type Curl_Answer is record
@@ -869,7 +869,7 @@ package body Sparrow.Http.Http_2_Checks is
    -- Extra: more arguments, quoted for the shell.
    function Curl (Url : Str; Secure : Boolean; Extra : Str := ""; Http_2 : Boolean := True) return Curl_Answer is
       COMMAND : constant Str :=
-         Str'("curl -s --max-time 30 --cacert data/cert.pem ")
+         "curl -s --max-time 30 --cacert data/cert.pem "
          & (if not Http_2 then "--http1.1" elsif Secure then "--http2" else "--http2-prior-knowledge")
          & " -o " & SCRATCH & "content -D " & SCRATCH & "head -w '%{http_code} %{http_version}' " & Extra & " "
          & Quoted (Url) & " > " & SCRATCH & "written";
@@ -915,43 +915,43 @@ package body Sparrow.Http.Http_2_Checks is
          end if;
          Answer := Curl (BASE & "/hello", Secure);
          Checks.Check (Answer.Status = 200 and then To_Str (Answer.Content) = "hello" and then To_Str (Answer.Version) = "2",
-            Str'("a GET over HTTP/2") & KIND);
+            "a GET over HTTP/2" & KIND);
          Answer := Curl (BASE & "/who/ada", Secure);
          Checks.Check (To_Str (Answer.Content) = "worker ada" and then Has_Header (Answer.Head, "content-type"),
-            Str'("a worker's answer") & KIND);
+            "a worker's answer" & KIND);
          Answer := Curl (BASE & "/nowhere", Secure);
-         Checks.Check (Answer.Status = 404, Str'("404") & KIND);
+         Checks.Check (Answer.Status = 404, "404" & KIND);
          declare
             Large : Str (1..3_000_000);
-            DATA  : constant Str := Str'("--data-binary @") & SCRATCH & "large";
+            DATA  : constant Str := "--data-binary @" & SCRATCH & "large";
          begin
             for Index in Large'Range loop
                Large (Index) := Char'Val (Index * 7 mod 256);
             end loop;
             Write_Whole_File (SCRATCH & "large", Large);
             Answer := Curl (BASE & "/echo", Secure, DATA);
-            Checks.Check (Answer.Status = 200 and then To_Str (Answer.Content) = Large, Str'("3 MB each way, past both windows") & KIND);
+            Checks.Check (Answer.Status = 200 and then To_Str (Answer.Content) = Large, "3 MB each way, past both windows" & KIND);
             Answer := Curl (BASE & "/upload", Secure, DATA);
             Checks.Check (Answer.Status = 200 and then Length (Answer.Content) > 8
                and then Slice (Answer.Content, 1, 8) = "3000000 ",
-               Str'("a streamed upload, read as it comes") & KIND);
+               "a streamed upload, read as it comes" & KIND);
          end;
          Answer := Curl (BASE & "/count", Secure);
-         Checks.Check (To_Str (Answer.Content) = "one;two;three;", Str'("a streamed response, pushes held until its head") & KIND);
+         Checks.Check (To_Str (Answer.Content) = "one;two;three;", "a streamed response, pushes held until its head" & KIND);
          declare
          begin
             Answer := Curl (BASE & "/text", Secure, "--compressed");
             Checks.Check (Answer.Status = 200 and then Has_Header (Answer.Head, "content-encoding")
-               and then To_Str (Answer.Content) = Long_Text, Str'("a gzip response") & KIND);
+               and then To_Str (Answer.Content) = Long_Text, "a gzip response" & KIND);
          end;
          declare
          begin
             Answer := Curl (BASE & "/files/cert.pem", Secure, "-H 'Range: bytes=2-5'");
             Checks.Check (Answer.Status = 206 and then To_Str (Answer.Content) = "---B" and then Has_Header (Answer.Head, "content-range"),
-               Str'("a range") & KIND);
+               "a range" & KIND);
          end;
          Answer := Curl (BASE & "/hello", Secure, Http_2 => False);
-         Checks.Check (Answer.Status = 200 and then To_Str (Answer.Version) = "1.1", Str'("HTTP/1.1 still, on the same port") & KIND);
+         Checks.Check (Answer.Status = 200 and then To_Str (Answer.Version) = "1.1", "HTTP/1.1 still, on the same port" & KIND);
       end;
 
    -- Many streams at once on one connection, from a client of a few lines: their answers come back each on
@@ -973,7 +973,7 @@ package body Sparrow.Http.Http_2_Checks is
          for Index in 1..STREAMS loop
             Append (Request, Frame (Headers_Kind, End_Stream + End_Headers, 2 * Index - 1,
                             Get_Block ((if Index mod 3 = 0 then "/hello" elsif Index = 7 then "/slow/x"
-                                    else Str'("/who/n") & Image (Long (Index))))));
+                                    else "/who/n" & Image (Long (Index))))));
          end loop;
          Append (Request, Frame (Reset_Kind, 0, 13, Four (8)));   -- stream 13 (/slow) is cancelled
          Send (Socket, Content (Request), Count, Failure);
@@ -1023,7 +1023,7 @@ package body Sparrow.Http.Http_2_Checks is
          Checks.Check ((for all Index in 1..STREAMS =>
                 Index = 7
                 or else Content (Bodies (Index)) =
-                     (if Index mod 3 = 0 then "hello" else Str'("worker n") & Image (Long (Index)))),
+                     (if Index mod 3 = 0 then "hello" else "worker n" & Image (Long (Index)))),
               "each answer on its own stream");
          for Item of Bodies loop
             Free (Item);

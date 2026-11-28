@@ -1,24 +1,8 @@
 with Text_IO;
 with Unchecked_Conversion;
-with Unchecked_Deallocation;
 with System;
 
 package body Sparrow.Json is
-
-   procedure Free is new Unchecked_Deallocation (Node_Array, Node_Array_Access);
-
-   -- TODO: BUG-3, BUG-11: the component defaults never run, so both arrays are allocated here.
-   procedure Initialize (This : in out Document) is
-      begin
-         This.Nodes := new Node_Array (1..This.Node_Capacity);
-         This.Text  := new Str (1..This.Text_Capacity);
-      end;
-
-   procedure Finalize (This : in out Document) is
-      begin
-         Free (This.Nodes);
-         Sparrow.Free (This.Text);
-      end;
 
    NO_SPAN : constant Span := (First => 1, Last => 0);
 

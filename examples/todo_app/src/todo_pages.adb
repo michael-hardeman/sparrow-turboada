@@ -9,7 +9,7 @@ package body Todo_Pages is
    Views : Sparrow.Templates.Library;
 
    STEPS : constant Sparrow.Sqlite.Step_List :=
-      (1 => Sparrow.Sqlite.Step (1, Str'("CREATE TABLE IF NOT EXISTS todos (")
+      (1 => Sparrow.Sqlite.Step (1, "CREATE TABLE IF NOT EXISTS todos ("
                                                & "  id    INTEGER PRIMARY KEY,"
                                                & "  title TEXT NOT NULL,"
                                                & "  done  INTEGER NOT NULL DEFAULT 0)"));
@@ -52,7 +52,7 @@ package body Todo_Pages is
       Todos  : Statement;
       Counts : Statement;
       begin
-         Prepare (Db, Todos, Str'("SELECT id, title, nullif(done, 0) AS done FROM todos")
+         Prepare (Db, Todos, "SELECT id, title, nullif(done, 0) AS done FROM todos"
                              & " WHERE ?1 IS NULL OR done = ?1 ORDER BY id");
          case Shown is
             when All_Todos => Bind_Null (Todos, 1);
@@ -61,7 +61,7 @@ package body Todo_Pages is
          end case;
          Add_Statement_Rows (Data, "todos", Todos);
 
-         Prepare (Db, Counts, Str'("SELECT count(*) FILTER (WHERE NOT done) AS left,")
+         Prepare (Db, Counts, "SELECT count(*) FILTER (WHERE NOT done) AS left,"
                               & " count(*) FILTER (WHERE done) AS finished FROM todos");
          if Next_Row (Counts) then
             Set (Data, "left",     Integer_Value (Counts, "left"));

@@ -4,7 +4,6 @@ with Ada.Exceptions;
 with Text_IO;
 with Checks;         use Checks;
 with Sparrow.Http.Test_Requests;
--- TODO: BUG-14: with the parent explicitly; a project link drops a parent body reached only through a child.
 with Sparrow.Valkey; use Sparrow.Valkey;
 with Sparrow.Valkey.Protocol_Checks;
 
@@ -15,8 +14,8 @@ procedure Valkey_Tests is
    CRLF : constant Str := (CR, LF);
 
    PASSWORD : constant Str := "sparrow%20p%C3%A4ssword";
-   PLAIN    : constant Str := Str'("valkey://:") & PASSWORD & "@localhost:16379";
-   SECURE   : constant Str := Str'("valkeys://default:") & PASSWORD & "@localhost:16380/2";
+   PLAIN    : constant Str := "valkey://:" & PASSWORD & "@localhost:16379";
+   SECURE   : constant Str := "valkeys://default:" & PASSWORD & "@localhost:16380/2";
 
    procedure Url_Tests is
       function Refused (Url : Str) return Boolean is
@@ -50,7 +49,7 @@ procedure Valkey_Tests is
                REASON : constant Str := To_Str (Ada.Exceptions.Exception_Message (Problem));
             begin
                if Sparrow.Index (REASON, Expected) = 0 then
-                  Text_IO.Put_Line (To_String (Str'("   refused for another reason: " & REASON)));
+                  Text_IO.Put_Line (To_String ("   refused for another reason: " & REASON));
                   return False;
                end if;
                return not Is_Connected (Link);
@@ -74,8 +73,8 @@ procedure Valkey_Tests is
             Connect (Link, Server_At (PLAIN, Timeout => 2_000));
          exception
             when Problem : Connection_Error =>
-               Text_IO.Put_Line (To_String (Str'("valkey: skipped, no test server (run tests/valkey_server.sh): "
-                      & To_Str (Ada.Exceptions.Exception_Message (Problem)))));
+               Text_IO.Put_Line (To_String ("valkey: skipped, no test server (run tests/valkey_server.sh): "
+                      & To_Str (Ada.Exceptions.Exception_Message (Problem))));
                Finish ("valkey");
                return;
          end;
@@ -86,7 +85,7 @@ procedure Valkey_Tests is
             or else Connect_Refused ("valkey://localhost:16379", "authentication"),
             "no password: the first command is refused");
          Check (Connect_Refused ("valkey://localhost:16399", "refused"), "nothing listening");
-         Check (Connect_Refused (Str'("valkeys://:") & PASSWORD & "@localhost:16380", "certificate"),
+         Check (Connect_Refused ("valkeys://:" & PASSWORD & "@localhost:16380", "certificate"),
             "TLS: a certificate the system does not trust is refused");
 
          -- The everyday commands.
@@ -96,7 +95,7 @@ procedure Valkey_Tests is
          Set (Link, "greeting", "hello");
          Check (Get (Link, "greeting") = "hello" and then Exists (Link, "greeting"), "set, then get");
          declare
-            BINARY : constant Str                := Str'("a") & NUL & CRLF & Str'(U_UMLAUT) & Char'Val (255);
+            BINARY : constant Str                := "a" & NUL & CRLF & Str'(U_UMLAUT) & Char'Val (255);
             LARGE  : constant Str (1..5_000_000) := (others => 'v');
          begin
             Set (Link, "binary", BINARY);
@@ -192,7 +191,7 @@ procedure Valkey_Tests is
             Check (not Is_Connected (Safe), "close");
          exception
             when Problem : Connection_Error =>
-               Check (False, Str'("TLS: ") & To_Str (Ada.Exceptions.Exception_Message (Problem)));
+               Check (False, "TLS: " & To_Str (Ada.Exceptions.Exception_Message (Problem)));
          end;
 
          -- The server ends the connection: Connection_Error, and the connection is closed.
@@ -223,9 +222,6 @@ procedure Valkey_Tests is
 
             Request : Http.Http_Request;
 
-            -- TODO: BUG-26: Http.Get (...) is taken for the Method literal, so the session's Get is renamed.
-            function Value_Of (This : Http.Session; Name : Str; Default : Str_UTF8 := "") return Str_UTF8 renames Http.Get;
-
             -- The table's callbacks.
             procedure Write (Id, User, Data : Str; Expires : Long) is
                begin
@@ -244,8 +240,8 @@ procedure Valkey_Tests is
             function Loaded (Id : Str) return Http.Session is
                begin
                   Sparrow.Http.Test_Requests.Load
-                     (Request, Str'("GET / HTTP/1.1") & CRLF & "Host: localhost" & CRLF
-                               & (if Id = "" then "" else Str'("Cookie: session=") & Id & CRLF) & CRLF);
+                     (Request, "GET / HTTP/1.1" & CRLF & "Host: localhost" & CRLF
+                               & (if Id = "" then "" else "Cookie: session=" & Id & CRLF) & CRLF);
                   return Http.Load (KEPT, Request);
                end;
 
@@ -294,7 +290,7 @@ procedure Valkey_Tests is
                Http.Set (Session, "user", "9");
                Http.Set (Session, "cart", "3 apples");
                Append (Id, Saved (Session));
-               Check (Id.Length = 43 and then Value_Of (Loaded (Content (Id)), "cart") = "3 apples",
+               Check (Id.Length = 43 and then Http.Get (Loaded (Content (Id)), "cart") = "3 apples",
                   "a Table_Store over Valkey: the session comes back by its id");
                Http.Revoke_User (KEPT, "9");
                Check (not Http.Has (Loaded (Content (Id)), "cart"), "and Revoke_User ends it");
@@ -321,12 +317,12 @@ procedure Valkey_Tests is
                         Order := Number;
                      end;
                      declare
-                        ID : constant Str := Str'("visitor") & Image (Long (Order));
+                        ID : constant Str := "visitor" & Image (Long (Order));
                      begin
                      for Round in 1..50 loop
                         Write (ID, "", ID & Image (Long (Round)), ENDS);
                         if Read (ID) /= ID & Image (Long (Round)) then
-                           Text_IO.Put_Line (To_String (Str'("   " & ID & " read another's write")));
+                           Text_IO.Put_Line (To_String ("   " & ID & " read another's write"));
                         end if;
                      end loop;
                      Delete (Id);

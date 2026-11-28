@@ -1,0 +1,21 @@
+--- a/turboada.c
++++ b/turboada.c
+@@ -51695,7 +51695,7 @@
+                                  (domain and plan->domain_is_a_variable);
+       Location        at       = domain ? name->location : loop->location;
+       Slice           reached  = formal->name;
+-      if (named and formal->mode != MODE_OUT and
++      if (not Language_Extensions and named and formal->mode != MODE_OUT and
+           Name_Reaches_An_Out_Parameter (name)) {
+         Reject_At (at,
+           "the actual for formal '%.*s' of mode %s must not be a formal "
+@@ -60685,7 +60685,8 @@
+     Node *actual = Unwrap_Association (argument);
+     if (not Name_Was_Resolved (actual)) continue;
+ 
+-    if (profile_view->parameters[formal].mode != MODE_OUT and
++    if (not Language_Extensions and
++        profile_view->parameters[formal].mode != MODE_OUT and
+         Name_Reaches_An_Out_Parameter (actual)) {
+       Slice reached = profile_view->parameters[formal].name;
+       Reject (actual,
