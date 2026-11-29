@@ -210,7 +210,7 @@ package Sparrow.Postgres is
    type Migration_Step is private;
    type Step_List      is array (Positive range <>) of Migration_Step;
 
-   -- TODO: BUG-47 a deferred constant as a generic formal's default reads its address as its value; completed here.
+   -- Complete, not deferred: Per_Worker's Steps defaults to it, and a deferred constant cannot be named there (7.4.3).
    NO_STEPS : constant Step_List (1..0) := (others => <>);
 
    function  Step             (Version : Positive; Sql : Str) return Migration_Step;

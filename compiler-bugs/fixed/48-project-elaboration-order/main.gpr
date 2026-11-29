@@ -1,4 +1,4 @@
-with "../../sparrow.gpr";
+with "../../../sparrow.gpr";
 
 project Main is
    for Source_Dirs use (".");

@@ -1,6 +1,6 @@
-# Bug 46: an instance named like the generic it selects is refused
+# Bug 46: an instance named like the generic it selects is refused (fixed: fix.patch landed)
 
-Open. Sparrow does not use this form; found while probing the templates workaround.
+Fixed by fix.patch: default mode accepts it, `-ada83` refuses it. Sparrow does not use this form; found while probing the templates workaround.
 
 ## The behaviour
 
