@@ -28,12 +28,12 @@ package Sparrow.Valkey is
    -- Commands --
    --------------
 
-   function  Get           (This : in out Connection; Key : Str; Default : Str := "")                          return Str;
    function  Exists        (This : in out Connection; Key : Str)                                               return Boolean;
+   function  Get           (This : in out Connection; Key : Str; Default : Str := "")                          return Str;
    function  Increment     (This : in out Connection; Key : Str; By : Long := 1)                               return Long;
    function  Increment     (This : in out Connection; Key : Str; By : Long := 1; Lifetime : Positive)          return Long;
-   function  Set_If_Absent (This : in out Connection; Key : Str; Value : Str; Lifetime : Natural := 0)         return Boolean;
    function  Expire        (This : in out Connection; Key : Str; Lifetime : Positive)                          return Boolean;
+   function  Set_If_Absent (This : in out Connection; Key : Str; Value : Str; Lifetime : Natural := 0)         return Boolean;
    procedure Set           (This : in out Connection; Key : Str; Value : Str; Lifetime : Natural := 0);
    procedure Delete        (This : in out Connection; Key : Str);
 
@@ -41,15 +41,15 @@ package Sparrow.Valkey is
    -- Any Commands --
    ------------------
 
+   procedure Flush      (This : in out Connection);
    procedure Start      (This : in out Connection; Name : Str);
    procedure Add        (This : in out Connection; Argument : Str);
    procedure Add        (This : in out Connection; Argument : Long);
-   procedure Flush      (This : in out Connection);
    procedure Read_Reply (This : in out Connection; Answer : in out Reply);
-   function  Kind       (Answer : Reply)                                     return Reply_Kind;
-   function  Text       (This : Connection; Answer : Reply)                  return Str;
-   function  Number     (Answer : Reply)                                     return Long;
-   function  Count      (Answer : Reply)                                     return Natural;
+   function  Kind       (Answer : Reply)                                      return Reply_Kind;
+   function  Number     (Answer : Reply)                                      return Long;
+   function  Count      (Answer : Reply)                                      return Natural;
+   function  Text       (This : Connection; Answer : Reply)                   return Str;
    function  Item       (This : Connection; Answer : Reply; Index : Positive) return Reply;
 
    -----------
