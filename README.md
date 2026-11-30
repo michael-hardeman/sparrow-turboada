@@ -64,6 +64,4 @@ tests/servers.sh    # once; stop them with: podman rm -f sparrow-valkey-test spa
 tests/run.sh        # builds and runs all 15 suites
 ```
 
-[`compiler-bugs/`](compiler-bugs) holds a minimal program for each TurboAda bug found while porting.
-
 MIT licensed.
