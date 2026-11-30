@@ -1,6 +1,6 @@
 with Unchecked_Conversion;
 with Unchecked_Deallocation;
-with Interfaces;           use Interfaces;
+with Interfaces; use Interfaces;
 with Interfaces.C;
 
 package body Sparrow is
