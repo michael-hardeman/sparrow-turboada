@@ -67,7 +67,7 @@ package Sparrow is
    type Str      is array (Positive range <>) of Char;
    type Str_UTF8 is new Str;
 
-   VERSION : constant Str := "0.1.0-dev";
+   VERSION : constant Str := "1.0.0";
 
    type Trim_Kind      is (Left, Right, Both);
    type Direction_Kind is (Forward, Backward);
