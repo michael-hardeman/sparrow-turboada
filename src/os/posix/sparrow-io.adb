@@ -42,15 +42,10 @@ package body IO is
       with Import, Convention => C, External_Name => "pread";
    function C_Close     (File : int)                                                          return int
       with Import, Convention => C, External_Name => "close";
-   -- TurboAda has no C_Variadic_N convention and takes it as Ada, which would pass a Str's bounds too: Path is an address.
-   function C_Open      (Path : System.Address; Flags : int; Mode : int)                      return int
-      with Import, Convention => C_Variadic_2, External_Name => "open";
    function C_Pipe      (Ends : System.Address)                                               return int
       with Import, Convention => C, External_Name => "pipe";
    function C_Signal    (Signal_Number : int; Handler : System.Address)                       return System.Address
       with Import, Convention => C, External_Name => "signal";
-   function C_Fcntl     (File : int; Command : int; Argument : int)                           return int
-      with Import, Convention => C_Variadic_2, External_Name => "fcntl";
    function C_Getenv    (Name : Str)                                                          return System.Address
       with Import, Convention => C, External_Name => "getenv";
    function C_Strerror  (Code : int)                                                          return System.Address

@@ -93,6 +93,13 @@ package Sparrow_Platform is
    function C_Readdir (Directory : System.Address)                   return System.Address
       with Import, Convention => C, External_Name => "readdir";
 
+   -- open and fcntl are variadic in C. TurboAda has no C_Variadic_N convention, so their trailing argument is passed
+   -- as a fixed one, which is where Linux and FreeBSD read it: in the next argument register.
+   function C_Open  (Path : System.Address; Flags : int; Mode : int)  return int
+      with Import, Convention => C, External_Name => "open";
+   function C_Fcntl (File : int; Command : int; Argument : int)        return int
+      with Import, Convention => C, External_Name => "fcntl";
+
    -- struct stat and struct dirent of FreeBSD 12 and later (64-bit inodes).
    STAT_SIZE          : constant := 224;
    STAT_MODE_OFFSET   : constant := 24;

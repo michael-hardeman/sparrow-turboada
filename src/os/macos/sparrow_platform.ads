@@ -94,6 +94,22 @@ package Sparrow_Platform is
    function C_Readdir (Directory : System.Address)                   return System.Address
       with Import, Convention => C, External_Name => "readdir";
 
+   -- open and fcntl are variadic in C, and TurboAda has no C_Variadic_N convention to call them as such. x86-64 reads
+   -- a variadic argument from the next argument register, as a fixed one, but arm64 reads it from the stack, where a
+   -- fixed argument goes only past the eight argument registers. So the trailing argument is written to every
+   -- remaining register and once more as a ninth argument, the first stack slot: each architecture finds it where
+   -- its va_arg looks.
+   function Variadic_Open  (Path : System.Address; Flags : int; R2, R3, R4, R5, R6, R7, Stacked : long) return int
+      with Import, Convention => C, External_Name => "open";
+   function Variadic_Fcntl (File : int; Command : int; R2, R3, R4, R5, R6, R7, Stacked : long)          return int
+      with Import, Convention => C, External_Name => "fcntl";
+   function C_Open  (Path : System.Address; Flags : int; Mode : int) return int
+      is (Variadic_Open (Path, Flags, long (Mode), long (Mode), long (Mode), long (Mode), long (Mode), long (Mode),
+                         long (Mode)));
+   function C_Fcntl (File : int; Command : int; Argument : int)       return int
+      is (Variadic_Fcntl (File, Command, long (Argument), long (Argument), long (Argument), long (Argument),
+                          long (Argument), long (Argument), long (Argument)));
+
    -- struct stat with 64-bit inodes (the only layout on arm64), and its struct dirent.
    STAT_SIZE          : constant := 144;
    STAT_MODE_OFFSET   : constant := 4;
