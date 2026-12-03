@@ -2,8 +2,6 @@
 
 A small web stack for Ada, built with [TurboAda](https://github.com/AdaDoom3/TurboAda) (`ta`), for Linux, macOS, FreeBSD and Windows. This is a port of [Sparrow](https://github.com/michael-hardeman/sparrow) for GNAT.
 
-**WARNING: During the development of this library some compiler bugs were found and have been eliminated but have not yet been merged with the development branch. It may take a bit of time for this repo to be compileable with the public release.**
-
 Needs, at run time (Sparrow loads them when the program starts, and says what to update if one is too old):
 - OpenSSL 3.0 or later. Password hashes are Argon2id from 3.2, and scrypt before it.
 - libpq 16 or later, for `Sparrow.Postgres`.
