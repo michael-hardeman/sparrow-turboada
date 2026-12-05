@@ -223,8 +223,9 @@ package body Forum_Pages is
       Totals     : Statement;
       begin
          Prepare (Db, Categories, "SELECT id, name FROM categories ORDER BY position");
+         -- TODO: ta 1.7 workaround: drop Str'(...) once ta resolves long literal & call & literal chains again.
          Prepare (Db, Boards,
-                  "SELECT b.id AS id, b.name AS name, b.description AS description,"
+                  Str'("SELECT b.id AS id, b.name AS name, b.description AS description,")
                   & "       (SELECT count(*) FROM threads WHERE board = b.id) AS topics,"
                   & "       (SELECT count(*) FROM posts p JOIN threads t ON t.id = p.thread"
                   & "         WHERE t.board = b.id) AS posts,"
@@ -275,8 +276,9 @@ package body Forum_Pages is
          Set (Data, "description", Text (Board, "description"));
          Page := Paged (Request, Data, Count_Of (Db, "SELECT count(*) FROM threads WHERE board = ?1", ID), TOPICS_PER_PAGE);
 
+         -- TODO: ta 1.7 workaround: drop Str'(...) once ta resolves long literal & call & literal chains again.
          Prepare (Db, Topics,
-                  "SELECT t.id AS id, t.title AS title, starter.name AS author, t.views AS views,"
+                  Str'("SELECT t.id AS id, t.title AS title, starter.name AS author, t.views AS views,")
                   & "       (SELECT count(*) - 1 FROM posts WHERE thread = t.id) AS replies,"
                   & "       strftime('%Y-%m-%d %H:%M', last.written, 'unixepoch') AS last_time,"
                   & "       who.name AS last_author, last.id AS last_post,"
@@ -320,8 +322,9 @@ package body Forum_Pages is
          Set (Data, "board_name", Text (Thread, "board_name"));
          Page := Paged (Request, Data, Count_Of (Db, "SELECT count(*) FROM posts WHERE thread = ?1", ID), POSTS_PER_PAGE);
 
+         -- TODO: ta 1.7 workaround: drop Str'(...) once ta resolves long literal & call & literal chains again.
          Prepare (Db, Posts,
-                  "SELECT p.id AS post_id, p.body AS body, u.name AS author,"
+                  Str'("SELECT p.id AS post_id, p.body AS body, u.name AS author,")
                   & "       strftime('%Y-%m-%d %H:%M', p.written, 'unixepoch') AS written,"
                   & "       strftime('%Y-%m-%d', u.joined, 'unixepoch') AS joined,"
                   & "       (SELECT count(*) FROM posts WHERE author = u.id) AS author_posts,"

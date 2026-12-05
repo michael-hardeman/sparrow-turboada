@@ -185,11 +185,13 @@ package body Sparrow.Http.Http_2_Checks is
    ---------------------------------------------------------------------------------------------------------------
    -- frames
 
+   -- TODO: ta 1.7 workaround: a chain of Char & Char & Char & Str fails to resolve while Sparrow's user-defined
+   -- "&" (Str_Unbound; Char) is visible. Go back to plain catenation once ta resolves it again (1.6 did).
    function Frame (Kind, Flags, Stream : Natural; Payload : Str) return Str
-      is (Char'Val (Payload'Length / 65_536) & Char'Val (Payload'Length / 256 mod 256)
-         & Char'Val (Payload'Length mod 256) & Char'Val (Kind) & Char'Val (Flags)
-         & Char'Val (Stream / 2 ** 24 mod 128) & Char'Val (Stream / 2 ** 16 mod 256)
-         & Char'Val (Stream / 256 mod 256) & Char'Val (Stream mod 256) & Payload);
+      is (Str'(Char'Val (Payload'Length / 65_536), Char'Val (Payload'Length / 256 mod 256),
+               Char'Val (Payload'Length mod 256), Char'Val (Kind), Char'Val (Flags),
+               Char'Val (Stream / 2 ** 24 mod 128), Char'Val (Stream / 2 ** 16 mod 256),
+               Char'Val (Stream / 256 mod 256), Char'Val (Stream mod 256)) & Payload);
 
    function Four (Value : Long) return Str
       is (Char'Val (Value / 2 ** 24 mod 256) & Char'Val (Value / 2 ** 16 mod 256)
