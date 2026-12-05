@@ -19,7 +19,7 @@ needs only OpenSSL.
 
 | Package | Library |
 |---|---|
-| `Sparrow.Http`, `Sparrow.Crypto`, `Sparrow.Jwt`, `Sparrow.Valkey`, `Sparrow.S3` | OpenSSL 3.0 or later |
+| `Sparrow.Http`, `Sparrow.Crypto`, `Sparrow.Jwt`, `Sparrow.Proof_Of_Work`, `Sparrow.Valkey`, `Sparrow.S3` | OpenSSL 3.0 or later |
 | `Sparrow.Postgres` | libpq 16 or later |
 | `Sparrow.Sqlite` | SQLite 3 |
 

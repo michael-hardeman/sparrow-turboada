@@ -18,6 +18,7 @@ New here? [GETTING_STARTED.md](GETTING_STARTED.md) builds a hello world in a few
 | `Sparrow.Crypto` | OpenSSL: hashes, HMAC, HKDF, AES-GCM, Ed25519/ECDSA/RSA signatures, Argon2id and scrypt passwords, randomness |
 | `Sparrow.Json` | A JSON reader with paths and request checks (`Rule_List`), and a streaming writer (`Builder`) |
 | `Sparrow.Jwt` | JSON Web Tokens: HS256, and RS256, ES256 and EdDSA with keys from a JWKS; `exp`, `nbf`, `aud` and `iss` checks |
+| `Sparrow.Proof_Of_Work` | A captcha without a third party: signed challenges the browser solves with SHA-256, each answer accepted once |
 | `Sparrow.Templates` | Mustache templates: sections, partials, HTML escaping |
 | `Sparrow.Http` | HTTP/1.1, HTTP/2 and HTTPS server and router; static files, Server-Sent Events, WebSockets, sessions with CSRF tokens, CORS, rate limits, uploads; an HTTP client; request ids, trace context, an access log, metrics and health routes |
 | `Sparrow.Telemetry` | Structured logs (text or JSON), Prometheus metrics, OpenTelemetry trace export |
