@@ -306,11 +306,14 @@ package Sparrow.Http is
 
    type Worker_Hook is access procedure (Worker : Worker_Id);
 
+   -- Workers mostly wait (on databases, files and other servers), so twice the processors, and never fewer than 8
+   function Default_Workers return Worker_Id;
+
    type Configuration is record
          Address           : IP_Address  := LOOPBACK;
          Port              : Port_Number := 8080;
          Reactors          : Natural                := 0;
-         Workers           : Worker_Id              := 8;
+         Workers           : Worker_Id              := Default_Workers;
          Limits            : Request_Limits          := DEFAULT_LIMITS;
          Max_Connections   : Positive               := 16_384;
          Idle_Timeout      : Sparrow.Milliseconds     := 60_000;

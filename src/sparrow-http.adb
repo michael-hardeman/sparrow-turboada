@@ -5854,6 +5854,9 @@ package body Sparrow.Http is
 
    end;
 
+   function Default_Workers return Worker_Id
+      is (Worker_Id (Long'Min (Long (Worker_Id'Last), Long'Max (8, 2 * Long (Sparrow.Processor_Count)))));
+
    package body Servers is
       use Interfaces;
       use Delivery;
