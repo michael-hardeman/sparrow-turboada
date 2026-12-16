@@ -9,13 +9,14 @@ with Sparrow.Valkey;
 -----------
 
 procedure Forum is
-   HOOKS    : constant Sparrow.Http.Worker_Hooks :=
+   SITE_ROOT : constant Str := Sparrow.Environment ("SITE_ROOT", Default => "forum/public");
+   HOOKS     : constant Sparrow.Http.Worker_Hooks :=
       (On_Start => Forum_Pages.Open_Connection'Access, On_Stop => Forum_Pages.Close_Connection'Access);
-   SHARED   : constant Str := Sparrow.Environment ("VALKEY_URL", Default => "");
-   STORE    : constant Sparrow.Http.Bucket_Store_Access :=
+   SHARED    : constant Str := Sparrow.Environment ("VALKEY_URL", Default => "");
+   STORE     : constant Sparrow.Http.Bucket_Store_Access :=
       (if SHARED = "" then null else Sparrow.Valkey.Buckets (SHARED, Name => "attempts"));
-   ATTEMPTS : constant Sparrow.Http.Limit := Sparrow.Http.Per_Client (Rate => 0.1, Burst => 5, Store => STORE);
-   Routes   : Router (Capacity => 16);
+   ATTEMPTS  : constant Sparrow.Http.Limit := Sparrow.Http.Per_Client (Rate => 0.1, Burst => 5, Store => STORE);
+   Routes    : Router (Capacity => 16);
    begin
       Forum_Pages.Load_Views ("forum/templates");
 
@@ -31,7 +32,7 @@ procedure Forum is
       Add (Routes, Post, "/login",               Sparrow.Http.Wrap (ATTEMPTS, Forum_Pages.Login'Access));
       Add (Routes, Post, "/logout",              Forum_Pages.Logout'Access);
       Add (Routes, Get,  "/events",              Forum_Pages.Events'Access, On_Reactor);
-      Add (Routes, Get,  "/static/*file",        Sparrow.Http.Folder ("forum/public", Max_Age => 3600));
+      Add (Routes, Get,  "/static/*file",        Sparrow.Http.Folder (SITE_ROOT, Max_Age => 3600));
       Add (Routes, Get,  "/style/*file",         Sparrow.Http.Folder (Forum_Pages.Style_Folder, Max_Age => 3600));
 
       Sparrow.Http.Run (Sparrow.Http.From_Environment, Routes, HOOKS, Example_Tls.Security);

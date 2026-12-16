@@ -3,7 +3,7 @@
 A small web stack for Ada, built with [TurboAda](https://github.com/AdaDoom3/TurboAda) (`ta`), for Linux, macOS, FreeBSD and Windows. This is a port of [Sparrow](https://github.com/michael-hardeman/sparrow) for GNAT.
 
 Needs, at run time (Sparrow loads them when the program starts, and says what to update if one is too old):
-- OpenSSL 3.0 or later. Password hashes are Argon2id from 3.2, and scrypt before it.
+- OpenSSL 3.0 or later, 4.x included; 4 is used when both are installed. Password hashes are Argon2id from 3.2, and scrypt before it.
 - libpq 16 or later, for `Sparrow.Postgres`.
 - SQLite 3, for `Sparrow.Sqlite`.
 - Valkey 7.2 or later (or Redis 7), when `Sparrow.Valkey` is used.
@@ -51,8 +51,12 @@ An application's project names it with `with "path/to/sparrow.gpr";` (see GETTIN
 | `notes_api`, `token_issuer` | A JSON API over PostgreSQL that trusts EdDSA tokens from another service's JWKS |
 
 ```sh
-ta -P examples/examples.gpr && examples/bin/static_site    # then open http://localhost:8080/
+cd examples
+ta -P examples.gpr && bin/static_site    # then open http://localhost:8080/
 ```
+
+Run them from `examples/`, where their default paths start. `SITE_ROOT` names another folder to serve in place of an
+example's `public`: `SITE_ROOT=/srv/www bin/static_site`.
 
 ## Tests
 

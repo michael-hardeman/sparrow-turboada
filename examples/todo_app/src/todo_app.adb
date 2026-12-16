@@ -8,9 +8,10 @@ with Todo_Pages;
 --------------
 
 procedure Todo_App is
-   HOOKS  : constant Sparrow.Http.Worker_Hooks :=
+   SITE_ROOT : constant Str := Sparrow.Environment ("SITE_ROOT", Default => "todo_app/public");
+   HOOKS     : constant Sparrow.Http.Worker_Hooks :=
       (On_Start => Todo_Pages.Open_Connection'Access, On_Stop => Todo_Pages.Close_Connection'Access);
-   Routes : Router (Capacity => 8);
+   Routes    : Router (Capacity => 8);
    begin
       Todo_Pages.Load_Views ("todo_app/templates");
 
@@ -20,7 +21,7 @@ procedure Todo_App is
       Add (Routes, Post,   "/todos/clear",      Todo_Pages.Clear_Done'Access);
       Add (Routes, Patch,  "/todos/:id/toggle", Todo_Pages.Toggle'Access);
       Add (Routes, Delete, "/todos/:id",        Todo_Pages.Remove'Access);
-      Add (Routes, Get,    "/static/*file",     Sparrow.Http.Folder ("todo_app/public", Max_Age => 3600));
+      Add (Routes, Get,    "/static/*file",     Sparrow.Http.Folder (SITE_ROOT, Max_Age => 3600));
 
       Sparrow.Http.Run (Sparrow.Http.From_Environment, Routes, HOOKS, Example_Tls.Security);
    end;
