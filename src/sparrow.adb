@@ -1306,6 +1306,7 @@ package body Sparrow is
          with Import, Convention => C, External_Name => "SSL_set_fd";
       function SSL_Get_Error    (Session : System.Address; Returned : int)                                   return int
          with Import, Convention => C, External_Name => "SSL_get_error";
+      -- Deprecated in OpenSSL 4.0, but its replacements (SSL_set1_dnsname, SSL_set1_ipaddr) do not exist in 3.
       function SSL_Set1_Host    (Session : System.Address; Name : Str)                                       return int
          with Import, Convention => C, External_Name => "SSL_set1_host";
       function SSL_Read         (Session : System.Address; Into : System.Address; Count : int)               return int

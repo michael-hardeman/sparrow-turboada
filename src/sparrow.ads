@@ -67,7 +67,7 @@ package Sparrow is
    type Str      is array (Positive range <>) of Char;
    type Str_UTF8 is new Str;
 
-   VERSION : constant Str := "1.0.0";
+   VERSION : constant Str := "1.1.0";
 
    type Trim_Kind      is (Left, Right, Both);
    type Direction_Kind is (Forward, Backward);
@@ -629,7 +629,15 @@ private
    -- OpenSSL sessions over sockets, for Http and Valkey.
    package Tls is
 
-      pragma Dynamic_Library ("libssl.so.3", "libssl.so", "libssl-3-x64.dll", "libssl.3.dylib", "libcrypto.so.3", "libcrypto.so");
+      -- OpenSSL 4 is used where it is installed, and 3 where it is not. Each libssl comes before every libcrypto, so
+      -- that the ERR_ functions are found in the libcrypto that the chosen libssl itself loaded; Windows does not look
+      -- there, and needs libcrypto named.
+      pragma Dynamic_Library ("libssl.so.4",         "libssl.so.3",         "libssl.so",
+                              "libssl-4-x64.dll",    "libssl-3-x64.dll",
+                              "libssl.4.dylib",      "libssl.3.dylib",
+                              "libcrypto.so.4",      "libcrypto.so.3",      "libcrypto.so",
+                              "libcrypto-4-x64.dll", "libcrypto-3-x64.dll",
+                              "libcrypto.4.dylib",   "libcrypto.3.dylib");
 
       type Socket_Handle    is range -1..2 ** 63 - 1;
       type Protocol_Version is (Tls_1_2, Tls_1_3);

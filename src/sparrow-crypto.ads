@@ -3,7 +3,10 @@ with System;
 
 package Sparrow.Crypto is
 
-   pragma Dynamic_Library ("libcrypto.so.3", "libcrypto.so", "libcrypto-3-x64.dll", "libcrypto.3.dylib");
+   -- OpenSSL 4 is used where it is installed, and 3 where it is not. Sparrow.Tls lists its libraries in the same order.
+   pragma Dynamic_Library ("libcrypto.so.4",      "libcrypto.so.3",      "libcrypto.so",
+                           "libcrypto-4-x64.dll", "libcrypto-3-x64.dll",
+                           "libcrypto.4.dylib",   "libcrypto.3.dylib");
 
    Crypto_Error : exception;
 
@@ -18,7 +21,7 @@ package Sparrow.Crypto is
       is (if Version >= MINIMUM_VERSION then ""
           else "Sparrow needs OpenSSL 3.0 or later, and this program loaded "
                & Name (Name'First..Name'First - 1 + Integer'Min (Name'Length, NAME_SHOWN))
-               & ". Install or update the system's OpenSSL package (libssl, openssl@3), then start it again.");
+               & ". Install or update the system's OpenSSL package (libssl, openssl@4 or openssl@3), then start it again.");
 
    -------------
    -- Digests --
