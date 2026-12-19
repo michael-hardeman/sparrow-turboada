@@ -9,7 +9,6 @@ package body Sparrow.Templates is
    FIRST_OPERATIONS  : constant := 64;
    FIRST_TEMPLATES   : constant := 16;
 
-   type Library_View is access constant Library;
    type Scope_Stack  is array (1..MAX_STACK_DEPTH) of Scope;
 
    type Tag is record
@@ -284,7 +283,7 @@ package body Sparrow.Templates is
          for I in 1..This.Total loop
             if This.Items (I).Name.all = Name then return This.Items (I).Item; end if;
          end loop;
-         return null;
+         return (if This.Older = null then null else Find (This.Older.all, Name));
       end;
 
    procedure Render_Template (This     : Template;
@@ -451,18 +450,29 @@ package body Sparrow.Templates is
          if Read and then Sparrow.Valid_Utf8 (Name) then Add (This, Sparrow.To_UTF8 (Name), Source.all, Valid); end if;
          Free (Source);
          if Valid then Loaded := Loaded + 1; else Failed := Failed + 1; end if;
+         if not Valid and then This.Older /= null then
+            Sparrow.Write_Error ("sparrow: template " & Sparrow.Compose (Directory, File_Name)
+                                 & " cannot be read or does not compile: using its older version" & LF);
+         end if;
       end;
 
    procedure Load_Directory (This      : in out Library;
                              Directory : Str;
                              Loaded    : in out Natural;
                              Failed    : in out Natural;
-                             Extension : Str := ".mustache") is
+                             Extension : Str     := ".mustache";
+                             Reload    : Boolean := False) is
       Names : Str_Unbound;
       First : Positive := 1;
       begin
          Loaded := 0;
          Failed := 0;
+         if Reload then
+            Free (This.Directory);
+            Free (This.Extension);
+            This.Directory := new Str'(Directory);
+            This.Extension := new Str'(Extension);
+         end if;
          begin
             Names := To_Str_Unbound (Sparrow.File_Names (Directory));
          exception
@@ -489,12 +499,31 @@ package body Sparrow.Templates is
 
    function Contains (This : Library; Name : Str_UTF8) return Boolean is (Find (This, Str (Name)) /= null);
 
-   procedure Render (This : Library; Name : Str; Data : Data_Source; Into : in out Buffer; Found : in out Boolean) is
+   procedure Render_Named (This : Library; Name : Str; Data : Data_Source; Into : in out Buffer; Found : in out Boolean) is
       ITEM  : constant Template_Access := Find (This, Name);
       Stack : Scope_Stack              := (1 => Data.Top, others => 0);
       begin
          Found := ITEM /= null;
          if Found then Render_Template (ITEM.all, To_View (This'Address), Data, Stack, 1, Into, 0); end if;
+      end;
+
+   -- Workers render at the same time, so reloading fills a copy of this call's own and leaves This alone.
+   procedure Render (This : Library; Name : Str; Data : Data_Source; Into : in out Buffer; Found : in out Boolean) is
+      Fresh          : Library;
+      Loaded, Failed : Natural;
+      begin
+         if This.Directory = null then
+            Render_Named (This, Name, Data, Into, Found);
+            return;
+         end if;
+         Fresh.Older := To_View (This'Address);
+         Load_Directory (Fresh, This.Directory.all, Loaded, Failed, This.Extension.all);
+         Render_Named (Fresh, Name, Data, Into, Found);
+         Free (Fresh);
+      exception
+         when others =>
+            Free (Fresh);
+            raise;
       end;
 
    procedure Free (This : in out Library) is
@@ -504,7 +533,10 @@ package body Sparrow.Templates is
             Discard (This.Items (I).Item);
          end loop;
          Free (This.Items);
+         Free (This.Directory);
+         Free (This.Extension);
          This.Total := 0;
+         This.Older := null;
       end;
 
    --------------

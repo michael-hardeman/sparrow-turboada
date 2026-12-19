@@ -129,6 +129,45 @@ procedure Templates_Tests is
             Free (Pages);
          end;
 
+         -- Reload: an edited file shows at once, a broken one leaves the version loaded first.
+         declare
+            FOLDER         : constant Str := "obj/reload";
+            Pages          : Library;
+            Loaded, Failed : Natural;
+            Valid          : Boolean;
+
+            procedure Put (Name, Text : Str) is
+               File : File_Handle := Create_File (Compose (FOLDER, Name));
+               begin
+                  Write_File (File, Text);
+                  Close_File (File);
+               end;
+
+            function Page return Str is
+               Into  : Buffer;
+               Found : Boolean;
+               begin
+                  Render (Pages, "page", Source (Data), Into, Found);
+                  return Result : constant Str := (if Found then Content (Into) else "<absent>") do
+                     Free (Into);
+                  end return;
+               end;
+         begin
+            Create_Path (FOLDER);
+            Put ("page.mustache", "one {{> part}} {{> added}}");
+            Put ("part.mustache", "p1");
+            Load_Directory (Pages, FOLDER, Loaded, Failed, Reload => True);
+            Add (Pages, "added", "+", Valid);
+            Check (Loaded = 2 and then Failed = 0 and then Valid, "reload: load");
+            Equal (Page, "one p1 +", "reload: as loaded, with an added partial");
+            Put ("page.mustache", "two {{> part}}");
+            Put ("part.mustache", "p2");
+            Equal (Page, "two p2", "reload: an edited page and partial");
+            Put ("part.mustache", "{{#broken}}");
+            Equal (Page, "two p1", "reload: a broken partial keeps its first version");
+            Free (Pages);
+         end;
+
          Free (Data);
          Finish ("templates");
       end;

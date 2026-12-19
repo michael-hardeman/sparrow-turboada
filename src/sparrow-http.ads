@@ -322,6 +322,9 @@ package Sparrow.Http is
          Catch_Signals     : Boolean                := True;
          Access_Log        : Boolean                := True;
          Trust_Trace       : Boolean                := True;
+         -- Client_Address (and so Per_Client limits and the access log) is the last X-Forwarded-For entry, the one the
+         -- nearest proxy wrote, instead of the connection's peer. BEHIND_PROXY=on sets it in From_Environment. Only
+         -- for a server that clients cannot reach directly: anyone who can may claim any address.
          Behind_Proxy      : Boolean                := False;
          Http_2            : Boolean                := True;
          Compression       : Boolean                := True;

@@ -92,7 +92,8 @@ package body Forum_Pages is
    procedure Load_Views (Directory : Str) is
       Loaded, Failed : Natural;
       begin
-         Sparrow.Templates.Load_Directory (Views, Directory, Loaded, Failed);
+         Sparrow.Templates.Load_Directory (Views, Directory, Loaded, Failed,
+                                           Reload => Sparrow.Environment ("RELOAD_TEMPLATES") = "on");
          if Failed > 0 or else Loaded = 0 then
             raise Program_Error with To_String ("templates in " & Directory & ": " & Image (Failed) & " did not compile");
          end if;
@@ -129,8 +130,6 @@ package body Forum_Pages is
          Sparrow.Parse_Decimal (Str (Get (Session, "user_id")), Value, Valid);
          return (if Valid then Value else 0);
       end;
-
-   function Trimmed (Text : Str_UTF8) return Str_UTF8 is (Str_UTF8 (Trim (Str (Text), Both)));
 
    function Query_Number (Request : Http_Request; Name : Str) return Long is
       Value : Long;
@@ -425,8 +424,8 @@ package body Forum_Pages is
       Session : Sparrow.Http.Session := VISITORS.Load (Request);
       BOARD   : constant Long                 := Integer_Parameter (Request, "id");
       HERE    : constant Str                  := "/boards/" & Image (BOARD);
-      TITLE   : constant Str_UTF8             := Trimmed (Form_Text (Request, "title"));
-      TEXT_OF : constant Str_UTF8             := Trimmed (Form_Text (Request, "body"));
+      TITLE   : constant Str_UTF8             := Trim (Form_Text (Request, "title"), Both);
+      TEXT_OF : constant Str_UTF8             := Trim (Form_Text (Request, "body"), Both);
       Db      : Database renames Worker_Database (Request);
       Insert  : Statement;
       Id      : Long;
@@ -462,7 +461,7 @@ package body Forum_Pages is
    procedure Reply (Request : Http_Request; Response : in out Http_Response) is
       Session : Sparrow.Http.Session := VISITORS.Load (Request);
       ID      : constant Long                 := Integer_Parameter (Request, "id");
-      TEXT_OF : constant Str_UTF8             := Trimmed (Form_Text (Request, "body"));
+      TEXT_OF : constant Str_UTF8             := Trim (Form_Text (Request, "body"), Both);
       Db      : Database renames Worker_Database (Request);
       Touch   : Statement;
       Post    : Long;
@@ -545,7 +544,7 @@ package body Forum_Pages is
 
    procedure Register (Request : Http_Request; Response : in out Http_Response) is
       Session  : Sparrow.Http.Session := VISITORS.Load (Request);
-      NAME     : constant Str_UTF8             := Trimmed (Form_Text (Request, "name"));
+      NAME     : constant Str_UTF8             := Trim (Form_Text (Request, "name"), Both);
       PASSWORD : constant Str                  := Form_Value (Request, "password");
       Db       : Database renames Worker_Database (Request);
       Insert   : Statement;
@@ -586,7 +585,7 @@ package body Forum_Pages is
             return;
          end if;
          Prepare (Worker_Database (Request), Find, "SELECT id, name, password FROM users WHERE name = ?1");
-         Bind (Find, 1, Trimmed (Form_Text (Request, "name")));
+         Bind (Find, 1, Trim (Form_Text (Request, "name"), Both));
          if PASSWORD'Length <= 200 and then Next_Row (Find) then
             if Sparrow.Crypto.Verify_Password (PASSWORD, Str (Text (Find, "password"))) then
                Log_In (Session, Integer_Value (Find, "id"), Text (Find, "name"));

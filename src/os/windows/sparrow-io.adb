@@ -675,6 +675,7 @@ package body IO is
    WSADATA_BYTES        : constant := 512;
    ALL_PROCESSOR_GROUPS : constant := 16#FFFF#;
    DESCRIPTOR_LIMIT     : constant := 1_000_000;   -- Winsock has no per-process limit on sockets to raise
+   STANDARD_OUTPUT      : constant := 1;
    STANDARD_ERROR       : constant := 2;
 
    function  C_Write                  (File : int; From : System.Address; Count : Unsigned_32) return int
@@ -685,6 +686,10 @@ package body IO is
       with Import, Convention => C, External_Name => "strerror";
    function  C_GetActiveProcessorCount (Group : Unsigned_16)                                  return Unsigned_32
       with Import, Convention => C, External_Name => "GetActiveProcessorCount";
+   type Int_Access is access all int;
+
+   function  C_Errno                                                                          return Int_Access
+      with Import, Convention => C, External_Name => "_errno";
    procedure C_Exit                   (Code : int)
       with Import, Convention => C, External_Name => "_exit";
 
@@ -709,7 +714,8 @@ package body IO is
          return True;
       end;
 
-   function Write_Standard_Error (Item : Str) return Boolean is (Write_All (STANDARD_ERROR, Item));
+   function Write_Standard_Output (Item : Str) return Boolean is (Write_All (STANDARD_OUTPUT, Item));
+   function Write_Standard_Error  (Item : Str) return Boolean is (Write_All (STANDARD_ERROR, Item));
 
    procedure Log (Message : Str) is
       begin
@@ -724,6 +730,8 @@ package body IO is
 
    function Processor_Count return Positive
       is (Positive (Unsigned_32'Max (1, C_GetActiveProcessorCount (ALL_PROCESSOR_GROUPS))));
+
+   function Last_Error return Integer is (Integer (C_Errno.all));
 
    -- Winsock's codes have their own text; the rest are the C runtime's errno values.
    function Error_Message (Code : Integer) return Str

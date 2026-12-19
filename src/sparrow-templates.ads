@@ -50,11 +50,14 @@ package Sparrow.Templates is
    ---------------
 
    procedure Add            (This : in out Library; Name : Str_UTF8; Source : Str; Valid : in out Boolean);
+   -- Reload is for development: every Render by name then reads Directory again, so an edited template shows on the next
+   -- request. One that no longer compiles is reported on standard error, and its version from this call is used.
    procedure Load_Directory (This      : in out Library;
                              Directory : Str;
                              Loaded    : in out Natural;
                              Failed    : in out Natural;
-                             Extension : Str := ".mustache");
+                             Extension : Str     := ".mustache";
+                             Reload    : Boolean := False);
    procedure Render         (This : Library; Name : Str; Data : Data_Source; Into : in out Buffer; Found : in out Boolean);
    procedure Free           (This : in out Library);
    function  Contains       (This : Library; Name : Str_UTF8) return Boolean;
@@ -123,9 +126,14 @@ private
    type Named_Template_List        is array (Positive range <>) of Named_Template;
    type Named_Template_List_Access is access Named_Template_List;
 
+   type Library_View is access constant Library;
+
    type Library is limited record
-         Items : Named_Template_List_Access;
-         Total : Natural := 0;
+         Items     : Named_Template_List_Access;
+         Total     : Natural := 0;
+         Directory : Ptr_Str;        -- what each Render reads again; null without Reload
+         Extension : Ptr_Str;
+         Older     : Library_View;   -- in a Render's fresh copy: the library it stands in for
       end record;
 
    type Binding_Kind is (Text_Binding, Flag_Binding, Item_Binding, Object_Binding, Empty_List_Binding);

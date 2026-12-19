@@ -1,3 +1,4 @@
+with Ada.Exceptions;
 with Checks;  use Checks;
 with Interfaces.C;
 with Log_Capture;
@@ -153,6 +154,41 @@ procedure IO_Tests is
          Check (C_Setenv (C_Text ("LOG_BUFFER"), C_Text ("off"), 1) = 0, "set LOG_BUFFER");
          Check_Output ("unbuffered");
          Check (C_Unsetenv (C_Text ("LOG_BUFFER")) = 0, "clear LOG_BUFFER");
+      end;
+
+      -- File errors say what failed, where and why.
+      declare
+         BLOCKER : constant Str := "obj/not_a_directory";
+         File    : File_Handle  := Create_File (BLOCKER);
+
+         procedure Check_Failure (Number : Positive; Expected : Str) is
+            begin
+               case Number is
+                  when 1      => Create_Path (BLOCKER & "/photos");
+                  when 2      => Create_Path (BLOCKER);
+                  when 3      => Delete_File ("obj/absent");
+                  when 4      => Check (not Is_Open (Open_File ("obj/absent")), "not reached");
+                  when 5      => Copy_File ("obj/absent", "obj/copy");
+                  when 6      => Copy_File (BLOCKER, "obj/absent/copy");
+                  when 7      => Check (Size ("obj/absent") < 0, "not reached");
+                  when others => Check (File_Names ("obj/absent") = "", "not reached");
+               end case;
+               Check (False, "no Use_Error: " & Expected);
+            exception
+               when Problem : Use_Error =>
+                  Equal (To_Str (Ada.Exceptions.Exception_Message (Problem)), Expected, "Use_Error's message");
+            end;
+      begin
+         Close_File (File);
+         Check_Failure (1, "cannot create directory obj/not_a_directory: File exists");
+         Check_Failure (2, "cannot create directory obj/not_a_directory: File exists");
+         Check_Failure (3, "cannot delete obj/absent: No such file or directory");
+         Check_Failure (4, "cannot open obj/absent: No such file or directory");
+         Check_Failure (5, "cannot open obj/absent: No such file or directory");
+         Check_Failure (6, "cannot copy obj/not_a_directory to obj/absent/copy: No such file or directory");
+         Check_Failure (7, "cannot find obj/absent: No such file or directory");
+         Check_Failure (8, "cannot list directory obj/absent: No such file or directory");
+         Delete_File (BLOCKER);
       end;
 
       Sparrow.IO_Checks.Addresses;

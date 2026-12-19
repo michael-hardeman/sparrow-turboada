@@ -132,6 +132,7 @@ package Sparrow is
    function Trim  (Source : Str; Side : Trim_Kind)                                                   return Str;
    function Head  (Source : Str; Count : Natural; Pad : Char := ' ')                                 return Str;
    function Tail  (Source : Str; Count : Natural; Pad : Char := ' ')                                 return Str;
+   function Trim  (Source : Str_UTF8; Side : Trim_Kind)                                              return Str_UTF8;
 
    ----------
    -- Span --
@@ -148,6 +149,15 @@ package Sparrow is
    function Within (Item : Span; Source : Str) return Boolean
       is (Length (Item) = 0 or else (Item.First >= Source'First and then Item.Last <= Source'Last));
    function Slice  (Source : Str; Item : Span) return Str;
+
+   -- The line of Text that starts at Cursor, without its LF or CRLF; Cursor moves to the start of the next one, and past
+   -- Text'Last after the last line. A line break at the very end of Text does not start another, empty line:
+   --
+   --    Cursor : Positive := Text'First;
+   --    ...
+   --    while Cursor <= Text'Last loop
+   --       declare LINE : constant Str := Slice (Text, Next_Line (Text, Cursor));
+   function Next_Line (Text : Str; Cursor : in out Positive) return Span;
 
    ----------
    -- Hash --
@@ -229,10 +239,13 @@ package Sparrow is
    function Index          (Item : Str_Unbound; Pattern : Str; From : Positive := 1) return Natural;
    function Hash           (Key : Str_Unbound)                               return Ada.Containers.Hash_Type;
 
+   -- The Char version stays first: ta 1.7 takes the last one that might fit, so after the others it would claim the
+   -- literals in Item & (if Empty then "" else "x"). Where every operand is a literal, or a lone literal meets a
+   -- Str_Unbound, ta still needs the type named: "a" & Str'(if Empty then "" else "x"), Item & Str'("x").
+   function "&" (Left : Str_Unbound; Right : Char) return Str_Unbound;
    function "&" (Left, Right : Str_Unbound)        return Str_Unbound;
    function "&" (Left : Str_Unbound; Right : Str)  return Str_Unbound;
    function "&" (Left : Str; Right : Str_Unbound)  return Str_Unbound;
-   function "&" (Left : Str_Unbound; Right : Char) return Str_Unbound;
    function "=" (Left, Right : Str_Unbound)        return Boolean;
    function "=" (Left : Str_Unbound; Right : Str)  return Boolean;
    function "<" (Left, Right : Str_Unbound)        return Boolean;
@@ -322,14 +335,19 @@ package Sparrow is
    -- Process --
    -------------
 
+   -- Raised by the file operations below; its message names the operation, the path and the system's reason:
+   -- "cannot create directory /srv/photos: Permission denied".
    Use_Error : exception;
 
    function Environment     (Name : Str; Default : Str := "") return Str;
    function Processor_Count                                   return Positive;
    function Error_Message   (Code : Integer)                  return Str;
 
-   procedure Write_Error (Item : Str);
-   procedure Quit        (Code : Integer);
+   -- Standard output and standard error, unbuffered: Text_IO's own pending output may come out later.
+   procedure Write_Output (Item : Str);
+   procedure Write_Line   (Item : Str);   -- to standard output, with a line break
+   procedure Write_Error  (Item : Str);
+   procedure Quit         (Code : Integer);
 
    -----------
    -- Files --
@@ -561,6 +579,8 @@ private
       function  Environment_Value     (Name : Str)     return Str;
       function  Processor_Count                        return Positive;
       function  Error_Message         (Code : Integer) return Str;
+      function  Last_Error                             return Integer;   -- the last failed file call's, for Error_Message
+      function  Write_Standard_Output (Item : Str)     return Boolean;
       function  Write_Standard_Error  (Item : Str)     return Boolean;
       procedure Quit                  (Code : Integer);
 

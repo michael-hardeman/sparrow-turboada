@@ -82,6 +82,43 @@ procedure Core_Tests is
          Check (Query_Value (QUERY, "b") = EMPTY, "query prefix is not a match");
       end;
 
+      -- lines
+      declare
+         function Lines (Text : Str) return Str is
+            Cursor : Positive := Text'First;
+            Result : Str_Unbound;
+            begin
+               while Cursor <= Text'Last loop
+                  Append (Result, "[" & Slice (Text, Next_Line (Text, Cursor)) & "]");
+               end loop;
+               return To_Str (Result);
+            end;
+         PADDED : constant Str := "xx" & LF & "a" & LF & "b";
+         Past   : Positive     := 4;
+      begin
+         Equal (Lines (""), "", "lines: none");
+         Equal (Lines ("a"), "[a]", "lines: one without a break");
+         Equal (Lines ("a" & LF & "b" & LF), "[a][b]", "lines: a final break starts no line");
+         Equal (Lines (LF & LF & "a" & LF & LF), "[][][a][]", "lines: empty ones kept");
+         Equal (Lines ("a" & CR & LF & CR & LF & "b" & CR), "[a][][b" & CR & "]", "lines: CRLF, and a lone CR kept");
+         Equal (Lines (PADDED (4..PADDED'Last)), "[a][b]", "lines: of a slice");
+         Check (Next_Line ("abc", Past) = EMPTY and then Past = 4, "lines: past the end");
+      end;
+
+      -- trimming, and "&" with conditional operands
+      declare
+         NAME  : constant Str         := "x";
+         ITEM  : constant Str_Unbound := To_Str_Unbound ("v");
+         BLANK : constant Boolean     := Bytes.Length = 0;
+      begin
+         Check (Trim (Str_UTF8'("  a b "), Both) = Str_UTF8'("a b"), "trim Str_UTF8");
+         Check (Trim (Str_UTF8'("   "), Both)'Length = 0, "trim Str_UTF8 to nothing");
+         Equal (To_Str (ITEM & (if BLANK then "yes" else "")), "vyes", "Str_Unbound & a conditional");
+         Equal (To_Str (NAME & ITEM & (if BLANK then "" else "no") & NAME), "xvx", "a conditional in the middle");
+         Equal (To_Str (ITEM & '!'), "v!", "Str_Unbound & Char");
+         Equal (To_Str (To_Str_Unbound ("a" & Str'(if BLANK then "" else "no") & "b")), "ab", "a qualified conditional");
+      end;
+
       -- times
       Equal (Rfc3339 (0), "1970-01-01T00:00:00.000Z", "rfc3339 epoch");
       Equal (Rfc3339 (1_743_508_800_123_456), "2025-04-01T12:00:00.123Z", "rfc3339 2025");

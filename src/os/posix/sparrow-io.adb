@@ -32,7 +32,8 @@ package body IO is
    F_SETFL    : constant := 4;
    FD_CLOEXEC : constant := 1;
 
-   STANDARD_ERROR : constant := 2;
+   STANDARD_OUTPUT : constant := 1;
+   STANDARD_ERROR  : constant := 2;
 
    function C_Read      (File : int; Into : System.Address; Count : size_t)                   return long
       with Import, Convention => C, External_Name => "read";
@@ -63,7 +64,8 @@ package body IO is
    procedure C_Exit     (Code : int)
       with Import, Convention => C, External_Name => "_exit";
 
-   function Last_Errno return int is (Errno_Location.all);
+   function Last_Errno return int     is (Errno_Location.all);
+   function Last_Error return Integer is (Integer (Last_Errno));
 
    function Classify (Code : int) return Error
       is ((Kind => (case Code is
@@ -490,7 +492,8 @@ package body IO is
          return True;
       end;
 
-   function Write_Standard_Error (Item : Str) return Boolean is (Write_All (STANDARD_ERROR, Item));
+   function Write_Standard_Output (Item : Str) return Boolean is (Write_All (STANDARD_OUTPUT, Item));
+   function Write_Standard_Error  (Item : Str) return Boolean is (Write_All (STANDARD_ERROR, Item));
 
    procedure Log (Message : Str) is
       begin

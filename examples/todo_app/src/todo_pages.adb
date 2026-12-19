@@ -29,7 +29,8 @@ package body Todo_Pages is
    procedure Load_Views (Directory : Str) is
       Loaded, Failed : Natural;
       begin
-         Sparrow.Templates.Load_Directory (Views, Directory, Loaded, Failed);
+         Sparrow.Templates.Load_Directory (Views, Directory, Loaded, Failed,
+                                           Reload => Sparrow.Environment ("RELOAD_TEMPLATES") = "on");
          if Failed > 0 or else Loaded = 0 then
             raise Program_Error with To_String ("templates in " & Directory & ": " & Image (Failed) & " did not compile");
          end if;

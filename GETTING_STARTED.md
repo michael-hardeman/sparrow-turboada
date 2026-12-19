@@ -139,5 +139,11 @@ already (HTTP/2 over TLS once the server has a certificate, and over plain TCP f
   `todo_app` for templates, `forum` for sessions and CSRF.
 - The package specs in [`src/`](src) are the full reference.
 
+Behind a proxy (Caddy, nginx, a load balancer), set `BEHIND_PROXY=on`, or every request seems to come from the proxy:
+`Client_Address`, `Per_Client` rate limits and the access log then use the address the proxy put last in
+`X-Forwarded-For`. Leave it off when clients can reach the server directly, since they could claim any address.
+
+While developing, `Load_Directory (..., Reload => True)` reads templates again for every page.
+
 Ready for production: serve HTTPS, and put the secrets (`SESSION_SECRET` and the like) in the environment rather
 than in the source.

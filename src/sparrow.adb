@@ -160,6 +160,8 @@ package body Sparrow is
          return Slid (Source (First..Last));
       end;
 
+   function Trim (Source : Str_UTF8; Side : Trim_Kind) return Str_UTF8 is (Str_UTF8 (Str'(Trim (Str (Source), Side))));
+
    function Head (Source : Str; Count : Natural; Pad : Char := ' ') return Str
       is (Str'(for I in 1..Count => (if I <= Source'Length then Source (Source'First + I - 1) else Pad)));
    function Tail (Source : Str; Count : Natural; Pad : Char := ' ') return Str
@@ -167,6 +169,17 @@ package body Sparrow is
 
    function Slice (Source : Str; Item : Span) return Str
       is (if Length (Item) = 0 then "" else Str'(Source (Item.First..Item.Last)));
+
+   function Next_Line (Text : Str; Cursor : in out Positive) return Span is
+      FIRST : constant Positive := Cursor;
+      Break : Natural;
+      begin
+         if FIRST > Text'Last then return EMPTY; end if;
+         Break  := Index (Text (FIRST..Text'Last), LF);
+         Cursor := (if Break = 0 then Text'Last else Break) + 1;
+         if Break = 0 then return (First => FIRST, Last => Text'Last); end if;
+         return (First => FIRST, Last => (if Break > FIRST and then Text (Break - 1) = CR then Break - 2 else Break - 1));
+      end;
 
    ----------
    -- Hash --
@@ -837,18 +850,24 @@ package body Sparrow is
    function Processor_Count                 return Positive is (IO.Processor_Count);
    function Error_Message   (Code : Integer) return Str      is (IO.Error_Message (Code));
 
-   procedure Write_Error (Item : Str)     is begin if not IO.Write_Standard_Error (Item) then null; end if; end;
-   procedure Quit        (Code : Integer) is begin IO.Quit (Code); end;
+   procedure Write_Output (Item : Str)     is begin if not IO.Write_Standard_Output (Item) then null; end if; end;
+   procedure Write_Line   (Item : Str)     is begin Write_Output (Item & LF); end;
+   procedure Write_Error  (Item : Str)     is begin if not IO.Write_Standard_Error (Item) then null; end if; end;
+   procedure Quit         (Code : Integer) is begin IO.Quit (Code); end;
 
    -----------
    -- Files --
    -----------
 
+   -- Use_Error's message. Code's default reads the system's error at the call, before another call can replace it.
+   function Failure (Action : Str; Path : Str := ""; Code : Integer := IO.Last_Error) return String
+      is (To_String ("cannot " & Action & Str'(if Path'Length = 0 then "" else " ") & Path & ": " & IO.Error_Message (Code)));
+
    function Status_Found (Path : Str) return IO.File_Status
       is (declare
             STATUS : constant IO.File_Status := IO.Status_Of (Path);
           begin
-            (if STATUS.Kind = IO.Missing then raise Use_Error else STATUS));
+            (if STATUS.Kind = IO.Missing then raise Use_Error with Failure ("find", Path) else STATUS));
 
    function Exists       (Path : Str) return Boolean is (IO.Status_Of (Path).Kind /= IO.Missing);
    function Is_Directory (Path : Str) return Boolean is (IO.Status_Of (Path).Kind = IO.Directory);
@@ -865,14 +884,16 @@ package body Sparrow is
 
    procedure Delete_File (Path : Str) is
       begin
-         if not IO.Delete (Path) then raise Use_Error; end if;
+         if not IO.Delete (Path) then raise Use_Error with Failure ("delete", Path); end if;
       end;
 
+   -- Another task or program may create it first, so a failure counts only if there is still no directory.
    procedure Make_Directory (Path : Str) is
+      Code : Integer;
       begin
-         if not Is_Directory (Path) and then not IO.Make_Directory (Path) and then not Is_Directory (Path) then
-            raise Use_Error;
-         end if;
+         if Is_Directory (Path) or else IO.Make_Directory (Path) then return; end if;
+         Code := IO.Last_Error;
+         if not Is_Directory (Path) then raise Use_Error with Failure ("create directory", Path, Code); end if;
       end;
 
    procedure Create_Path (Path : Str) is
@@ -889,7 +910,7 @@ package body Sparrow is
       Opened : Boolean := False;
       begin
          IO.List_Files (Directory, Names, Opened);
-         if not Opened then raise Use_Error; end if;
+         if not Opened then raise Use_Error with Failure ("list directory", Directory); end if;
          return To_Str (Names);
       end;
 
@@ -897,7 +918,7 @@ package body Sparrow is
       is (declare
             GOT : constant Integer := IO.Read_At (Path, Offset, Into, Count);
           begin
-            (if GOT < 0 then raise Use_Error else GOT));
+            (if GOT < 0 then raise Use_Error with Failure ("read", Path) else GOT));
 
    procedure Copy_File (From, To : Str) is
       SOURCE : constant Integer := IO.Open_File (From, Create => False);
@@ -905,43 +926,51 @@ package body Sparrow is
       Chunk  : Str (1..CHUNK_SIZE);
       Got    : Integer          := 0;
       Failed : Boolean          := False;
+      Code   : Integer          := 0;
+
+      -- Keeps the first failure's error code.
+      procedure Expect (Worked : Boolean) is
+         begin
+            if not Worked and then not Failed then Code := IO.Last_Error; Failed := True; end if;
+         end;
       begin
-         if SOURCE < 0 then raise Use_Error; end if;
+         if SOURCE < 0 then raise Use_Error with Failure ("open", From); end if;
          Target := IO.Open_File (To, Create => True);
-         Failed := Target < 0;
+         Expect (Target >= 0);
          while not Failed loop
             Got := IO.Read_File (SOURCE, Chunk'Address, Chunk'Length);
+            Expect (Got >= 0);
             exit when Got <= 0;
-            Failed := not IO.Write_File (Target, Chunk (1..Got));
+            Expect (IO.Write_File (Target, Chunk (1..Got)));
          end loop;
-         Failed := not IO.Close_File (SOURCE) or else Failed or else Got < 0;
-         if Target >= 0 then Failed := not IO.Close_File (Target) or else Failed; end if;
-         if Failed then raise Use_Error; end if;
+         Expect (IO.Close_File (SOURCE));
+         if Target >= 0 then Expect (IO.Close_File (Target)); end if;
+         if Failed then raise Use_Error with Failure ("copy", From & " to " & To, Code); end if;
       end;
 
    function Create_File (Path : Str) return File_Handle
       is (declare
             FILE : constant Integer := IO.Open_File (Path, Create => True);
           begin
-            (if FILE < 0 then raise Use_Error else (Descriptor => FILE)));
+            (if FILE < 0 then raise Use_Error with Failure ("create", Path) else (Descriptor => FILE)));
 
    function Open_File (Path : Str) return File_Handle
       is (declare
             FILE : constant Integer := IO.Open_File (Path, Create => False);
           begin
-            (if FILE < 0 then raise Use_Error else (Descriptor => FILE)));
+            (if FILE < 0 then raise Use_Error with Failure ("open", Path) else (Descriptor => FILE)));
 
    function Read_Part (Handle : File_Handle; Offset : Long; Into : System.Address; Count : Natural) return Natural
       is (declare
             GOT : constant Integer := IO.Read_File_At (Handle.Descriptor, Offset, Into, Count);
           begin
-            (if GOT < 0 then raise Use_Error else GOT));
+            (if GOT < 0 then raise Use_Error with Failure ("read an open file") else GOT));
 
    function Is_Open (Handle : File_Handle) return Boolean is (Handle.Descriptor >= 0);
 
    procedure Write_File (Handle : File_Handle; Data : Str) is
       begin
-         if not IO.Write_File (Handle.Descriptor, Data) then raise Use_Error; end if;
+         if not IO.Write_File (Handle.Descriptor, Data) then raise Use_Error with Failure ("write to an open file"); end if;
       end;
 
    procedure Close_File (Handle : in out File_Handle) is
@@ -949,7 +978,7 @@ package body Sparrow is
       begin
          if FILE < 0 then return; end if;
          Handle := NO_FILE;
-         if not IO.Close_File (FILE) then raise Use_Error; end if;
+         if not IO.Close_File (FILE) then raise Use_Error with Failure ("close a file"); end if;
       end;
 
    ------------------

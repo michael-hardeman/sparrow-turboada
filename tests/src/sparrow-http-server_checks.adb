@@ -1659,17 +1659,19 @@ package body Sparrow.Http.Server_Checks is
          end;
          -- Behind a proxy, the client is the last X-Forwarded-For entry, written canonically; anything that is not
          -- an address leaves the connection's own peer.
-         for Case_Number in 1..6 loop
+         for Case_Number in 1..7 loop
             declare
                FORWARDED : constant Str :=
                   (case Case_Number is
                     when 1 => "198.51.100.1, 203.0.113.5", when 2 => "2001:DB8:0::1",
                     when 3 => "[2001:db8::2]:443",          when 4 => "198.51.100.7:8080",
-                    when 5 => "::ffff:192.0.2.9",           when others => "not an address");
+                    when 5 => "::ffff:192.0.2.9",           when 6 => "not an address",
+                    when others => "198.51.100.1" & CRLF & "X-Forwarded-For: 203.0.113.9");   -- a proxy's own header
                EXPECTED  : constant Str :=
                   (case Case_Number is
                     when 1 => "203.0.113.5", when 2 => "2001:db8::1", when 3 => "2001:db8::2",
-                    when 4 => "198.51.100.7", when 5 => "192.0.2.9",  when others => "127.0.0.1");
+                    when 4 => "198.51.100.7", when 5 => "192.0.2.9",  when 6 => "127.0.0.1",
+                    when others => "203.0.113.9");
                ANSWER    : constant Str :=
                   Exchange (Web, Get ("/hello", "X-Forwarded-For: " & FORWARDED & CRLF));
                ID        : constant Str := Header_Of (ANSWER, "X-Request-Id");

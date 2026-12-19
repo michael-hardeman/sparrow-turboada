@@ -8,7 +8,7 @@ package body Checks is
 
    procedure Line (Item : Str) is
       begin
-         Text_IO.Put_Line (To_String (Item));
+         Sparrow.Write_Line (Item);
       end;
 
    procedure Check (Condition : Boolean; Name : Str) is

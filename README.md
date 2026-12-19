@@ -56,7 +56,8 @@ ta -P examples.gpr && bin/static_site    # then open http://localhost:8080/
 ```
 
 Run them from `examples/`, where their default paths start. `SITE_ROOT` names another folder to serve in place of an
-example's `public`: `SITE_ROOT=/srv/www bin/static_site`.
+example's `public`: `SITE_ROOT=/srv/www bin/static_site`. `RELOAD_TEMPLATES=on` makes `todo_app` and `forum` read
+their templates again for every page, to edit them without a restart.
 
 ## Tests
 

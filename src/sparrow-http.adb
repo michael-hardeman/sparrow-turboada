@@ -6375,6 +6375,20 @@ package body Sparrow.Http is
             end;
          end;
 
+      -- Some proxies add a header of their own below the client's instead of extending it, so the last one counts.
+      function Forwarded_For (Request : Http.Http_Request) return Str is
+         begin
+            if not Http.Loaded (Request) then return ""; end if;
+            for I in reverse 1..Request.Head.Header_Total loop
+               if Sparrow.Equal_Case_Insensitive (Sparrow.Slice (Request.Bytes.Data.all, Request.Head.Headers (I).Name),
+                                                  "X-Forwarded-For")
+               then
+                  return Sparrow.Slice (Request.Bytes.Data.all, Request.Head.Headers (I).Value);
+               end if;
+            end loop;
+            return "";
+         end;
+
       procedure Begin_Request (This : in out Exchange; Peer : IP_Address; Request : Http.Http_Request) is
          PATH : constant Str := Http.Path (Request);
          begin
@@ -6393,7 +6407,7 @@ package body Sparrow.Http is
             Set_Client (This, Sparrow.Image (Peer));
             if Active_Settings.Behind_Proxy then
                declare
-                  FORWARDED : constant Str := Forwarded_Client (Http.Header (Request, "X-Forwarded-For"));
+                  FORWARDED : constant Str := Forwarded_Client (Forwarded_For (Request));
                begin
                   if FORWARDED'Length > 0 then
                      Set_Client (This, FORWARDED);

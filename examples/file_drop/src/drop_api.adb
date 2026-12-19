@@ -192,7 +192,7 @@ package body Drop_Api is
                      NAME : constant Str := Free_Name (Safe_Name (File_Name (Parts, Index)));
                   begin
                      if not Sparrow.Rename (SAVED, Sparrow.Compose (FOLDER, NAME)) then
-                        raise Sparrow.Use_Error;
+                        raise Sparrow.Use_Error with To_String ("cannot move " & SAVED & " to " & NAME);
                      end if;
                      Catalog.Add (NAME, SIZE);
                      Telemetry.Info ("file stored", Telemetry.Field ("name", NAME), Telemetry.Field ("size", SIZE));
